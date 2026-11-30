@@ -399,6 +399,9 @@ alter table public.services add column if not exists is_extra boolean not null d
 
 -- Foto de cada servicio (mismo almacén "logos", carpeta del negocio): ayuda a vender en la web
 alter table public.services add column if not exists photo_url text;
+-- Fotos extra del servicio (además de photo_url, que es la principal): se ven en el panel que se
+-- abre al tocar el servicio en la web. Máximo 5 (ver services_guard).
+alter table public.services add column if not exists photos text[] not null default '{}';
 
 -- Opciones de precio de un servicio (ej. Corte: Niño 500 · Adulto 800 · Con barba 1000). Todas duran
 -- lo mismo; el cliente elige una al reservar. [{"id": "o1", "name": "Niño", "price": 500}, ...];
@@ -1319,6 +1322,8 @@ declare
   v_name text;
   v_price numeric;
 begin
+  new.photos := coalesce(array_remove(new.photos, null), '{}');
+  if cardinality(new.photos) > 5 then raise exception 'DEMASIADAS_FOTOS'; end if;
   if new.options is null or jsonb_typeof(new.options) <> 'array' then new.options := '[]'::jsonb; end if;
   if jsonb_array_length(new.options) = 0 then return new; end if;
   if jsonb_array_length(new.options) not between 2 and 12 then raise exception 'OPCIONES_INVALIDAS'; end if;
@@ -1852,7 +1857,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', s.id, 'name', s.name, 'description', s.description, 'photo_url', s.photo_url,
         'price', s.price, 'duration_min', s.duration_min, 'is_extra', s.is_extra, 'options', s.options,
-        'multi_options', s.multi_options)
+        'multi_options', s.multi_options, 'photos', s.photos)
         order by s.position, s.created_at)
       from services s where s.business_id = b.id and s.active), '[]'::jsonb),
     'schedule', coalesce((

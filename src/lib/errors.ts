@@ -53,6 +53,7 @@ const MESSAGES: Record<string, string> = {
   ENCUESTA_CERRADA:'Esta encuesta ya está cerrada. ¡Gracias de todos modos!',
   RESPUESTA_INVALIDA: 'Responde las preguntas de estrellas y de Sí/No.',
   FALTA_OPCION: 'Elige una opción del servicio.',
+  DEMASIADAS_FOTOS: 'Cada servicio puede tener hasta 6 fotos.',
   OPCIONES_INVALIDAS: 'Revisa las opciones: pon de 2 a 12, cada una con su nombre y su precio.',
   SIN_PLAN_EQUIPO: 'Este negocio no tiene ahora el plan Equipo, así que este enlace no funciona. Cuando lo vuelva a activar, podrás usarlo otra vez.',
   ENLACE_CADUCADO: 'Este enlace ya no vale. Pídele al dueño del negocio que te mande uno nuevo.',

@@ -63,6 +63,8 @@ export interface Service {
   name: string
   description: string | null
   photo_url: string | null
+  /** Fotos extra (la principal es photo_url). Falta si la base es anterior a esta columna. */
+  photos?: string[]
   price: number
   duration_min: number
   position: number
@@ -264,6 +266,8 @@ export interface PublicService {
   name: string
   description: string | null
   photo_url: string | null
+  /** Fotos extra para el panel del servicio (la principal es photo_url) */
+  photos?: string[]
   price: number
   duration_min: number
   is_extra?: boolean

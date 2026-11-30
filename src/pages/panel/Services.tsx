@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Empty, Field, Modal, Toggle } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { cupRate, duration, money, price } from '../../lib/format'
-import { imageExt, resizeImage } from '../../lib/image'
+import { imageExt, resizeImage, shrinkImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import type { Service, ServiceOption } from '../../lib/types'
 import { pricesUnreviewed } from '../../lib/onboarding'
@@ -23,6 +23,11 @@ type Editing = Omit<Partial<Service>, 'options'> & {
 }
 
 const MAX_OPTIONS = 12
+// La principal (photo_url) y hasta 5 más (photos); ver services_guard en schema.sql
+const MAX_PHOTOS = 6
+
+/** Todas las fotos del servicio, la principal primero */
+const photoList = (s: { photo_url?: string | null; photos?: string[] }) => [s.photo_url, ...(s.photos || [])].filter((u): u is string => Boolean(u))
 
 export default function Services() {
   const { business, services, staff, reloadServices, onboarding, markStep } = usePanel()
@@ -103,20 +108,33 @@ export default function Services() {
     reloadServices()
   }
 
-  const uploadPhoto = async (file: File) => {
+  // Guarda la lista de fotos: la primera es la principal (la que sale en la lista de servicios)
+  const savePhotos = async (list: string[]) => {
     if (!editing?.id) return
+    const change = { photo_url: list[0] || null, photos: list.slice(1) }
+    const { error } = await supabase.from('services').update(change).eq('id', editing.id)
+    if (error) throw error
+    setEditing((e) => (e ? { ...e, ...change } : e))
+    reloadServices()
+  }
+
+  const uploadPhotos = async (files: File[]) => {
+    if (!editing?.id) return
+    const list = photoList(editing)
+    const room = MAX_PHOTOS - list.length
+    const batch = files.filter((f) => f.type.startsWith('image/')).slice(0, room)
+    setError(files.length > room ? t('Puedes tener hasta {MAX} fotos. Se subirán {room}.', { MAX: MAX_PHOTOS, room }) : null)
     setUploading(true)
-    setError(null)
     try {
-      const blob = await resizeImage(file, 480)
-      const path = `${business.id}/service-${editing.id}-${Date.now()}.${imageExt(blob)}`
-      const { error: upErr } = await supabase.storage.from('logos').upload(path, blob, { contentType: blob.type })
-      if (upErr) throw upErr
-      const { data } = supabase.storage.from('logos').getPublicUrl(path)
-      const { error } = await supabase.from('services').update({ photo_url: data.publicUrl }).eq('id', editing.id)
-      if (error) throw error
-      setEditing({ ...editing, photo_url: data.publicUrl })
-      reloadServices()
+      for (let i = 0; i < batch.length; i++) {
+        // La principal, cuadrada y pequeña (sale en las listas); las demás, enteras para verlas en grande
+        const blob = list.length === 0 ? await resizeImage(batch[i], 480) : await shrinkImage(batch[i], 1080)
+        const path = `${business.id}/service-${editing.id}-${Date.now()}-${i}.${imageExt(blob)}`
+        const { error: upErr } = await supabase.storage.from('logos').upload(path, blob, { contentType: blob.type })
+        if (upErr) throw upErr
+        list.push(supabase.storage.from('logos').getPublicUrl(path).data.publicUrl)
+      }
+      if (batch.length) await savePhotos(list)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -124,11 +142,13 @@ export default function Services() {
     }
   }
 
-  const removePhoto = async () => {
-    if (!editing?.id) return
-    await supabase.from('services').update({ photo_url: null }).eq('id', editing.id)
-    setEditing({ ...editing, photo_url: null })
-    reloadServices()
+  const removePhoto = async (url: string) => {
+    if (!editing) return
+    try {
+      await savePhotos(photoList(editing).filter((u) => u !== url))
+    } catch (e) {
+      setError(errorMessage(e))
+    }
   }
 
   // Sube o baja dentro de su lista (principales o complementos) y deja las posiciones seguidas
@@ -218,37 +238,56 @@ export default function Services() {
         >
           <div className="space-y-4">
             {editing.id ? (
-              <div className="flex items-center gap-3">
-                {editing.photo_url ? (
-                  <img src={editing.photo_url} alt="" className="h-16 w-16 rounded-xl object-cover" />
-                ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
-                    <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" /></svg>
-                  </div>
-                )}
-                <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>
-                    {editing.photo_url ? t('Cambiar foto') : t('Subir foto')}
-                  </Button>
-                  {editing.photo_url && <Button variant="ghost" size="sm" onClick={removePhoto}>{t('Quitar')}</Button>}
+              <div>
+                <p className="mb-1.5 text-sm font-semibold">{t('Fotos')}</p>
+                <div className="flex flex-wrap gap-2">
+                  {photoList(editing).map((url, i) => (
+                    <div key={url} className="relative">
+                      <img src={url} alt="" className="h-16 w-16 rounded-xl object-cover" />
+                      {i === 0 && <span className="absolute bottom-0.5 left-0.5 rounded-md bg-black/60 px-1 text-[10px] font-bold text-white">{t('Principal')}</span>}
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(url)}
+                        aria-label={t('Quitar foto')}
+                        className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-slate-600 shadow ring-1 ring-slate-200 hover:text-red-600"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                      </button>
+                    </div>
+                  ))}
+                  {photoList(editing).length < MAX_PHOTOS && (
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      disabled={uploading}
+                      className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-slate-400 hover:border-brand hover:text-brand disabled:opacity-50"
+                      aria-label={t('Subir foto')}
+                    >
+                      {uploading ? <span className="text-xs">…</span> : <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>}
+                    </button>
+                  )}
                 </div>
+                <p className="mt-1.5 text-xs text-slate-500">{t('Hasta {n} fotos. Tus clientes las ven al tocar el servicio en tu web.', { n: MAX_PHOTOS })}</p>
                 <input
                   ref={fileRef}
                   type="file"
                   accept="image/*"
+                  multiple
                   className="hidden"
                   onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) uploadPhoto(f)
+                    const files = Array.from(e.target.files || [])
+                    if (files.length) uploadPhotos(files)
                     e.target.value = ''
                   }}
                 />
               </div>
             ) : (
-              <p className="text-xs text-slate-400">{t('Guarda el servicio para poder añadirle una foto.')}</p>
+              <p className="text-xs text-slate-400">{t('Guarda el servicio para poder añadirle fotos.')}</p>
             )}
             <Field label={t('Nombre')}><input className="input" value={editing.name} maxLength={80} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></Field>
-            <Field label={t('Descripción (opcional)')}><input className="input" value={editing.description || ''} maxLength={160} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></Field>
+            <Field label={t('Descripción (opcional)')} hint={t('Qué incluye, cómo se hace, qué debe saber el cliente…')}>
+              <textarea className="input min-h-[5.5rem]" rows={3} value={editing.description || ''} maxLength={600} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+            </Field>
             <div className="grid grid-cols-2 gap-3">
               {editing.options.length === 0 ? (
                 <Field label={t('Precio ({currency})', { currency: business.currency })} hint={rate && editing.price > 0 ? `≈ ${money(Math.round(editing.price * rate), 'CUP')}` : undefined}>

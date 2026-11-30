@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { InstallReminder } from '../../components/InstallReminder'
 import { Tour, useTour } from '../../components/Tour'
-import { LinkButton, PageLoader, StatusBadge, WhatsAppIcon } from '../../components/ui'
+import { LinkButton, Modal, PageLoader, StatusBadge, WhatsAppIcon } from '../../components/ui'
 import { cupRate, dateKey, duration, money, price, timeOf, WEEKDAYS, WEEKDAYS_SHORT, weekdayOf, dayTitle } from '../../lib/format'
 import { hasOptions } from '../../lib/serviceOptions'
 import { savedBookings, type SavedBooking } from '../../lib/storage'
@@ -26,6 +26,8 @@ export default function BusinessHome() {
   const { slug } = useParams()
   const { business, error } = usePublicBusiness(slug)
   const tour = useTour('client')
+  // Servicio abierto en el panel de detalle (fotos y descripción)
+  const [shown, setShown] = useState<PublicService | null>(null)
 
   useEffect(() => {
     if (business?.accepting) track('visita', { page: 'negocio', slug: business.slug })
@@ -113,7 +115,7 @@ export default function BusinessHome() {
                   {g.title && <GroupTitle group={g} />}
                   <div className="card divide-y divide-slate-100 overflow-hidden p-0 sm:p-0">
                     {g.services.map((s) => (
-                      <ServiceCard key={s.id} s={s} to={book(s.id)} price={showPrices ? `${hasOptions(s) ? t('desde') + ' ' : ''}${price(s.price, currency, rate)}` : null} showDuration={showDurations} />
+                      <ServiceCard key={s.id} s={s} onOpen={() => setShown(s)} price={showPrices ? `${hasOptions(s) ? t('desde') + ' ' : ''}${price(s.price, currency, rate)}` : null} showDuration={showDurations} />
                     ))}
                   </div>
                 </div>
@@ -310,6 +312,16 @@ export default function BusinessHome() {
           </div>
         </div>
       )}
+      {shown && (
+        <ServiceSheet
+          s={shown}
+          onClose={() => setShown(null)}
+          to={book(shown.id)}
+          bookLabel={bookLabel}
+          price={showPrices ? (v: number) => price(v, currency, rate) : null}
+          showDuration={showDurations}
+        />
+      )}
       <Tour steps={CLIENT_TOUR(business.name)} open={tour.open} onClose={tour.close} />
     </div>
   )
@@ -372,9 +384,9 @@ function SectionTitle({ eyebrow, title, inCard }: { eyebrow: string; title: stri
   )
 }
 
-function ServiceCard({ s, to, price, showDuration }: { s: PublicService; to: string; price: string | null; showDuration: boolean }) {
+function ServiceCard({ s, onOpen, price, showDuration }: { s: PublicService; onOpen: () => void; price: string | null; showDuration: boolean }) {
   return (
-    <Link to={to} className="group flex items-center gap-4 px-4 py-4 transition hover:bg-slate-50 active:bg-slate-100 sm:px-5">
+    <button type="button" onClick={onOpen} className="group flex w-full items-center gap-4 px-4 py-4 text-left transition hover:bg-slate-50 active:bg-slate-100 sm:px-5">
       {s.photo_url && <img src={s.photo_url} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
       <span className="min-w-0 flex-1">
         <span className="block font-bold">{s.name}</span>
@@ -393,7 +405,125 @@ function ServiceCard({ s, to, price, showDuration }: { s: PublicService; to: str
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white" aria-hidden>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
       </span>
-    </Link>
+    </button>
+  )
+}
+
+/** Panel que se abre al tocar un servicio: sus fotos, la descripción entera, precios y el botón para reservarlo */
+function ServiceSheet({ s, onClose, to, bookLabel, price, showDuration }: {
+  s: PublicService
+  onClose: () => void
+  to: string
+  bookLabel: string
+  /** null = el negocio no muestra precios */
+  price: ((v: number) => string) | null
+  showDuration: boolean
+}) {
+  const photos = [s.photo_url, ...(s.photos || [])].filter((u): u is string => Boolean(u))
+  const [index, setIndex] = useState(0)
+  const strip = useRef<HTMLDivElement>(null)
+  const go = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' })
+  const options = hasOptions(s) ? s.options! : []
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={s.name}
+      footer={
+        <Link
+          to={to}
+          className="flex w-full items-center justify-center gap-2 rounded-btn bg-brand bg-btn-grad py-3.5 text-lg font-bold text-white shadow-lg shadow-brand/30 active:scale-[0.98]"
+        >
+          {bookLabel}
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+        </Link>
+      }
+    >
+      <div className="space-y-4">
+        {photos.length > 0 && (
+          <div className="relative -mx-5 -mt-4">
+            {/* Se pasan deslizando con el dedo; en el ordenador, con las flechas o los puntos */}
+            <div
+              ref={strip}
+              className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+            >
+              {photos.map((url, i) => (
+                <img
+                  key={url}
+                  src={url}
+                  alt={i === 0 ? s.name : ''}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  className="aspect-square w-full shrink-0 snap-center bg-slate-100 object-cover sm:aspect-[4/3]"
+                />
+              ))}
+            </div>
+            {photos.length > 1 && (
+              <>
+                <button
+                  onClick={() => go(index - 1)}
+                  disabled={index === 0}
+                  aria-label={t('Foto anterior')}
+                  className="absolute left-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow disabled:opacity-0 sm:flex"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M15 6l-6 6 6 6" /></svg>
+                </button>
+                <button
+                  onClick={() => go(index + 1)}
+                  disabled={index === photos.length - 1}
+                  aria-label={t('Foto siguiente')}
+                  className="absolute right-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow disabled:opacity-0 sm:flex"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
+                  {photos.map((url, i) => (
+                    <button
+                      key={url}
+                      onClick={() => go(i)}
+                      aria-label={t('Foto {n}', { n: i + 1 })}
+                      className={`h-2 rounded-full shadow transition-all ${i === index ? 'w-5 bg-white' : 'w-2 bg-white/60'}`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {(price || showDuration) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {price && <span className="text-xl font-extrabold">{options.length ? `${t('desde')} ` : ''}{price(s.price)}</span>}
+            {showDuration && (
+              <span className="inline-flex items-center gap-1 text-slate-500">
+                <Ico name="clock" className="h-4 w-4" /> {duration(s.duration_min)}
+              </span>
+            )}
+          </div>
+        )}
+
+        {s.description ? (
+          <p className="whitespace-pre-line leading-relaxed text-slate-700">{s.description}</p>
+        ) : (
+          photos.length === 0 && <p className="text-slate-500">{t('Reserva este servicio y elige el día y la hora que te vengan bien.')}</p>
+        )}
+
+        {options.length > 0 && (
+          <div>
+            <p className="mb-2 text-sm font-bold">{s.multi_options ? t('Opciones (puedes elegir varias)') : t('Opciones')}</p>
+            <div className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
+              {options.map((o) => (
+                <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span>{o.name}</span>
+                  {price && <span className="shrink-0 font-bold">{price(o.price)}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
   )
 }
 

@@ -943,6 +943,12 @@ end $$;
 select expect_error($$update services set options = '[{"name":"Sola","price":1}]' where id = '$$ || (select v from ctx where k = 'opc') || $$'$$, 'OPCIONES_INVALIDAS');
 select expect_error($$update services set options = '[{"name":"A","price":-1},{"name":"B","price":1}]' where id = '$$ || (select v from ctx where k = 'opc') || $$'$$, 'OPCIONES_INVALIDAS');
 select expect_error($$update services set options = '[{"name":"","price":1},{"name":"B","price":1}]' where id = '$$ || (select v from ctx where k = 'opc') || $$'$$, 'OPCIONES_INVALIDAS');
+-- Fotos extra del servicio: hasta 5 (más la principal); los huecos vacíos se quitan
+update services set photos = array['https://x/1.webp', null, 'https://x/2.webp'] where id = (select v from ctx where k = 'opc')::uuid;
+do $$ begin
+  assert (select photos from services where id = (select v from ctx where k = 'opc')::uuid) = array['https://x/1.webp', 'https://x/2.webp'], 'quita las fotos vacías';
+end $$;
+select expect_error($$update services set photos = array['a','b','c','d','e','f'] where id = '$$ || (select v from ctx where k = 'opc') || $$'$$, 'DEMASIADAS_FOTOS');
 
 reset request.jwt.claim.sub;
 set role anon;
