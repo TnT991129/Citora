@@ -1345,7 +1345,7 @@ export const EN: Record<string, string> = {
   "para después. Revísalo antes de compartir tu enlace: te lo recordamos en tu panel.": "for later. Check it before sharing your link: we'll remind you in your panel.",
   "Hacer el tutorial · 2 minutos": "Take the tutorial · 2 minutes",
   "Ver mi página como un cliente": "See my page as a client",
-  "Ahora no, ir a mi panel": "Not now, go to my panel",
+  "Ahí ves tus citas y cambias tus servicios, precios y horario.": "There you see your appointments and change your services, prices and hours.",
   "Entrar · Citora": "Sign in · Citora",
   "Escribe tu correo arriba y vuelve a pulsar.": "Enter your email above and tap again.",
   "Te enviamos un correo con un enlace para crear una contraseña nueva.": "We sent you an email with a link to create a new password.",

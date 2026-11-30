@@ -671,8 +671,8 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 /**
- * Bienvenida al terminar: su negocio ya existe. Le ofrece el tutorial (no se abre solo), ver su
- * página como un cliente o ir directo al panel.
+ * Bienvenida al terminar: su negocio ya existe. Lo principal es el botón para ir a su panel; además
+ * le ofrece el tutorial (no se abre solo) y ver su página como un cliente.
  */
 function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; draft: Draft; trialDays: number | null }) {
   const navigate = useNavigate()
@@ -739,24 +739,32 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
             {tx('Dejaste')}{' '}<b>{later.map((k) => (k === 'servicios' ? tx('los servicios') : tx('el horario'))).join(' y ')}</b> {tx('para después. Revísalo antes de compartir tu enlace: te lo recordamos en tu panel.')}
           </p>
         )}
-        <Button block size="lg" onClick={() => navigate(`${panelPath(slug)}?tutorial=1`)}>
+        {/* Lo principal: entrar a su panel, bien a la vista */}
+        <Link
+          to={panelPath(slug)}
+          className="flex w-full items-center justify-center gap-2 rounded-btn bg-brand bg-btn-grad py-4 text-lg font-extrabold text-white shadow-lg shadow-brand/30 transition active:scale-[0.98]"
+        >
+          <Icon name="panel" /> {tx('Ir a mi panel')}
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+        </Link>
+        <p className="pb-1 text-center text-xs text-slate-500">{tx('Ahí ves tus citas y cambias tus servicios, precios y horario.')}</p>
+        <Button block size="lg" variant="secondary" onClick={() => navigate(`${panelPath(slug)}?tutorial=1`)}>
           <Icon name="sparkles" /> {tx('Hacer el tutorial · 2 minutos')}
         </Button>
         <Button block size="lg" variant="secondary" onClick={seePage}>
           <Icon name="eye" /> {tx('Ver mi página como un cliente')}
         </Button>
-        <Link to={panelPath(slug)} className="block w-full rounded-xl py-3 text-center text-[15px] font-semibold text-slate-500 transition hover:bg-slate-50">
-          {tx('Ahora no, ir a mi panel')}
-        </Link>
       </div>
     </div>
   )
 }
 
-function Icon({ name }: { name: 'sparkles' | 'eye' }) {
-  const d = name === 'sparkles'
-    ? 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z'
-    : 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z'
+function Icon({ name }: { name: 'sparkles' | 'eye' | 'panel' }) {
+  const d = {
+    sparkles: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
+    eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
+    panel: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  }[name]
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
