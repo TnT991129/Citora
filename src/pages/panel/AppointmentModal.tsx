@@ -3,10 +3,11 @@ import { HelpTip } from '../../components/HelpTip'
 import { Alert, Button, Field, LinkButton, Modal, StatusBadge, WhatsAppIcon } from '../../components/ui'
 import { buildMessage, MESSAGE_LABELS, type MessageKind } from '../../lib/appointments'
 import { errorMessage } from '../../lib/errors'
-import { dateKey, duration, price, timeOf, dayTitle } from '../../lib/format'
+import { dateKey, duration, money, price, timeOf, dayTitle } from '../../lib/format'
+import { hasPayment, owed, parseAmount, PAY_METHODS, payMethodLabel } from '../../lib/payment'
 import { hasModule } from '../../lib/plans'
 import { supabase } from '../../lib/supabase'
-import type { Appointment, AppointmentStatus } from '../../lib/types'
+import type { Appointment, AppointmentStatus, PayMethod } from '../../lib/types'
 import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { t } from '../../lib/i18n'
@@ -25,6 +26,8 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
   const [moving, setMoving] = useState(false)
   const [newDate, setNewDate] = useState(dateKey(a.starts_at, tz))
   const [newTime, setNewTime] = useState(timeOf(a.starts_at, tz))
+  // Cobro: 'completar' = se abre al pulsar Completada; 'cambiar' = corregir uno ya apuntado
+  const [charging, setCharging] = useState<'completar' | 'cambiar' | null>(null)
 
   const minutes = (a.appointment_services || []).reduce((s, x) => s + x.duration_min, 0) ||
     Math.round((new Date(a.ends_at).getTime() - new Date(a.starts_at).getTime()) / 60000)
@@ -103,12 +106,19 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
 
         {error && <Alert>{error}</Alert>}
 
+        {/* Cobro: al completar, o lo ya cobrado de una cita completada */}
+        {charging ? (
+          <ChargeForm a={a} complete={charging === 'completar'} onCancel={() => setCharging(null)} onSaved={onChanged} />
+        ) : a.status === 'completada' && (
+          <PaymentSummary a={a} onEdit={() => setCharging('cambiar')} />
+        )}
+
         {/* Estado */}
-        <div className="grid grid-cols-2 gap-2">
+        {!charging && <div className="grid grid-cols-2 gap-2">
           {a.status === 'pendiente' && <Button onClick={() => setStatus('confirmada')} loading={busy === 'confirmada'}>{t('Confirmar')}</Button>}
           {(a.status === 'pendiente' || a.status === 'confirmada') && (
             <>
-              <Button variant="secondary" onClick={() => setStatus('completada')} loading={busy === 'completada'}>{t('Completada')}</Button>
+              <Button variant="secondary" onClick={() => setCharging('completar')}>{t('Completada')}</Button>
               <Button variant="secondary" onClick={() => setStatus('no_asistio')} loading={busy === 'no_asistio'}>{t('No vino')}</Button>
               <Button variant="danger" onClick={() => setStatus('cancelada')} loading={busy === 'cancelada'}>{t('Cancelar')}</Button>
             </>
@@ -116,7 +126,7 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
           {(a.status === 'completada' || a.status === 'no_asistio') && (
             <Button variant="secondary" onClick={() => setStatus('confirmada')} loading={busy === 'confirmada'}>{t('Volver a confirmada')}</Button>
           )}
-        </div>
+        </div>}
 
         {/* WhatsApp */}
         {canWhatsApp && (
@@ -160,6 +170,106 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
         {note !== (a.internal_note || '') && <Button size="sm" variant="secondary" onClick={saveNote} loading={busy === 'note'}>{t('Guardar nota')}</Button>}
       </div>
     </Modal>
+  )
+}
+
+/** Lo cobrado de una cita completada: importe, forma de pago, propina y lo que debe */
+function PaymentSummary({ a, onEdit }: { a: Appointment; onEdit: () => void }) {
+  const { business } = usePanel()
+  const cur = (n: number) => money(n, business.currency)
+  if (!hasPayment(a)) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+        <span className="text-sm text-slate-600">{t('Cobro sin apuntar: se cuenta el total.')}</span>
+        <Button size="sm" variant="secondary" onClick={onEdit}>{t('Apuntar cobro')}</Button>
+      </div>
+    )
+  }
+  const debt = owed(a)
+  return (
+    <div className={`rounded-xl p-3 ring-1 ${debt ? 'bg-amber-50 ring-amber-200' : 'bg-emerald-50 ring-emerald-200'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-sm">
+          <p className="font-bold">
+            {Number(a.paid_amount) > 0
+              ? t('Cobrado: {amount} · {method}', { amount: cur(Number(a.paid_amount)), method: payMethodLabel(a.pay_method) })
+              : t('Aún no ha pagado')}
+          </p>
+          {Number(a.tip) > 0 && <p className="text-slate-600">{t('Propina: {amount}', { amount: cur(Number(a.tip)) })}</p>}
+          {debt > 0 && <p className="font-semibold text-amber-800">{t('Te debe {amount}', { amount: cur(debt) })}</p>}
+        </div>
+        <Button size="sm" variant="secondary" onClick={onEdit}>{debt > 0 ? t('Cobrar') : t('Cambiar')}</Button>
+      </div>
+    </div>
+  )
+}
+
+/** Apuntar el cobro: cuánto pagó (por defecto el total), cómo y la propina. Con "complete" además
+ * marca la cita como completada (y deja hacerlo sin apuntar el cobro, como antes). */
+function ChargeForm({ a, complete, onCancel, onSaved }: { a: Appointment; complete: boolean; onCancel: () => void; onSaved: () => void }) {
+  const { business } = usePanel()
+  const cur = (n: number) => money(n, business.currency)
+  const total = Number(a.total)
+  // Si debía algo, se propone el total (ya lo pagó todo); si no, lo que ya estaba apuntado
+  const [amount, setAmount] = useState(String(hasPayment(a) && owed(a) === 0 ? Number(a.paid_amount) : total))
+  const [method, setMethod] = useState<PayMethod>(a.pay_method || 'efectivo')
+  const [tip, setTip] = useState(Number(a.tip) > 0 ? String(a.tip) : '')
+  const [busy, setBusy] = useState<'cobro' | 'sin' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const value = parseAmount(amount)
+  const debt = value === null ? 0 : Math.max(0, total - value)
+
+  const save = async (withPayment: boolean) => {
+    const tipValue = tip.trim() ? parseAmount(tip) : 0
+    if (withPayment && value === null) return setError(t('Escribe cuánto te pagó (0 si aún no ha pagado).'))
+    if (withPayment && tipValue === null) return setError(t('La propina tiene que ser un número.'))
+    setBusy(withPayment ? 'cobro' : 'sin')
+    setError(null)
+    const patch: Partial<Appointment> = withPayment
+      ? { paid_amount: value, pay_method: value! > 0 ? method : null, tip: tipValue! }
+      : {}
+    if (complete) patch.status = 'completada'
+    const { error } = await supabase.from('appointments').update(patch).eq('id', a.id)
+    setBusy(null)
+    if (error) setError(errorMessage(error))
+    else onSaved()
+  }
+
+  const chip = (active: boolean) => `rounded-full px-3 py-1.5 text-sm font-semibold ${active ? 'bg-brand text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300'}`
+
+  return (
+    <div className="space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <p className="font-bold">{complete ? t('Cita completada: ¿cuánto te pagó?') : t('Cobro de la cita')}</p>
+      <div>
+        <input className="input" type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('Importe cobrado ({currency})', { currency: business.currency })} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className={chip(value === total)} onClick={() => setAmount(String(total))}>{t('Todo · {amount}', { amount: cur(total) })}</button>
+          <button type="button" className={chip(value === 0)} onClick={() => setAmount('0')}>{t('Aún no ha pagado')}</button>
+        </div>
+        {debt > 0 && <p className="mt-2 text-sm font-semibold text-amber-800">{t('Te quedará debiendo {amount}', { amount: cur(debt) })}</p>}
+      </div>
+      {value !== null && value > 0 && (
+        <div>
+          <span className="label">{t('¿Cómo te pagó?')}</span>
+          <div className="flex flex-wrap gap-2">
+            {PAY_METHODS.map((m) => <button key={m.id} type="button" className={chip(method === m.id)} onClick={() => setMethod(m.id)}>{m.label}</button>)}
+          </div>
+        </div>
+      )}
+      <Field label={t('Propina (opcional)')}>
+        <input className="input" type="number" min={0} step="any" inputMode="decimal" placeholder="0" value={tip} onChange={(e) => setTip(e.target.value)} />
+      </Field>
+      {error && <Alert>{error}</Alert>}
+      <div className="flex gap-2">
+        <Button block onClick={() => save(true)} loading={busy === 'cobro'}>{t('Guardar cobro')}</Button>
+        <Button variant="ghost" onClick={onCancel}>{t('Cancelar')}</Button>
+      </div>
+      {complete && (
+        <button type="button" onClick={() => save(false)} disabled={busy !== null} className="text-sm font-semibold text-slate-500 underline">
+          {t('Marcar completada sin apuntar el cobro')}
+        </button>
+      )}
+    </div>
   )
 }
 

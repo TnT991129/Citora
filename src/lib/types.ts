@@ -5,6 +5,7 @@ import type { Onboarding } from './onboarding'
 export type PlanKey = 'basico' | 'plus' | 'ultra'
 export type BusinessStatus = 'prueba' | 'activo' | 'vencido'
 export type AppointmentStatus = 'pendiente' | 'confirmada' | 'completada' | 'no_asistio' | 'cancelada'
+export type PayMethod = 'efectivo' | 'transferencia' | 'otro'
 
 export interface Business {
   id: string
@@ -51,6 +52,8 @@ export interface Business {
   comped?: boolean
   /** Primeros pasos y herramientas activas (ver lib/onboarding.ts). Falta si la base es anterior a la 1.4. */
   onboarding?: Onboarding
+  /** Meta de ingresos del mes (Estadísticas). Vacía: sin meta */
+  monthly_goal?: number | null
   plan: PlanKey | null
   trial_ends_at: string
   paid_until: string | null
@@ -137,6 +140,11 @@ export interface Appointment {
   discount: number
   reminded_at: string | null
   staff_id: string | null
+  /** Cobro real (ver lib/payment.ts). Vacío = sin apuntar: cuenta como cobrado el total */
+  paid_amount?: number | null
+  tip?: number
+  pay_method?: PayMethod | null
+  paid_at?: string | null
   appointment_services?: AppointmentService[]
 }
 
@@ -221,6 +229,46 @@ export interface Expense {
   amount: number
   category: string
   note: string | null
+  created_at: string
+}
+
+/** Compra grande del negocio (no cuenta como gasto del mes) */
+export interface Investment {
+  id: string
+  business_id: string
+  day: string
+  amount: number
+  name: string
+  note: string | null
+  created_at: string
+}
+
+/** owner_investments: total invertido, ganancia desde la primera y ganancia media por mes (90 días) */
+export interface InvestmentsSummary {
+  invested: number
+  since: string | null
+  recovered: number
+  monthly: number
+}
+
+/** Un gasto o un ingreso extra (los ingresos guardan además cómo se cobraron) */
+export interface MoneyEntry extends Expense {
+  pay_method?: PayMethod | null
+  /** Gasto apuntado solo desde un gasto fijo */
+  recurring_id?: string | null
+}
+
+/** Gasto fijo de cada mes: se apunta solo en Gastos el día del mes que toca */
+export interface RecurringExpense {
+  id: string
+  business_id: string
+  amount: number
+  category: string
+  note: string | null
+  day_of_month: number
+  active: boolean
+  start_month: string
+  applied_until: string | null
   created_at: string
 }
 
@@ -376,8 +424,16 @@ export interface OwnerStats {
     customers: number
     new_customers: number
     expenses: number
+    // Cobro real: no vienen si la base de datos aún no tiene schema.sql al día
+    tips?: number
+    owed?: number
+    owed_count?: number
+    by_method?: { efectivo: number; transferencia: number; otro: number; sin_apuntar: number }
+    other_income?: number
+    other_income_by_method?: { efectivo: number; transferencia: number; otro: number }
   }
-  by_day: { day: string; bookings: number; revenue: number; expenses: number }[]
+  by_day: { day: string; bookings: number; revenue: number; expenses: number; other_income?: number }[]
+  incomes_by_category?: { category: string; total: number }[]
   expenses_by_category: { category: string; total: number }[]
   top_services: { name: string; count: number; revenue: number }[]
   by_weekday: number[]

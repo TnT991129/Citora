@@ -1,5 +1,5 @@
-// "Mi negocio": el enlace para compartir y todo lo que ven los clientes (servicios, horario,
-// apariencia) y cómo trabaja el negocio (equipo, reglas de reserva).
+// "Mi negocio": el enlace para compartir, todo lo que ven los clientes (servicios, horario,
+// apariencia, galería), el dinero (estadísticas, gastos) y cómo trabaja el negocio (equipo, reglas).
 import { useEffect, useState } from 'react'
 import { flash, WhatsAppIcon } from '../../components/ui'
 import { pricesUnreviewed } from '../../lib/onboarding'
@@ -105,6 +105,18 @@ export default function MyBusiness() {
           />
           <Row icon="clock" title={t('Horario')} sub={days} to={link('horario')} />
           <Row icon="palette" title={t('Apariencia')} sub={t('Color, logo, foto de portada y textos')} to={link('apariencia')} />
+          <Row icon="image" title={t('Galería')} sub={t('Fotos de tus trabajos en tu página')} to={link('galeria')} />
+        </RowList>
+      </div>
+
+      <div>
+        <SectionTitle>{t('Tu dinero')}</SectionTitle>
+        <RowList>
+          <Row icon="cash" title={t('Caja del día')} sub={t('Lo que entró hoy en efectivo y por transferencia')} to={link('caja')} />
+          <Row icon="chart" title={t('Estadísticas')} sub={t('Ingresos, ganancia, asistencia y lo más pedido')} to={link('estadisticas')} />
+          <Row icon="receipt" title={t('Gastos')} sub={t('Apunta tus gastos y mira lo que ganas de verdad')} to={link('gastos')} />
+          <Row icon="plus" title={t('Ingresos extra')} sub={t('Productos que vendes y trabajos sin cita')} to={link('ingresos')} />
+          <Row icon="store" title={t('Inversiones')} sub={t('Compras grandes y cuánto llevas recuperado')} to={link('inversiones')} />
         </RowList>
       </div>
 

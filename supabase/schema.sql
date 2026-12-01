@@ -477,6 +477,64 @@ create table if not exists public.expenses (
 );
 create index if not exists expenses_business_idx on public.expenses (business_id, day);
 
+-- Cobro real de cada cita. Sin apuntar (paid_amount vacío) se da por cobrado el total, como antes.
+-- Si se cobró menos que el total, el cliente debe la diferencia. La propina va aparte (no es ganancia
+-- del negocio). paid_at lo pone appointments_guard cuando cambia el cobro.
+alter table public.appointments add column if not exists paid_amount numeric(10, 2) check (paid_amount >= 0);
+alter table public.appointments add column if not exists tip numeric(10, 2) not null default 0 check (tip >= 0);
+alter table public.appointments add column if not exists pay_method text
+  check (pay_method in ('efectivo', 'transferencia', 'otro'));
+alter table public.appointments add column if not exists paid_at timestamptz;
+
+-- Ingresos que no vienen de una cita (venta de productos, trabajos sin cita...), en la moneda del
+-- negocio. Se suman a los ingresos de las citas en las estadísticas (ver owner_stats).
+create table if not exists public.incomes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  day date not null,
+  amount numeric(10, 2) not null check (amount > 0),
+  category text not null default 'Otros' check (char_length(category) between 1 and 40),
+  note text check (char_length(note) <= 200),
+  pay_method text check (pay_method in ('efectivo', 'transferencia', 'otro')),
+  created_at timestamptz not null default now()
+);
+create index if not exists incomes_business_idx on public.incomes (business_id, day);
+
+-- Inversiones: compras grandes que no son un gasto del mes (un sillón, una secadora, la reforma del
+-- local). No restan en la ganancia de las estadísticas: se comparan con lo ganado desde la primera
+-- para ver cuánto se ha recuperado (ver owner_investments).
+create table if not exists public.investments (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  day date not null,
+  amount numeric(12, 2) not null check (amount > 0),
+  name text not null check (char_length(btrim(name)) between 1 and 80),
+  note text check (char_length(note) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists investments_business_idx on public.investments (business_id, day);
+
+-- Gastos fijos de cada mes (alquiler, salarios, luz...): se apuntan solos en "expenses" el día del mes
+-- que toca (ver _apply_recurring_expenses). applied_until es el último mes ya apuntado (su día 1): así
+-- cada mes se apunta una sola vez y, si el dueño borra ese apunte, no vuelve a salir.
+create table if not exists public.recurring_expenses (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  amount numeric(10, 2) not null check (amount > 0),
+  category text not null default 'Otros' check (char_length(category) between 1 and 40),
+  note text check (char_length(note) <= 200),
+  day_of_month int not null default 1 check (day_of_month between 1 and 31),
+  active boolean not null default true,
+  start_month date not null default date_trunc('month', now())::date check (extract(day from start_month) = 1),
+  applied_until date,
+  created_at timestamptz not null default now()
+);
+create index if not exists recurring_expenses_business_idx on public.recurring_expenses (business_id);
+-- Meta de ingresos del mes (citas más ingresos extra) que se pone el dueño en Estadísticas. Vacía: sin meta.
+alter table public.businesses add column if not exists monthly_goal numeric(12, 2) check (monthly_goal is null or monthly_goal > 0);
+-- De qué gasto fijo salió cada gasto (vacío: apuntado a mano)
+alter table public.expenses add column if not exists recurring_id uuid references public.recurring_expenses(id) on delete set null;
+
 -- Lista de espera: clientes que quieren un hueco en un día lleno
 create table if not exists public.waitlist (
   id uuid primary key default gen_random_uuid(),
@@ -1516,6 +1574,46 @@ create policy expenses_owner_all on public.expenses for all to authenticated
   using (business_id = my_business_id() and my_plan_has('finanzas'))
   with check (business_id = my_business_id() and my_plan_has('finanzas'));
 
+-- incomes: igual que los gastos
+alter table public.incomes enable row level security;
+drop policy if exists incomes_owner_all on public.incomes;
+create policy incomes_owner_all on public.incomes for all to authenticated
+  using (business_id = my_business_id() and my_plan_has('finanzas'))
+  with check (business_id = my_business_id() and my_plan_has('finanzas'));
+
+-- recurring_expenses: igual que los gastos. Hasta cuándo está apuntado lo lleva solo la base de datos
+alter table public.recurring_expenses enable row level security;
+drop policy if exists recurring_expenses_owner_all on public.recurring_expenses;
+create policy recurring_expenses_owner_all on public.recurring_expenses for all to authenticated
+  using (business_id = my_business_id() and my_plan_has('finanzas'))
+  with check (business_id = my_business_id() and my_plan_has('finanzas'));
+
+create or replace function public.recurring_expenses_guard()
+returns trigger language plpgsql as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    if tg_op = 'INSERT' then
+      new.applied_until := null;
+    else
+      new.applied_until := old.applied_until;
+      new.business_id := old.business_id;
+    end if;
+  end if;
+  new.start_month := date_trunc('month', new.start_month)::date;
+  return new;
+end;
+$$;
+drop trigger if exists recurring_expenses_guard on public.recurring_expenses;
+create trigger recurring_expenses_guard before insert or update on public.recurring_expenses
+  for each row execute function public.recurring_expenses_guard();
+
+-- investments: igual que los gastos
+alter table public.investments enable row level security;
+drop policy if exists investments_owner_all on public.investments;
+create policy investments_owner_all on public.investments for all to authenticated
+  using (business_id = my_business_id() and my_plan_has('finanzas'))
+  with check (business_id = my_business_id() and my_plan_has('finanzas'));
+
 -- staff: el dueño ve los suyos y los gestiona si su plan incluye varios empleados
 drop policy if exists staff_owner_select on public.staff;
 create policy staff_owner_select on public.staff for select to authenticated
@@ -1663,6 +1761,15 @@ begin
     if new.status = 'cancelada' and old.status <> 'cancelada' and new.cancelled_by is null then
       new.cancelled_by := 'negocio';
     end if;
+    -- Cuándo se apuntó (o se cambió) el cobro
+    if new.paid_amount is null then
+      new.paid_at := null;
+    elsif new.paid_amount is distinct from old.paid_amount or new.pay_method is distinct from old.pay_method
+       or new.tip is distinct from old.tip then
+      new.paid_at := now();
+    else
+      new.paid_at := old.paid_at;
+    end if;
   end if;
   return new;
 end;
@@ -1782,6 +1889,11 @@ begin
     perform cron.unschedule('citora-depositos');
   end if;
   perform cron.schedule('citora-depositos', '20 * * * *', $cron$select public._cancel_unpaid_deposits();$cron$);
+  if exists (select 1 from cron.job where jobname = 'citora-gastos-fijos') then
+    perform cron.unschedule('citora-gastos-fijos');
+  end if;
+  -- Cada hora: los gastos fijos se apuntan el día que tocan, en la zona horaria de cada negocio
+  perform cron.schedule('citora-gastos-fijos', '10 * * * *', $cron$select public._apply_recurring_expenses();$cron$);
   if exists (select 1 from cron.job where jobname = 'citora-borrar-pruebas-vencidas') then
     perform cron.unschedule('citora-borrar-pruebas-vencidas');
   end if;
@@ -2915,7 +3027,7 @@ begin
       'done', count(*) filter (where _appt_done(a.status, a.ends_at)),
       'no_show', count(*) filter (where a.status = 'no_asistio'),
       'cancelled', count(*) filter (where a.status = 'cancelada'),
-      'revenue', coalesce(sum(a.total) filter (where _appt_done(a.status, a.ends_at)), 0),
+      'revenue', coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at)), 0),
       'customers', count(distinct a.customer_phone) filter (where a.status <> 'cancelada'),
       'upcoming', (select count(*) from appointments u where u.staff_id = st.id and u.status in ('pendiente', 'confirmada') and u.starts_at > now()),
       'top_services', coalesce((
@@ -3089,7 +3201,7 @@ begin
       'web_real', count(*) filter (where a.source = 'web'
                     and (v_phone = '' or right(regexp_replace(a.customer_phone, '\D', '', 'g'), 8) <> v_phone)),
       'bookings', count(*),
-      'revenue', coalesce(sum(a.total) filter (where a.status = 'completada'), 0),
+      'revenue', coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where a.status = 'completada'), 0),
       'push_on', exists (select 1 from push_subscriptions ps where ps.business_id = b.id and ps.kind = 'owner'),
       'visits_7d', (select count(distinct e.visitor_id) from analytics_events e
                     where e.slug = b.slug and e.name = 'visita' and e.created_at > now() - interval '7 days'))
@@ -3321,7 +3433,7 @@ begin
           'visits', count(*) filter (where _appt_done(a.status, a.ends_at)),
           'no_shows', count(*) filter (where a.status = 'no_asistio'),
           'cancelled', count(*) filter (where a.status = 'cancelada'),
-          'spent', coalesce(sum(a.total) filter (where _appt_done(a.status, a.ends_at)), 0),
+          'spent', coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at)), 0),
           'first_at', min(a.starts_at),
           'last_visit', max(a.starts_at) filter (where _appt_done(a.status, a.ends_at)),
           'next_at', min(a.starts_at) filter (where a.status in ('pendiente', 'confirmada') and a.starts_at > now()),
@@ -3358,7 +3470,18 @@ begin
         'upcoming', count(*) filter (where a.status in ('pendiente', 'confirmada') and a.ends_at >= now()),
         'cancelled', count(*) filter (where a.status = 'cancelada'),
         'no_shows', count(*) filter (where a.status = 'no_asistio'),
-        'revenue', coalesce(sum(a.total) filter (where _appt_done(a.status, a.ends_at)), 0),
+        -- Lo cobrado de verdad (si no se apuntó el cobro, el total de la cita)
+        'revenue', coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at)), 0),
+        'tips', coalesce(sum(a.tip) filter (where _appt_done(a.status, a.ends_at)), 0),
+        'owed', coalesce(sum(a.total - a.paid_amount) filter (
+          where _appt_done(a.status, a.ends_at) and a.paid_amount < a.total), 0),
+        'owed_count', count(*) filter (where _appt_done(a.status, a.ends_at) and a.paid_amount < a.total),
+        'by_method', jsonb_build_object(
+          'efectivo', coalesce(sum(a.paid_amount) filter (where _appt_done(a.status, a.ends_at) and a.pay_method = 'efectivo'), 0),
+          'transferencia', coalesce(sum(a.paid_amount) filter (where _appt_done(a.status, a.ends_at) and a.pay_method = 'transferencia'), 0),
+          'otro', coalesce(sum(a.paid_amount) filter (
+            where _appt_done(a.status, a.ends_at) and (a.pay_method = 'otro' or a.pay_method is null)), 0),
+          'sin_apuntar', coalesce(sum(a.total) filter (where _appt_done(a.status, a.ends_at) and a.paid_amount is null), 0)),
         'expected', coalesce(sum(a.total) filter (where a.status in ('pendiente', 'confirmada') and a.ends_at >= now()), 0),
         'web', count(*) filter (where a.source = 'web' and a.status <> 'cancelada'),
         'manual', count(*) filter (where a.source = 'manual' and a.status <> 'cancelada'),
@@ -3369,25 +3492,42 @@ begin
             where p.business_id = b.id and p.customer_phone = a.customer_phone
               and p.status <> 'cancelada' and p.starts_at < v_from)),
         'expenses', (select coalesce(sum(e.amount), 0) from expenses e
-                     where e.business_id = b.id and e.day between p_from and p_to)
+                     where e.business_id = b.id and e.day between p_from and p_to),
+        -- Ingresos extra (sin cita) y cómo se cobraron (sin forma de pago apuntada = "otro")
+        'other_income', (select coalesce(sum(i.amount), 0) from incomes i
+                         where i.business_id = b.id and i.day between p_from and p_to),
+        'other_income_by_method', (select jsonb_build_object(
+            'efectivo', coalesce(sum(i.amount) filter (where i.pay_method = 'efectivo'), 0),
+            'transferencia', coalesce(sum(i.amount) filter (where i.pay_method = 'transferencia'), 0),
+            'otro', coalesce(sum(i.amount) filter (where i.pay_method = 'otro' or i.pay_method is null), 0))
+          from incomes i where i.business_id = b.id and i.day between p_from and p_to)
       )
       from appointments a
       where a.business_id = b.id and a.starts_at >= v_from and a.starts_at < v_to),
     'by_day', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'day', d.day, 'bookings', coalesce(x.n, 0), 'revenue', coalesce(x.r, 0),
-        'expenses', coalesce(e.total, 0)) order by d.day), '[]'::jsonb)
+        'expenses', coalesce(e.total, 0), 'other_income', coalesce(i.total, 0)) order by d.day), '[]'::jsonb)
       from (select g::date as day from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g) d
       left join (
         select (a.starts_at at time zone b.timezone)::date as day, count(*) as n,
-               sum(a.total) filter (where _appt_done(a.status, a.ends_at)) as r
+               sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at)) as r
         from appointments a
         where a.business_id = b.id and a.starts_at >= v_from and a.starts_at < v_to and a.status <> 'cancelada'
         group by 1) x on x.day = d.day
       left join (
         select ex.day, sum(ex.amount) as total from expenses ex
         where ex.business_id = b.id and ex.day between p_from and p_to
-        group by 1) e on e.day = d.day),
+        group by 1) e on e.day = d.day
+      left join (
+        select inc.day, sum(inc.amount) as total from incomes inc
+        where inc.business_id = b.id and inc.day between p_from and p_to
+        group by 1) i on i.day = d.day),
+    'incomes_by_category', (
+      select coalesce(jsonb_agg(jsonb_build_object('category', q.category, 'total', q.total) order by q.total desc), '[]'::jsonb)
+      from (select i.category, sum(i.amount) as total from incomes i
+            where i.business_id = b.id and i.day between p_from and p_to
+            group by i.category) q),
     'expenses_by_category', (
       select coalesce(jsonb_agg(jsonb_build_object('category', q.category, 'total', q.total) order by q.total desc), '[]'::jsonb)
       from (select e.category, sum(e.amount) as total from expenses e
@@ -3416,6 +3556,89 @@ begin
         where a.business_id = b.id and a.starts_at >= v_from and a.starts_at < v_to and a.status <> 'cancelada'
         group by 1) x)
   );
+end;
+$$;
+
+-- Apunta en "expenses" los gastos fijos que ya tocan: cada mes desde el siguiente al último apuntado
+-- (o desde start_month), el día del mes elegido (el 31 en un mes de 30 días, el último día), si ese
+-- día ya llegó en la zona horaria del negocio. Como mucho 36 meses de una vez. p_business null: todos
+-- los negocios activos (tarea programada "citora-gastos-fijos"). Devuelve cuántos gastos apuntó.
+create or replace function public._apply_recurring_expenses(p_business uuid default null)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  r record;
+  v_today date;
+  v_month date;
+  v_day date;
+  i int;
+  n int := 0;
+begin
+  for r in
+    select x.*, b.timezone from recurring_expenses x join businesses b on b.id = x.business_id
+    where x.active and (p_business is null or x.business_id = p_business)
+      and business_effective_plan(b.plan, b.trial_ends_at, b.paid_until) is not null
+    for update of x skip locked
+  loop
+    v_today := (now() at time zone r.timezone)::date;
+    v_month := coalesce((r.applied_until + interval '1 month')::date, r.start_month);
+    i := 0;
+    while v_month <= v_today and i < 36 loop
+      v_day := v_month + (least(r.day_of_month,
+                 extract(day from (v_month + interval '1 month' - interval '1 day'))::int) - 1);
+      exit when v_day > v_today;
+      insert into expenses (business_id, day, amount, category, note, recurring_id)
+      values (r.business_id, v_day, r.amount, r.category, r.note, r.id);
+      update recurring_expenses set applied_until = v_month where id = r.id;
+      n := n + 1;
+      i := i + 1;
+      v_month := (v_month + interval '1 month')::date;
+    end loop;
+  end loop;
+  return n;
+end;
+$$;
+
+-- El dueño abre Gastos: se apuntan ya los gastos fijos que tocan (sin esperar a la tarea programada)
+create or replace function public.owner_apply_recurring()
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('finanzas');
+begin
+  return _apply_recurring_expenses(b.id);
+end;
+$$;
+
+-- Ganancia de un negocio entre dos días (incluidos, en su zona horaria): lo cobrado en las citas
+-- hechas (como en owner_stats) más los ingresos extra, menos los gastos. Sin inversiones.
+create or replace function public._profit_between(p_business uuid, p_tz text, p_from date, p_to date)
+returns numeric language sql stable security definer set search_path = public as $$
+  select
+    coalesce((select sum(coalesce(a.paid_amount, a.total)) from appointments a
+              where a.business_id = p_business and _appt_done(a.status, a.ends_at)
+                and a.starts_at >= p_from::timestamp at time zone p_tz
+                and a.starts_at < (p_to + 1)::timestamp at time zone p_tz), 0)
+  + coalesce((select sum(i.amount) from incomes i
+              where i.business_id = p_business and i.day between p_from and p_to), 0)
+  - coalesce((select sum(e.amount) from expenses e
+              where e.business_id = p_business and e.day between p_from and p_to), 0);
+$$;
+
+-- Inversiones del dueño y cuánto lleva recuperado: la ganancia desde el día de la primera inversión
+-- hasta hoy, comparada con el total invertido. monthly: la ganancia media por mes de los últimos 90
+-- días (para estimar cuánto falta; si no gana, no hay estimación).
+create or replace function public.owner_investments()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('finanzas');
+  v_today date := (now() at time zone b.timezone)::date;
+  v_since date := (select min(day) from investments where business_id = b.id);
+begin
+  return jsonb_build_object(
+    'invested', (select coalesce(sum(amount), 0) from investments where business_id = b.id),
+    'since', v_since,
+    'recovered', case when v_since is null then 0
+                      else greatest(0, _profit_between(b.id, b.timezone, v_since, v_today)) end,
+    'monthly', round(_profit_between(b.id, b.timezone, v_today - 89, v_today) / 3, 2));
 end;
 $$;
 
@@ -4263,7 +4486,7 @@ begin
         'web_total', count(a.id) filter (where a.status <> 'cancelada' and a.source = 'web'),
         'manual_total', count(a.id) filter (where a.status <> 'cancelada' and a.source = 'manual'),
         'customers', count(distinct a.customer_phone) filter (where a.status <> 'cancelada'),
-        'revenue_30d', coalesce(sum(a.total) filter (where _appt_done(a.status, a.ends_at) and a.starts_at > now() - interval '30 days'), 0),
+        'revenue_30d', coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at) and a.starts_at > now() - interval '30 days'), 0),
         'last_booking_at', max(a.created_at) filter (where a.status <> 'cancelada'),
         'services', (select count(*) from services s where s.business_id = b.id and s.active),
         'customized', (b.logo_url is not null or b.cover_url is not null or b.appearance <> '{}'::jsonb),
@@ -4457,6 +4680,9 @@ grant execute on function public.track_event(uuid, uuid, text, text, text, int, 
 grant execute on function public.submit_review(text, int, text) to anon, authenticated;
 grant execute on function public.owner_customers() to authenticated;
 grant execute on function public.owner_stats(date, date) to authenticated;
+grant execute on function public.owner_investments() to authenticated;
+grant execute on function public.owner_apply_recurring() to authenticated;
+grant execute on function public.recurring_expenses_guard() to authenticated;
 grant execute on function public.my_plan_has(text) to authenticated;
 grant execute on function public.plan_has(text, text) to anon, authenticated;
 grant execute on function public._appt_done(text, timestamptz) to anon, authenticated;
@@ -4494,6 +4720,11 @@ revoke execute on function public._slot_blocked(uuid, date, time, int) from anon
 revoke execute on function public._free_lane(uuid, uuid, timestamptz, timestamptz, uuid) from anon, authenticated;
 revoke execute on function public._free_staff(uuid, timestamptz, timestamptz, uuid, uuid, uuid[]) from anon, authenticated;
 revoke execute on function public._owner_business(text) from anon, authenticated;
+revoke execute on function public._profit_between(uuid, text, date, date) from anon, authenticated;
+revoke execute on function public.owner_investments() from anon;
+revoke execute on function public.owner_apply_recurring() from anon;
+revoke execute on function public._apply_recurring_expenses(uuid) from anon, authenticated;
+revoke execute on function public.recurring_expenses_guard() from anon;
 revoke execute on function public._discount_for(uuid, text, numeric, boolean) from anon, authenticated;
 revoke execute on function public._notify_push(uuid, text, uuid, text, text) from anon, authenticated;
 revoke execute on function public._send_daily_reminders() from anon, authenticated;

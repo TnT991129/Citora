@@ -458,6 +458,115 @@ do $$ declare s jsonb := owner_stats(current_date - 100, current_date + 10); beg
 end $$;
 select expect_error($$select owner_stats(current_date, current_date - 1)$$, 'RANGO_INVALIDO');
 
+-- Cobro real: una de las dos citas atendidas se cobra con 100 menos, por transferencia y con 50 de
+-- propina (el cliente debe 100)
+insert into ctx select 'cobro', id::text from appointments
+  where business_id = my_business_id() and _appt_done(status, ends_at) order by total desc limit 1;
+update appointments set paid_amount = total - 100, pay_method = 'transferencia', tip = 50
+  where id = (select v from ctx where k='cobro')::uuid;
+do $$ declare
+  s jsonb := owner_stats(current_date - 100, current_date + 10);
+  v_total numeric := (select total from appointments where id = (select v from ctx where k='cobro')::uuid);
+begin
+  assert (s->'summary'->>'revenue')::numeric = 900, 'cuenta lo cobrado: ' || (s->'summary');
+  assert (s->'summary'->>'tips')::numeric = 50, 'propinas aparte';
+  assert (s->'summary'->>'owed')::numeric = 100, 'le deben la diferencia';
+  assert (s->'summary'->>'owed_count')::int = 1;
+  assert (s->'summary'->'by_method'->>'transferencia')::numeric = v_total - 100;
+  assert (s->'summary'->'by_method'->>'sin_apuntar')::numeric = 1000 - v_total, 'la otra cita sin apuntar';
+  assert (select paid_at from appointments where id = (select v from ctx where k='cobro')::uuid) is not null, 'se apunta cuándo';
+end $$;
+select expect_error($$update appointments set tip = -1 where id = (select v from ctx where k='cobro')::uuid$$, 'check');
+select expect_error($$update appointments set pay_method = 'bitcoin' where id = (select v from ctx where k='cobro')::uuid$$, 'check');
+-- Quitar el cobro: vuelve a contar el total
+update appointments set paid_amount = null, pay_method = null, tip = 0 where id = (select v from ctx where k='cobro')::uuid;
+do $$ declare s jsonb := owner_stats(current_date - 100, current_date + 10); begin
+  assert (s->'summary'->>'revenue')::numeric = 1000;
+  assert (s->'summary'->>'owed')::numeric = 0;
+  assert (select paid_at from appointments where id = (select v from ctx where k='cobro')::uuid) is null;
+end $$;
+
+-- Ingresos extra (sin cita): se suman aparte, con su forma de pago y su categoría
+insert into incomes (business_id, day, amount, category, pay_method) values
+  (my_business_id(), current_date, 300, 'Venta de productos', 'efectivo'),
+  (my_business_id(), current_date - 1, 200, 'Venta de productos', null);
+select expect_error($$insert into incomes (business_id, day, amount) values (my_business_id(), current_date, 0)$$, 'check');
+do $$ declare s jsonb := owner_stats(current_date - 100, current_date + 10); begin
+  assert (s->'summary'->>'other_income')::numeric = 500, 'ingresos extra: ' || (s->'summary');
+  assert (s->'summary'->>'revenue')::numeric = 1000, 'no se mezclan con las citas';
+  assert (s->'summary'->'other_income_by_method'->>'efectivo')::numeric = 300;
+  assert (s->'summary'->'other_income_by_method'->>'otro')::numeric = 200, 'sin forma de pago = otro';
+  assert s->'incomes_by_category'->0->>'category' = 'Venta de productos';
+  assert (select sum((d->>'other_income')::numeric) from jsonb_array_elements(s->'by_day') d) = 500;
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from incomes) = 0, 'el dueño 2 no ve los ingresos ajenos'; end $$;
+select expect_error($$insert into incomes (business_id, day, amount) values ('$$ || (select v from ctx where k='biz1') || $$', current_date, 10)$$, 'row-level security');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+
+-- Inversiones: no restan en la ganancia; se compara lo ganado desde la primera con lo invertido
+do $$ begin assert (owner_investments()->>'invested')::numeric = 0 and owner_investments()->>'since' is null, 'sin inversiones'; end $$;
+insert into investments (business_id, day, amount, name) values
+  (my_business_id(), current_date - 100, 3000, 'Sillón'),
+  (my_business_id(), current_date - 20, 2000, 'Secadora');
+select expect_error($$insert into investments (business_id, day, amount, name) values (my_business_id(), current_date, 10, ' ')$$, 'check');
+do $$ declare j jsonb := owner_investments(); begin
+  assert (j->>'invested')::numeric = 5000, 'invertido: ' || j;
+  assert (j->>'since')::date = current_date - 100, 'desde la primera';
+  assert (j->>'recovered')::numeric >= 0;
+  assert (owner_stats(current_date - 100, current_date + 10)->'summary'->>'expenses')::numeric = 0, 'no cuentan como gasto';
+end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from investments) = 0, 'el dueño 2 no ve las inversiones ajenas'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+-- Gastos fijos: alquiler el día 1 desde hace 2 meses → se apuntan 3 (los 2 meses pasados y este)
+insert into recurring_expenses (business_id, amount, category, day_of_month, start_month, applied_until)
+  values (my_business_id(), 700, 'Alquiler', 1, (date_trunc('month', current_date) - interval '2 months')::date, '2000-01-01');
+do $$ begin assert (select applied_until from recurring_expenses where category = 'Alquiler') is null, 'el dueño no toca hasta cuándo se apuntó'; end $$;
+do $$ begin assert owner_apply_recurring() = 3, 'tres meses'; end $$;
+do $$ begin
+  assert (select count(*) from expenses where category = 'Alquiler' and recurring_id is not null) = 3;
+  assert (select min(day) from expenses where category = 'Alquiler') = (date_trunc('month', current_date) - interval '2 months')::date;
+  assert owner_apply_recurring() = 0, 'cada mes solo una vez';
+end $$;
+-- Si borra el de este mes, no vuelve a salir
+delete from expenses where category = 'Alquiler' and day >= date_trunc('month', current_date)::date;
+do $$ begin
+  assert owner_apply_recurring() = 0, 'lo borrado no se vuelve a apuntar';
+  assert (select count(*) from expenses where category = 'Alquiler') = 2;
+end $$;
+-- El día 31 en un mes más corto se apunta el último día del mes; uno que aún no llega, no se apunta
+insert into recurring_expenses (business_id, amount, category, day_of_month, start_month)
+  values (my_business_id(), 50, 'Electricidad y agua', 31, (date_trunc('month', current_date) - interval '1 month')::date);
+select owner_apply_recurring();
+do $$ begin
+  assert (select day from expenses where category = 'Electricidad y agua' order by day limit 1)
+    = (date_trunc('month', current_date) - interval '1 day')::date, 'último día del mes anterior';
+  assert (select count(*) from expenses where category = 'Electricidad y agua') =
+    case when current_date = (date_trunc('month', current_date) + interval '1 month - 1 day')::date then 2 else 1 end;
+end $$;
+update recurring_expenses set active = false where category = 'Electricidad y agua';
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from recurring_expenses) = 0, 'el dueño 2 no ve los gastos fijos ajenos'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+
+-- Meta del mes: la pone el propio dueño; tiene que ser mayor que 0
+update businesses set monthly_goal = 50000 where id = my_business_id();
+do $$ begin assert (select monthly_goal from businesses where id = my_business_id()) = 50000; end $$;
+select expect_error($$update businesses set monthly_goal = 0 where id = my_business_id()$$, 'check');
+update businesses set monthly_goal = null where id = my_business_id();
+
+-- La ganancia de un día suelto: ingresos extra menos gastos (sin citas ese día)
+insert into incomes (business_id, day, amount, category) values (my_business_id(), current_date - 300, 1000, 'Otros');
+insert into expenses (business_id, day, amount, category) values (my_business_id(), current_date - 300, 400, 'Otros');
+reset role;
+do $$ begin
+  assert _profit_between((select v from ctx where k='biz1')::uuid, 'Etc/GMT+4', current_date - 300, current_date - 300) = 600,
+    'ganancia = ingresos - gastos';
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+
 -- ===== Fase 3: cupones y lista de espera (el negocio 1 tiene Ultra) =====
 insert into discounts (business_id, code, percent, uses) values (my_business_id(), ' promo10 ', 10, 99);
 insert into discounts (business_id, code, amount, max_uses) values (my_business_id(), 'MENOS200', 200, 1);

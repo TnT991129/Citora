@@ -1,5 +1,5 @@
 // "Más" en modo sencillo: solo las herramientas activas; el resto se activa con un toque (no se quita
-// nada, solo se esconde). Debajo, la cuenta (Mensualidad, Ajustes y avisos) y la ayuda.
+// nada, solo se esconde). Debajo, la cuenta (Mensualidad, Ajustes y avisos, Respaldo) y la ayuda.
 import { useEffect, useState } from 'react'
 import { InstallButton } from '../../components/InstallButton'
 import { Button, CopyButton, flash } from '../../components/ui'
@@ -109,6 +109,7 @@ export default function More() {
             tour="avisos"
             right={push === false ? <Chip>{tx('Actívalos')}</Chip> : undefined}
           />
+          <Row icon="download" title={tx('Respaldo')} sub={tx('Descarga tus citas y clientes en Excel')} to={link('respaldo')} />
         </RowList>
       </div>
 

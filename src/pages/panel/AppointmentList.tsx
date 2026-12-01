@@ -1,5 +1,6 @@
 import { servicesText } from '../../lib/appointments'
 import { money, timeOf } from '../../lib/format'
+import { owed } from '../../lib/payment'
 import type { Appointment } from '../../lib/types'
 import { StatusBadge } from '../../components/ui'
 import { usePanel } from './context'
@@ -26,6 +27,7 @@ export function AppointmentRow({ a, onClick }: { a: Appointment; onClick: () => 
       <div className="flex shrink-0 flex-col items-end gap-1">
         <StatusBadge status={a.status} />
         <span className="text-xs font-semibold text-slate-600">{money(a.total, business.currency)}</span>
+        {owed(a) > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{t('Debe {amount}', { amount: money(owed(a), business.currency) })}</span>}
       </div>
     </button>
   )

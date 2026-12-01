@@ -15,22 +15,20 @@ export interface Onboarding {
   all_done?: string
 }
 
-/** Herramientas de "Más". Las tres primeras están activas al empezar; el resto se activa con un toque. */
+/** Herramientas de "Más" (clientes y ventas). Las dos primeras están activas al empezar; el resto se
+ * activa con un toque. Estadísticas, Gastos y Galería están siempre en "Mi negocio" y Respaldo en
+ * "Tu cuenta", así que ya no son de esta lista (si un negocio las tiene guardadas, se ignoran). */
 export const TOOLS = [
   { id: 'recordatorios', label: t('Recordatorios'), desc: t('Avisa por WhatsApp a los clientes de mañana'), icon: 'bell' },
   { id: 'opiniones', label: t('Opiniones'), desc: t('Lo que dicen tus clientes'), icon: 'star' },
-  { id: 'estadisticas', label: t('Estadísticas'), desc: t('Ingresos, asistencia y lo más pedido'), icon: 'chart' },
   { id: 'espera', label: t('Lista de espera'), desc: t('Clientes que quieren un hueco si se libera'), icon: 'hourglass' },
   { id: 'cupones', label: t('Cupones'), desc: t('Códigos de descuento para tus clientes'), icon: 'gift' },
   { id: 'bonos', label: t('Bonos'), desc: t('Paquetes de sesiones pagadas por adelantado'), icon: 'ticket' },
-  { id: 'galeria', label: t('Galería'), desc: t('Fotos de tus trabajos en tu página'), icon: 'image' },
-  { id: 'gastos', label: t('Gastos'), desc: t('Apunta tus gastos y mira lo que ganas de verdad'), icon: 'receipt' },
-  { id: 'respaldo', label: t('Respaldo'), desc: t('Descarga tus citas y clientes en Excel'), icon: 'download' },
 ] as const
 
 export type ToolId = (typeof TOOLS)[number]['id']
 
-export const DEFAULT_TOOLS: ToolId[] = ['recordatorios', 'opiniones', 'estadisticas']
+export const DEFAULT_TOOLS: ToolId[] = ['recordatorios', 'opiniones']
 
 export function readOnboarding(b: Pick<Business, 'onboarding'> | null | undefined): Onboarding {
   const o = b?.onboarding

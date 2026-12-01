@@ -22,10 +22,13 @@ import Agenda from './Agenda'
 import Appearance from './Appearance'
 import { PanelContext } from './context'
 import Backup from './Backup'
+import CashDay from './CashDay'
 import Customers from './Customers'
 import Discounts from './Discounts'
 import Expenses from './Expenses'
 import Gallery from './Gallery'
+import Incomes from './Incomes'
+import Investments from './Investments'
 import More from './More'
 import MyBusiness from './MyBusiness'
 import Packages from './Packages'
@@ -329,6 +332,9 @@ export default function Panel() {
               <Route path="clientes" element={<Customers />} />
               <Route path="estadisticas" element={<Stats />} />
               <Route path="gastos" element={<Expenses />} />
+              <Route path="ingresos" element={<Incomes />} />
+              <Route path="inversiones" element={<Investments />} />
+              <Route path="caja" element={<CashDay />} />
               <Route path="opiniones" element={<Reviews />} />
               <Route path="galeria" element={<Gallery />} />
               <Route path="recordatorios" element={<Reminders />} />
@@ -375,8 +381,8 @@ const NAV = [
 
 // Pantallas que cuelgan de "Mi negocio" y de "Más": su pestaña queda marcada en ellas
 const PARENT: Record<string, string[]> = {
-  negocio: ['negocio', 'servicios', 'horario', 'apariencia', 'equipo', 'politicas'],
-  mas: ['mas', 'estadisticas', 'gastos', 'opiniones', 'galeria', 'recordatorios', 'espera', 'cupones', 'bonos', 'respaldo', 'ajustes', 'plan'],
+  negocio: ['negocio', 'servicios', 'horario', 'apariencia', 'galeria', 'estadisticas', 'gastos', 'ingresos', 'inversiones', 'caja', 'equipo', 'politicas'],
+  mas: ['mas', 'opiniones', 'recordatorios', 'espera', 'cupones', 'bonos', 'respaldo', 'ajustes', 'plan'],
 }
 
 function useIsActive(to: string, base: string): boolean {
