@@ -1845,9 +1845,9 @@ do $$ begin
   assert (select block_ends_at from appointments where token = (select v from ctx where k = 't_tok1')) is not null,
     'el Pedi Spa de las 8:00 sigue ocupando solo hasta las 10:00';
 end $$;
--- Para las pruebas de abajo, el Pedi Spa vuelve a ocupar todo su tiempo
-update appointments set block_ends_at = null where token = (select v from ctx where k = 't_tok1');
 update appointments set status = 'cancelada', cancelled_by = 'negocio' where token = (select v from ctx where k = 't_tok_over');
+-- Para las pruebas de abajo, el Pedi Spa vuelve a ocupar todo su tiempo (ya sin la cita de las 10:00)
+update appointments set block_ends_at = null where token = (select v from ctx where k = 't_tok1');
 -- Complementos de 0 minutos sí; servicios de 0 minutos no
 insert into services (business_id, name, price, duration_min, is_extra) values ((select v from ctx where k = 't_biz')::uuid, 'Diseño', 100, 0, true);
 select expect_error($$insert into services (business_id, name, price, duration_min) values ((select v from ctx where k = 't_biz')::uuid, 'Nada', 100, 0)$$, 'services_duration_min_check');
