@@ -44,8 +44,14 @@ export function isIos(): boolean {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
-/** Estado del botón "Instalar": 'prompt' (Android/Chrome), 'ios' (instrucciones) o null (no disponible / ya instalada) */
-export function useInstall(): { mode: 'prompt' | 'ios' | null; install: () => Promise<boolean> } {
+/**
+ * Estado del botón "Instalar": 'prompt' (Android/Chrome, con su aviso), 'ios' (instrucciones de Safari),
+ * 'android' (Android sin el aviso de Chrome: instrucciones a mano) o null (ya abierta como app, o un
+ * ordenador sin aviso). Chrome no da su aviso dentro del navegador de WhatsApp o Instagram, en otros
+ * navegadores (Samsung, Xiaomi...) ni si cree que ya está instalada: antes el botón desaparecía y
+ * parecía que ya lo estaba.
+ */
+export function useInstall(): { mode: 'prompt' | 'ios' | 'android' | null; install: () => Promise<boolean> } {
   const [, force] = useState(0)
   useEffect(() => {
     const l = () => force((n) => n + 1)
@@ -54,7 +60,7 @@ export function useInstall(): { mode: 'prompt' | 'ios' | null; install: () => Pr
       listeners.delete(l)
     }
   }, [])
-  const mode = isStandalone() ? null : deferred ? 'prompt' : isIos() ? 'ios' : null
+  const mode = isStandalone() ? null : deferred ? 'prompt' : isIos() ? 'ios' : isAndroid() ? 'android' : null
   const install = async () => {
     if (!deferred) return false
     await deferred.prompt()
@@ -134,7 +140,8 @@ export async function setAppManifest(opts: { name: string; shortName?: string; p
   if (key === current) return
   current = key
   const origin = window.location.origin
-  // Cada versión (Cuba o /int/) se instala con su propia dirección
+  // Cada versión (internacional o /cu/) se instala con su propia dirección; las direcciones de Cuba de
+  // antes de /cu/, con la suya de siempre (si no, el móvil no deja instalarla desde esa página)
   const start = `${origin}${APP_BASE}${opts.path}`
   const [i192, i512] = await Promise.all([
     makeIcon(192, opts.name, opts.color, opts.logo || null),

@@ -3,7 +3,7 @@ import { useInstall } from '../lib/pwa'
 import { Button, Modal } from './ui'
 import { t } from '../lib/i18n'
 
-/** "Instalar app": abre el aviso del sistema en Android/Chrome o explica los pasos en iPhone */
+/** "Instalar app": abre el aviso del sistema en Android/Chrome o explica los pasos (iPhone, o Android sin el aviso) */
 export function InstallButton({ label = t('Instalar app'), appName, block, variant = 'secondary' }: {
   label?: string
   appName: string
@@ -23,6 +23,25 @@ export function InstallButton({ label = t('Instalar app'), appName, block, varia
         {label}
       </Button>
       <Modal open={help} onClose={() => setHelp(false)} title={t('Instalar {name}', { name: appName })} footer={<Button block onClick={() => setHelp(false)}>{t('Entendido')}</Button>}>
+        {mode === 'android' ? (
+          <>
+            <ol className="space-y-3 text-slate-700">
+              <li>
+                <b>1.</b> {t('Si la abriste desde WhatsApp, Instagram o Facebook, toca los tres puntos ⋮ de arriba y elige')} <b>{t('"Abrir en Chrome"')}</b>.
+              </li>
+              <li>
+                <b>2.</b> {t('En Chrome, toca los tres puntos ⋮ arriba a la derecha.')}
+              </li>
+              <li>
+                <b>3.</b> {t('Elige')} <b>{t('"Instalar app"')}</b> {t('o')} <b>{t('"Añadir a pantalla de inicio"')}</b> {t('y confirma.')}
+              </li>
+            </ol>
+            <p className="mt-4 text-sm text-slate-500">
+              {t('Si en ese menú sale "Abrir app", el teléfono cree que ya la tienes: búscala en Ajustes → Aplicaciones, desinstálala y vuelve a hacer estos pasos.')}
+            </p>
+          </>
+        ) : (
+        <>
         <ol className="space-y-3 text-slate-700">
           <li>
             <b>1.</b> {t('Abre esta página en')} <b>Safari</b>.
@@ -39,6 +58,8 @@ export function InstallButton({ label = t('Instalar app'), appName, block, varia
           </li>
         </ol>
         <p className="mt-4 text-sm text-slate-500">{t('Aparecerá el icono de {name} en tu móvil, como cualquier otra app.', { name: appName })}</p>
+        </>
+        )}
       </Modal>
     </>
   )
