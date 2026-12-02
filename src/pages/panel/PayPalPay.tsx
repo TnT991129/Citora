@@ -32,7 +32,8 @@ function loadPayPal(clientId: string): Promise<PayPalButtonsApi> {
   if (!loading) {
     loading = new Promise((resolve, reject) => {
       const s = document.createElement('script')
-      s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons`
+      // Sin "Pay Later" ni crédito de PayPal: solo cuenta PayPal y tarjeta
+      s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&disable-funding=paylater,credit`
       s.async = true
       s.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error('PAGO_NO_DISPONIBLE')))
       s.onerror = () => {
@@ -85,7 +86,7 @@ export function PayPalPay({ clientId, plan, months, onPaid }: {
       .then((pp) => {
         if (!alive || !box.current) return
         const b = pp.Buttons({
-          style: { layout: 'vertical', shape: 'pill', label: 'pay', height: 48 },
+          style: { layout: 'vertical', color: 'black', shape: 'pill', label: 'pay', height: 45 },
           createOrder: async () => {
             setError(null)
             const r = await callCheckout<{ id: string }>({ action: 'create', ...choice.current })
@@ -118,8 +119,9 @@ export function PayPalPay({ clientId, plan, months, onPaid }: {
     <div className="space-y-3">
       {!ready && !error && <PageLoader />}
       {busy && <Alert kind="info">{t('Confirmando tu pago con PayPal… no cierres esta pantalla.')}</Alert>}
-      {/* PayPal pinta aquí sus botones (fondo blanco también en modo oscuro: así lo exige PayPal) */}
-      <div ref={box} className={busy ? 'pointer-events-none opacity-50' : ''} />
+      {/* PayPal pinta aquí sus botones. "color-scheme: light" evita que, en modo oscuro, el navegador
+          les ponga una franja blanca detrás (pasa con los iframes que no siguen el modo de la página) */}
+      <div ref={box} style={{ colorScheme: 'light' }} className={`mx-auto w-full max-w-md ${busy ? 'pointer-events-none opacity-50' : ''}`} />
       {error && <Alert>{error}</Alert>}
     </div>
   )
