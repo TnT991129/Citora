@@ -46,6 +46,8 @@ export interface Business {
   loyalty_every: number | null
   loyalty_reward: string | null
   slot_capacity: number
+  /** Los turnos se pueden pasar de tiempo: una cita no ocupa el turno siguiente (ver _block_end) */
+  allow_overrun?: boolean
   owner_name?: string | null
   owner_specialty?: string | null
   /** Cortesía de Citora: no paga mensualidad (el plan no vence) */

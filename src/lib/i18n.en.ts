@@ -2036,4 +2036,7 @@ export const EN: Record<string, string> = {
   "Los mensajes se abren en WhatsApp como siempre": "Messages open in WhatsApp as usual",
   "¿Tienes dos WhatsApp en este móvil?": "Do you have two WhatsApp apps on this phone?",
   "Si los mensajes a tus clientas se abren en tu WhatsApp personal y quieres mandarlos desde WhatsApp Business, actívalo. Al tocar WhatsApp podrás copiar el número de la clienta y el mensaje para pegarlos en WhatsApp Business.": "If messages to your clients open in your personal WhatsApp and you want to send them from WhatsApp Business, turn this on. When you tap WhatsApp you can copy the client's number and the message to paste them in WhatsApp Business.",
+  "No añade tiempo": "Adds no time",
+  "Turnos que se pasan de tiempo": "Appointments that run over",
+  "Si lo activas, cada cita ocupa solo su turno aunque sus servicios duren más. Ejemplo: con turnos a las 10:00 y a las 12:00, si una clienta reserva a las 10:00 servicios de 2 h 30 min, otra clienta puede reservar a las 12:00 igualmente.": "If you turn this on, each appointment only takes its own time slot even if its services last longer. Example: with time slots at 10:00 and 12:00, if a client books 2 h 30 min of services at 10:00, another client can still book at 12:00.",
 }

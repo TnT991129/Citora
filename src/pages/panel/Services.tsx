@@ -182,7 +182,7 @@ export default function Services() {
         <p className="text-sm text-slate-500">
           {s.options?.length
             ? t('{length} opciones{v} · desde {price}', { length: s.options.length, v: s.multi_options ? t(' (puede elegir varias)') : '', price: price(s.price, business.currency, rate) })
-            : price(s.price, business.currency, rate)} · {duration(s.duration_min)}
+            : price(s.price, business.currency, rate)}{s.duration_min > 0 && <> · {duration(s.duration_min)}</>}
         </p>
       </button>
       <Toggle checked={s.active} onChange={(v) => toggle(s, v)} label={s.active ? t('Visible') : t('Oculto')} />
@@ -300,14 +300,14 @@ export default function Services() {
               )}
               <Field label={editing.is_extra ? t('Tiempo que añade') : t('Duración')}>
                 <select className="input" value={editing.duration_min} onChange={(e) => setEditing({ ...editing, duration_min: Number(e.target.value) })}>
-                  {[5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map((m) => <option key={m} value={m}>{duration(m)}</option>)}
+                  {[...(editing.is_extra ? [0] : []), 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map((m) => <option key={m} value={m}>{m === 0 ? t('No añade tiempo') : duration(m)}</option>)}
                 </select>
               </Field>
             </div>
             <PriceOptions editing={editing} setEditing={setEditing} currency={business.currency} />
             <Toggle
               checked={editing.is_extra}
-              onChange={(v) => setEditing({ ...editing, is_extra: v })}
+              onChange={(v) => setEditing({ ...editing, is_extra: v, duration_min: !v && editing.duration_min < 5 ? 15 : editing.duration_min })}
               label={t('Es un complemento (extra opcional que se añade a un servicio)')}
             />
             {error && <Alert>{error}</Alert>}

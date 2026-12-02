@@ -715,11 +715,23 @@ update public.businesses b set onboarding = b.onboarding || jsonb_build_object('
   ], null)))
 where not (b.onboarding ? 'tools');
 
+-- Turnos que se pasan de tiempo: con allow_overrun, una cita solo ocupa su agenda hasta el siguiente
+-- turno del horario, aunque sus servicios duren más (ej. cita a las 10:00 de 2 h 30 min y turnos a
+-- las 10:00 y a las 12:00: otra clienta puede reservar a las 12:00). block_ends_at es hasta cuándo
+-- ocupa de verdad cada cita (vacío = hasta ends_at, como siempre). Lo calcula appointments_block_end.
+alter table public.businesses add column if not exists allow_overrun boolean not null default false;
+alter table public.appointments add column if not exists block_ends_at timestamptz;
+
+-- Complementos que no añaden tiempo (ej. "Diseño"): pueden durar 0 minutos. Los servicios, 5 como mínimo.
+alter table public.services drop constraint if exists services_duration_min_check;
+alter table public.services add constraint services_duration_min_check
+  check (duration_min between 0 and 600 and (is_extra or duration_min >= 5));
+
 -- Dos citas activas no se solapan en la misma silla del mismo profesional (las citas sin profesional
 -- comparten las sillas del negocio)
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'appointments_no_overlap_lane') then
+  if not exists (select 1 from pg_constraint where conname in ('appointments_no_overlap_lane', 'appointments_no_overlap_block')) then
     alter table public.appointments drop constraint if exists appointments_no_overlap;
     alter table public.appointments drop constraint if exists appointments_no_overlap_staff;
     alter table public.appointments add constraint appointments_no_overlap_lane exclude using gist (
@@ -727,6 +739,17 @@ begin
       (coalesce(staff_id, '00000000-0000-0000-0000-000000000000'::uuid)) with =,
       lane with =,
       tstzrange(starts_at, ends_at) with &&
+    ) where (status <> 'cancelada');
+  end if;
+  -- Igual, pero cada cita ocupa hasta block_ends_at (ver allow_overrun). Con block_ends_at vacío es
+  -- exactamente la regla de antes, así que se puede cambiar sin tocar ninguna cita.
+  if not exists (select 1 from pg_constraint where conname = 'appointments_no_overlap_block') then
+    alter table public.appointments drop constraint if exists appointments_no_overlap_lane;
+    alter table public.appointments add constraint appointments_no_overlap_block exclude using gist (
+      business_id with =,
+      (coalesce(staff_id, '00000000-0000-0000-0000-000000000000'::uuid)) with =,
+      lane with =,
+      tstzrange(starts_at, coalesce(block_ends_at, ends_at)) with &&
     ) where (status <> 'cancelada');
   end if;
 end;
@@ -2021,10 +2044,73 @@ returns boolean language sql stable security definer set search_path = public as
     select 1 from appointments a
     where a.business_id = p_business
       and a.status <> 'cancelada'
-      and tstzrange(a.starts_at, a.ends_at) && tstzrange(p_start, p_end)
+      and tstzrange(a.starts_at, coalesce(a.block_ends_at, a.ends_at)) && tstzrange(p_start, p_end)
       and (p_exclude is null or a.id <> p_exclude)
   );
 $$;
+
+-- Hasta cuándo ocupa la agenda una cita que empieza en p_start y termina en p_end. Normalmente hasta
+-- p_end. Si el negocio deja que los turnos se pasen de tiempo (allow_overrun), solo hasta el siguiente
+-- turno de ese día en el horario de quien atiende (el suyo o, si no tiene, el del negocio).
+create or replace function public._block_end(p_business uuid, p_staff uuid, p_start timestamptz, p_end timestamptz)
+returns timestamptz language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses;
+  v_local timestamp;
+  v_next time;
+begin
+  select * into b from businesses where id = p_business;
+  if not found or not b.allow_overrun then return p_end; end if;
+  v_local := p_start at time zone b.timezone;
+  if p_staff is not null and exists (select 1 from staff_schedule_days where staff_id = p_staff) then
+    select min(t) into v_next from staff_schedule_days d, unnest(d.slots) t
+     where d.staff_id = p_staff and d.weekday = extract(dow from v_local)::int and t > v_local::time;
+  else
+    select min(t) into v_next from schedule_days d, unnest(d.slots) t
+     where d.business_id = p_business and d.weekday = extract(dow from v_local)::int and t > v_local::time;
+  end if;
+  if v_next is null then return p_end; end if;
+  return least(p_end, (v_local::date + v_next) at time zone b.timezone);
+end;
+$$;
+
+-- Guarda en cada cita hasta cuándo ocupa la agenda (ver _block_end)
+create or replace function public.appointments_block_end()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_end timestamptz;
+begin
+  if tg_op = 'INSERT' or new.starts_at is distinct from old.starts_at or new.ends_at is distinct from old.ends_at
+     or new.staff_id is distinct from old.staff_id then
+    v_end := _block_end(new.business_id, new.staff_id, new.starts_at, new.ends_at);
+    new.block_ends_at := case when v_end < new.ends_at then v_end end;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists appointments_block_end on public.appointments;
+create trigger appointments_block_end before insert or update on public.appointments
+  for each row execute function public.appointments_block_end();
+
+-- Al activar "turnos que se pasan de tiempo", las citas que aún no han llegado dejan libres ya los
+-- turnos siguientes. Al quitarlo, las que ya estaban se quedan como están (si no, podrían pisarse);
+-- las nuevas vuelven a ocupar todo su tiempo.
+create or replace function public._businesses_overrun_changed()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.allow_overrun and not old.allow_overrun then
+    update appointments a
+       set block_ends_at = case when x.e < a.ends_at then x.e end
+      from (select id, _block_end(business_id, staff_id, starts_at, ends_at) as e
+              from appointments where business_id = new.id and ends_at > now()) x
+     where a.id = x.id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists businesses_overrun_changed on public.businesses;
+create trigger businesses_overrun_changed after update of allow_overrun on public.businesses
+  for each row execute function public._businesses_overrun_changed();
 
 -- Primera silla libre de un profesional (null = la agenda común, con slot_capacity sillas) en un
 -- intervalo, o null si están todas ocupadas
@@ -2032,6 +2118,7 @@ create or replace function public._free_lane(p_business uuid, p_staff uuid, p_st
 returns smallint language plpgsql stable security definer set search_path = public as $$
 declare
   v_cap int := 1;
+  v_end timestamptz := _block_end(p_business, p_staff, p_start, p_end);
   l int;
 begin
   if p_staff is null then
@@ -2051,7 +2138,7 @@ begin
         and a.status <> 'cancelada'
         and a.staff_id is not distinct from p_staff
         and a.lane = l
-        and tstzrange(a.starts_at, a.ends_at) && tstzrange(p_start, p_end)
+        and tstzrange(a.starts_at, coalesce(a.block_ends_at, a.ends_at)) && tstzrange(p_start, v_end)
         and (p_exclude is null or a.id <> p_exclude)
     ) then
       return l;
@@ -2922,7 +3009,8 @@ begin
     raise exception 'SIN_SERVICIOS_PROPIOS';
   end if;
   if char_length(v_name) not between 1 and 80 or p_price is null or p_price < 0 or p_price > 99999999
-     or p_duration is null or p_duration not between 5 and 600 or char_length(coalesce(p_description, '')) > 300 then
+     or p_duration is null or p_duration not between (case when coalesce(p_is_extra, false) then 0 else 5 end) and 600
+     or char_length(coalesce(p_description, '')) > 300 then
     raise exception 'DATOS_INVALIDOS';
   end if;
   if p_id is null then
@@ -4734,9 +4822,14 @@ grant execute on function public.schedule_days_normalize() to authenticated;
 grant execute on function public.staff_schedule_days_normalize() to authenticated;
 grant execute on function public.staff_services_guard() to authenticated;
 grant execute on function public.services_guard() to authenticated;
+grant execute on function public.appointments_block_end() to authenticated;
+grant execute on function public._businesses_overrun_changed() to authenticated;
 
 -- Funciones internas: nadie las llama desde fuera
 revoke execute on function public._is_range_free(uuid, timestamptz, timestamptz, uuid) from anon, authenticated;
+revoke execute on function public._block_end(uuid, uuid, timestamptz, timestamptz) from anon, authenticated;
+revoke execute on function public.appointments_block_end() from anon;
+revoke execute on function public._businesses_overrun_changed() from anon;
 revoke execute on function public._check_slot(uuid, date, text, int, uuid, uuid, uuid[]) from anon, authenticated;
 revoke execute on function public._lane_free(uuid, uuid, timestamptz, timestamptz, uuid) from anon, authenticated;
 revoke execute on function public._staff_slot_valid(uuid, uuid, date, time) from anon, authenticated;

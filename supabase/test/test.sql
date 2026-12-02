@@ -1820,6 +1820,37 @@ select expect_error($$select create_booking('unas-turnos', array[(select v from 
 select expect_error($$select create_booking('unas-turnos', array[(select v from ctx where k = 't_mani')::uuid],
   (select v from ctx where k = 't_today')::date - 1, '14:00', 'Bea Mani', '5355557002')$$, 'TURNO_INVALIDO');
 
+-- Turnos que se pasan de tiempo (allow_overrun): el Pedi Spa de las 8:00 deja libre el turno de las 10:00
+set role authenticated;
+set request.jwt.claim.sub = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+update businesses set allow_overrun = true where slug = 'unas-turnos';
+reset role;
+do $$ begin
+  assert (select block_ends_at from appointments where token = (select v from ctx where k = 't_tok1'))
+       = (select ((v::date + 3) + time '10:00') at time zone (select timezone from businesses where slug = 'unas-turnos')
+            from ctx where k = 't_today'),
+    'la cita que ya estaba pasa a ocupar solo hasta las 10:00';
+  assert t_free(3, '10:00'), 'con la opción, las 10:00 quedan libres';
+end $$;
+set role anon;
+insert into ctx select 't_tok_over', create_booking('unas-turnos', array[(select v from ctx where k = 't_mani')::uuid],
+  (select v from ctx where k = 't_today')::date + 3, '10:00', 'Bea Mani', '5355557002');
+do $$ begin
+  assert not t_free(3, '10:00'), 'pero solo una clienta por turno';
+end $$;
+-- Al quitar la opción, las citas ya hechas se quedan; las nuevas ocupan todo su tiempo
+reset role;
+update businesses set allow_overrun = false where slug = 'unas-turnos';
+do $$ begin
+  assert (select block_ends_at from appointments where token = (select v from ctx where k = 't_tok_over')) is not null, 'se conserva';
+end $$;
+update appointments set status = 'cancelada', cancelled_by = 'negocio' where token = (select v from ctx where k = 't_tok_over');
+-- Complementos de 0 minutos sí; servicios de 0 minutos no
+insert into services (business_id, name, price, duration_min, is_extra) values ((select v from ctx where k = 't_biz')::uuid, 'Diseño', 100, 0, true);
+select expect_error($$insert into services (business_id, name, price, duration_min) values ((select v from ctx where k = 't_biz')::uuid, 'Nada', 100, 0)$$, 'services_duration_min_check');
+delete from services where name = 'Diseño' and business_id = (select v from ctx where k = 't_biz')::uuid;
+set role anon;
+
 -- Días por delante (30): el día 30 se puede reservar, el 31 no
 do $$ declare d date := (select v from ctx where k = 't_today')::date; begin
   assert (select count(*) from get_available_slots('unas-turnos', d + 30, 120)) = 3, 'el día 30 muestra sus 3 turnos';

@@ -394,7 +394,7 @@ function ServiceCard({ s, onOpen, price, showDuration }: { s: PublicService; onO
         {(showDuration || price) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {price && <span className="font-extrabold text-slate-900">{price}</span>}
-            {showDuration && (
+            {showDuration && s.duration_min > 0 && (
               <span className="inline-flex items-center gap-1 text-slate-500">
                 <Ico name="clock" className="h-3.5 w-3.5" /> {duration(s.duration_min)}
               </span>
@@ -495,7 +495,7 @@ function ServiceSheet({ s, onClose, to, bookLabel, price, showDuration }: {
         {(price || showDuration) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {price && <span className="text-xl font-extrabold">{options.length ? `${t('desde')} ` : ''}{price(s.price)}</span>}
-            {showDuration && (
+            {showDuration && s.duration_min > 0 && (
               <span className="inline-flex items-center gap-1 text-slate-500">
                 <Ico name="clock" className="h-4 w-4" /> {duration(s.duration_min)}
               </span>

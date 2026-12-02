@@ -43,7 +43,7 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">{s.is_extra ? '+ ' : ''}{s.name}</span>
             {s.description && <span className="line-clamp-1 text-sm text-slate-500">{s.description}</span>}
-            <span className="block text-sm text-slate-500">{s.is_extra ? `+${duration(s.duration_min)}` : duration(s.duration_min)}</span>
+            {s.duration_min > 0 && <span className="block text-sm text-slate-500">{s.is_extra ? `+${duration(s.duration_min)}` : duration(s.duration_min)}</span>}
           </span>
           <span className={`shrink-0 text-right font-bold ${on ? 'text-brand' : ''}`}>
             {picked.length ? price(pickedTotal, currency, rate) : opts ? <><span className="text-xs font-medium text-slate-500">{t('desde')} </span>{price(s.price, currency, rate)}</> : price(s.price, currency, rate)}

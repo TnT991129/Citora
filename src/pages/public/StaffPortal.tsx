@@ -224,7 +224,7 @@ export default function StaffPortal() {
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate font-semibold ${s.active ? '' : 'text-slate-400 line-through'}`}>{s.is_extra ? '+ ' : ''}{s.name}</span>
                       <span className="block truncate text-sm text-slate-500">
-                        {duration(s.duration_min)}
+                        {s.duration_min > 0 ? duration(s.duration_min) : t('No añade tiempo')}
                         {!s.active && t(' · oculto')}
                         {locked && (s.shared ? t(' · compartido, lo cambia el dueño') : t(' · con opciones, lo cambia el dueño'))}
                       </span>
@@ -301,7 +301,7 @@ export default function StaffPortal() {
               </Field>
               <Field label={t('Duración')}>
                 <select className="input" value={editing.duration_min} onChange={(e) => setEditing({ ...editing, duration_min: Number(e.target.value) })}>
-                  {Array.from(new Set([...DURATIONS, editing.duration_min])).sort((x, y) => x - y).map((m) => <option key={m} value={m}>{duration(m)}</option>)}
+                  {Array.from(new Set([...(editing.is_extra ? [0] : []), ...DURATIONS, editing.duration_min])).sort((x, y) => x - y).map((m) => <option key={m} value={m}>{m === 0 ? t('No añade tiempo') : duration(m)}</option>)}
                 </select>
               </Field>
             </div>

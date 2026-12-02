@@ -28,11 +28,12 @@ export default function Schedule() {
   const [slotEnd, setSlotEnd] = useState('14:00')
   const [slotReason, setSlotReason] = useState('')
   const [capacity, setCapacity] = useState(business.slot_capacity || 1)
+  const [overrun, setOverrun] = useState(Boolean(business.allow_overrun))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   // "Opciones avanzadas" plegado al entrar, salvo si ya atiende a varios a la vez o viene de "Clientes por turno"
-  const [advancedOpen] = useState(() => (business.slot_capacity || 1) > 1 || window.location.hash === '#clientes-por-turno')
+  const [advancedOpen] = useState(() => (business.slot_capacity || 1) > 1 || Boolean(business.allow_overrun) || window.location.hash === '#clientes-por-turno')
 
   useEffect(() => {
     ;(async () => {
@@ -67,7 +68,7 @@ export default function Schedule() {
     setBusy(true)
     setError(null)
     const { error: e1 } = await supabase.from('schedule_days').upsert(days!.map((d) => ({ ...d, business_id: business.id })))
-    const { error: e2 } = await supabase.from('businesses').update({ slot_capacity: capacity }).eq('id', business.id)
+    const { error: e2 } = await supabase.from('businesses').update({ slot_capacity: capacity, allow_overrun: overrun }).eq('id', business.id)
     setBusy(false)
     if (e1 || e2) return setError(errorMessage(e1 || e2))
     setDirty(false)
@@ -215,6 +216,17 @@ export default function Schedule() {
             </div>
           )}
           {dirty && <p className="text-sm font-semibold text-brand">{t('Recuerda pulsar «Guardar cambios» abajo.')}</p>}
+        </section>
+        <section className="card mt-3 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">{t('Turnos que se pasan de tiempo')}</h2>
+              <p className="text-sm text-slate-500">
+                {t('Si lo activas, cada cita ocupa solo su turno aunque sus servicios duren más. Ejemplo: con turnos a las 10:00 y a las 12:00, si una clienta reserva a las 10:00 servicios de 2 h 30 min, otra clienta puede reservar a las 12:00 igualmente.')}
+              </p>
+            </div>
+            <Toggle checked={overrun} onChange={(v) => { setDirty(true); setOverrun(v) }} label={t('Turnos que se pasan de tiempo')} />
+          </div>
         </section>
       </details>
 
