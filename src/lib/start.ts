@@ -6,8 +6,8 @@
 // - Las direcciones de negocio de siempre en la raíz (/barberia-leo/panel-admin, ?c=barberia-leo…)
 //   siguen abriendo en la raíz, sin cambiar la dirección, pero con la versión de su negocio. Así las
 //   apps ya instaladas (atadas a esa dirección) no ven la barra del navegador ni se abren en Safari.
-// - La portada, crear, entrar… en la raíz llevan a /cu/ a quien está en Cuba (hora del móvil) o ya
-//   usó la versión de Cuba en ese móvil. Con ?int se queda en la internacional (y lo recuerda).
+// - La portada, crear, entrar… de la raíz son siempre la internacional, también desde Cuba (los de
+//   Cuba entran por /cu/; un dueño de Cuba que entra por la raíz va a su panel en /cu/, ver Login).
 // Sin import.meta ni nada de la app: se prueba sola (start.test.ts).
 
 /** Primeras partes de la dirección que son páginas de Citora, no el enlace de un negocio */
@@ -15,24 +15,22 @@ const PAGES = new Set(['', 'crear', 'entrar', 'restablecer', 'terminos', 'privac
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
-export type Pref = 'cu' | 'int' | null
-
 export type Start =
   /** Ir a otra dirección (recargando) */
   | { go: string }
   /** Abrir aquí con esta versión. legacy: Cuba en la raíz (dirección de antes de /cu/) */
-  | { market: 'cu' | 'int'; legacy?: boolean; pref?: Pref }
+  | { market: 'cu' | 'int' }
   /** Dirección de un negocio en la raíz: hay que mirar de qué versión es */
   | { slug: string }
 
-export function startRoute(loc: { pathname: string; search: string; hash: string }, siteBase: string, inCuba: boolean, pref: Pref): Start {
+export function startRoute(loc: { pathname: string; search: string; hash: string }, siteBase: string): Start {
   const { pathname, search, hash } = loc
   const rel = pathname.startsWith(siteBase) ? pathname.slice(siteBase.length) : pathname.replace(/^\//, '')
   const first = rel.split('/')[0]
 
   // La internacional de antes: ahora en la raíz
   if (first === 'int') return { go: `${siteBase}${rel.slice(4)}${search}${hash}` }
-  if (first === 'cu') return { market: 'cu', pref: 'cu' }
+  if (first === 'cu') return { market: 'cu' }
 
   const q = new URLSearchParams(search)
   const shared = (q.get('c') || q.get('p') || '').toLowerCase()
@@ -40,7 +38,5 @@ export function startRoute(loc: { pathname: string; search: string; hash: string
   if (slug) return { slug }
 
   // Portada y demás páginas de Citora
-  if (q.has('int')) return { market: 'int', pref: 'int' }
-  if (pref === 'cu' || (pref !== 'int' && inCuba)) return { go: `${siteBase}cu/${rel}${search}${hash}` }
   return { market: 'int' }
 }

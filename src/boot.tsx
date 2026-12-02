@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
-import { APP_BASE, IS_INT, MARKET, MARKET_PREF_KEY } from './lib/market'
+import { APP_BASE, IS_INT } from './lib/market'
 import { initPwa } from './lib/pwa'
 import { reloadOnce } from './lib/reload'
 import { initSentry, SentryErrorBoundary } from './lib/sentry'
@@ -11,14 +11,6 @@ import { openSharedLink } from './lib/url'
 
 // La app de verdad: main.tsx la carga cuando ya sabe qué versión abrir (ver lib/start.ts)
 openSharedLink()
-// La portada de la raíz lleva a la versión de Cuba a quien ya la usa en este móvil
-if (MARKET === 'cu') {
-  try {
-    localStorage.setItem(MARKET_PREF_KEY, 'cu')
-  } catch {
-    /* sin almacenamiento */
-  }
-}
 // Para que los estilos o textos puedan distinguir la versión internacional
 if (IS_INT) document.documentElement.dataset.market = 'int'
 initPwa()

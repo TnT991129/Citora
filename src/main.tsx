@@ -2,10 +2,9 @@
 // después carga la app (boot.tsx). Va aparte porque la versión se fija al cargar lib/market.ts, y
 // para una dirección de negocio en la raíz hay que preguntar antes de qué versión es ese negocio.
 // No importa nada de la app: solo lo justo para decidir.
-import { startRoute, type Pref } from './lib/start'
+import { startRoute } from './lib/start'
 
 const SITE_BASE = import.meta.env.BASE_URL || '/'
-const PREF_KEY = 'citora:version' // = MARKET_PREF_KEY en market.ts
 const cacheKey = (slug: string) => `citora:version:${slug}` // = marketCacheKey en market.ts
 
 function read(key: string): string | null {
@@ -21,15 +20,6 @@ function write(key: string, value: string): void {
     localStorage.setItem(key, value)
   } catch {
     /* sin almacenamiento: se decide cada vez */
-  }
-}
-
-function inCuba(): boolean {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-    return tz === 'America/Havana' || tz === 'Cuba'
-  } catch {
-    return false
   }
 }
 
@@ -55,8 +45,7 @@ async function fetchMarket(slug: string): Promise<'cu' | 'int' | null> {
 }
 
 async function decide(): Promise<boolean> {
-  const pref = read(PREF_KEY)
-  const start = startRoute(window.location, SITE_BASE, inCuba(), pref === 'cu' || pref === 'int' ? (pref as Pref) : null)
+  const start = startRoute(window.location, SITE_BASE)
   if ('go' in start) {
     window.location.replace(start.go)
     return false
@@ -75,7 +64,6 @@ async function decide(): Promise<boolean> {
     window.__citoraLegacyCu = m === 'cu'
     return true
   }
-  if (start.pref) write(PREF_KEY, start.pref)
   return true
 }
 

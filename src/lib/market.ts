@@ -21,8 +21,6 @@ const CU_PREFIX = `${SITE_BASE}cu`
 
 /** Guarda en el móvil de qué versión es un negocio, para abrir sus direcciones de la raíz sin esperar */
 export const marketCacheKey = (slug: string) => `citora:version:${slug}`
-/** Última versión usada en este móvil: la portada de la raíz lleva a ella (ver start.ts) */
-export const MARKET_PREF_KEY = 'citora:version'
 
 const pathname = typeof window === 'undefined' ? '/' : window.location.pathname
 const IN_CU_PATH = pathname === CU_PREFIX || pathname.startsWith(`${CU_PREFIX}/`)
