@@ -1845,7 +1845,8 @@ do $$ begin
   assert (select block_ends_at from appointments where token = (select v from ctx where k = 't_tok1')) is not null,
     'el Pedi Spa de las 8:00 sigue ocupando solo hasta las 10:00';
 end $$;
-update appointments set status = 'cancelada', cancelled_by = 'negocio' where token = (select v from ctx where k = 't_tok_over');
+-- Se borra (no se cancela) para no cambiar las cuentas de canceladas de las pruebas de abajo
+delete from appointments where token = (select v from ctx where k = 't_tok_over');
 -- Para las pruebas de abajo, el Pedi Spa vuelve a ocupar todo su tiempo (ya sin la cita de las 10:00)
 update appointments set block_ends_at = null where token = (select v from ctx where k = 't_tok1');
 -- Complementos de 0 minutos sí; servicios de 0 minutos no
