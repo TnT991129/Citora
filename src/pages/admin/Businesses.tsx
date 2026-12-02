@@ -1,5 +1,6 @@
 // Pestaña "Negocios" (antes "Dueños"): todos los dueños con su negocio, su estado, sus primeros
-// pasos y sus reservas. Al tocar uno se abre su ficha con las acciones.
+// pasos y sus reservas (solo los de la versión elegida: Cuba o Internacional). Al tocar uno se abre
+// su ficha con las acciones.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Button, CopyButton, LinkButton, PageLoader, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
@@ -10,8 +11,8 @@ import { publicUrl } from '../../lib/url'
 import { waLink } from '../../lib/whatsapp'
 import { Icon } from '../panel/Panel'
 import {
-  ADMIN_TZ, agoShort, hasBusiness, mergeRows, messageOptions, purgeAt, rowState, STEPS, stepsCount, stepsDone,
-  stuckReason, trialLeft, trialUsed, type Activity, type AdminOwner, type AdminRow, type MessageKind, type OwnerWithBusiness,
+  ADMIN_TZ, agoShort, hasBusiness, inMarket, MARKETS, mergeRows, messageOptions, purgeAt, rowState, STEPS, stepsCount, stepsDone,
+  stuckReason, trialLeft, trialUsed, type Activity, type AdminOwner, type AdminRow, type Market, type MessageKind, type OwnerWithBusiness,
 } from './adminData'
 import { BizAvatar, Drawer, FilterPills, PageTitle, StateCell, StateChip, StateDetail, StepsBar } from './adminUi'
 import { planName } from '../../lib/plans'
@@ -33,7 +34,7 @@ const FILTERS: { key: BizFilter; label: string; test: (r: AdminRow) => boolean }
 /** Fecha en la que le toca pagar: fin del plan pagado o fin de la prueba */
 const dueDate = (o: AdminOwner) => (o.status === 'activo' ? o.paid_until : o.status === 'prueba' ? o.trial_ends_at : null)
 
-export function Businesses({ initialFilter = 'todos' }: { initialFilter?: BizFilter }) {
+export function Businesses({ initialFilter = 'todos', market }: { initialFilter?: BizFilter; market: Market }) {
   const [rows, setRows] = useState<AdminRow[] | null>(null)
   const [prices, setPrices] = useState<Prices>({ basico: 1500, plus: 1500, ultra: 1500 })
   const [error, setError] = useState<string | null>(null)
@@ -49,9 +50,9 @@ export function Businesses({ initialFilter = 'todos' }: { initialFilter?: BizFil
       supabase.rpc('get_public_prices'),
     ])
     if (o.error || a.error) return setError(errorMessage(o.error || a.error))
-    setRows(mergeRows(o.data as AdminOwner[], a.data as Activity[]))
+    setRows(mergeRows((o.data as AdminOwner[]).filter((x) => inMarket(x, market)), a.data as Activity[]))
     if (p.data) setPrices(p.data as Prices)
-  }, [])
+  }, [market])
 
   useEffect(() => {
     load()
@@ -76,7 +77,7 @@ export function Businesses({ initialFilter = 'todos' }: { initialFilter?: BizFil
 
   return (
     <div className="space-y-4">
-      <PageTitle title="Negocios" right={<span className="pb-1 text-sm text-slate-500">{rows.length} en total</span>} />
+      <PageTitle title={`Negocios · ${MARKETS[market].flag} ${MARKETS[market].label}`} right={<span className="pb-1 text-sm text-slate-500">{rows.length} en total</span>} />
 
       <div className="flex flex-wrap gap-2">
         <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 transition focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
@@ -381,8 +382,8 @@ function BusinessDrawer({ row, owners, prices, onClose, onChanged }: { row: Admi
           onConfirm={() => {
             if (confirming === 'grant') act('admin_grant_free', `${name} tiene Citora gratis para siempre`)
             else if (confirming === 'revoke') act('admin_revoke_free', `Cortesía quitada: ${name} vuelve a como estaba`)
-            else if (confirming === 'to_int') act('admin_set_market', `${name} pasa a la versión internacional`, 'int')
-            else if (confirming === 'to_cu') act('admin_set_market', `${name} pasa a la versión de Cuba`, 'cu')
+            else if (confirming === 'to_int') act('admin_set_market', `${name} pasa a la versión internacional (ahora sale en 🌎 Internacional)`, 'int')
+            else if (confirming === 'to_cu') act('admin_set_market', `${name} pasa a la versión de Cuba (ahora sale en 🇨🇺 Cuba)`, 'cu')
             else act('admin_deactivate_business', `${name} inhabilitado`)
           }}
         />

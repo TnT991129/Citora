@@ -9,6 +9,22 @@ import type { BusinessStatus, PlanKey } from '../../lib/types'
 /** Hora de Cuba: la del administrador */
 export const ADMIN_TZ = 'Etc/GMT+4'
 
+/** Las dos versiones de Citora: el administrador ve cada una por separado */
+export type Market = 'cu' | 'int'
+
+export const MARKETS: Record<Market, { label: string; flag: string; currency: 'CUP' | 'USD'; where: string }> = {
+  cu: { label: 'Cuba', flag: '🇨🇺', currency: 'CUP', where: 'en Cuba' },
+  int: { label: 'Internacional', flag: '🌎', currency: 'USD', where: 'fuera de Cuba' },
+}
+
+/**
+ * Si un dueño o un negocio es de la versión elegida. Quien se registró y aún no creó su negocio no
+ * tiene versión todavía: sale en las dos, para no perderlo.
+ */
+export function inMarket(r: { id?: string | null; market?: Market | null }, m: Market): boolean {
+  return !r.id || (r.market || 'cu') === m
+}
+
 // Una cuenta de dueño. Los campos del negocio son null si se registró pero no terminó de crearlo.
 export interface AdminOwner {
   user_id: string
@@ -65,6 +81,8 @@ export interface Activity {
   push_on: boolean
   link_visits: number
   paid: boolean
+  /** Su versión ('cu' o 'int'); falta en datos de antes de separarlas: Cuba */
+  market?: Market
 }
 
 /** Un dueño con la actividad de su negocio (si lo tiene) */

@@ -412,6 +412,7 @@ select expect_error($$insert into customer_packages (business_id, customer_phone
 -- Un solo plan: cualquier negocio pagando tiene también las estadísticas
 do $$ begin assert owner_stats(current_date - 30, current_date) is not null; end $$;
 select expect_error('select admin_stats()', 'NO_AUTORIZADO');
+select expect_error($$select admin_stats_for('cu')$$, 'NO_AUTORIZADO');
 
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin
@@ -1495,6 +1496,7 @@ do $$ declare n int; begin
   assert not exists (select 1 from businesses where slug = 'salon-ana'), 'Salón Ana borrado';
   assert not exists (select 1 from auth.users where id = '44444444-4444-4444-4444-444444444444'), 'su cuenta también';
   assert exists (select 1 from purged_trials where name = 'Salón Ana'), 'queda la ficha para las estadísticas';
+  assert (select market from purged_trials where name = 'Salón Ana') = 'cu', 'con su versión';
   assert exists (select 1 from businesses where slug = 'unas-pepe'), 'con comprobante pendiente no se borra';
   assert exists (select 1 from businesses where slug = 'spa-luz'), 'quien pagó alguna vez no se borra';
   assert exists (select 1 from businesses where slug = 'spa-mar'), 'los que pagan no se tocan';
@@ -1655,7 +1657,19 @@ do $$ begin
   assert (admin_stats()->'totals'->>'revenue_usd')::numeric >= 50, 'los USD van aparte';
   assert (admin_stats()->'totals'->>'revenue')::numeric = (select coalesce(sum(p.amount), 0) from payments p
     left join businesses b on b.id = p.business_id where not coalesce(b.comped, false) and p.currency = 'CUP'), 'los CUP sin los USD';
+  -- Separadas por versión: cada una con lo suyo, y entre las dos, todo
+  assert (admin_stats_for('int')->'totals'->>'revenue')::numeric = 0, 'internacional: nada en CUP';
+  assert (admin_stats_for('int')->'totals'->>'revenue_usd')::numeric = (admin_stats()->'totals'->>'revenue_usd')::numeric, 'internacional: todos los USD';
+  assert (admin_stats_for('cu')->'totals'->>'revenue')::numeric = (admin_stats()->'totals'->>'revenue')::numeric, 'Cuba: todos los CUP';
+  assert (admin_stats_for('cu')->'totals'->>'businesses')::int + (admin_stats_for('int')->'totals'->>'businesses')::int
+       = (admin_stats()->'totals'->>'businesses')::int, 'cada negocio en una sola versión';
+  assert (admin_stats_for('cu')->'totals'->>'appointments')::int + (admin_stats_for('int')->'totals'->>'appointments')::int
+       = (admin_stats()->'totals'->>'appointments')::int, 'cada reserva en una sola versión';
+  assert not exists (select 1 from jsonb_array_elements(admin_stats_for('cu')->'recent_payments') x where x->>'currency' = 'USD'), 'Cuba: sin pagos en USD';
+  assert exists (select 1 from jsonb_array_elements(admin_stats_for('int')->'recent_payments') x where x->>'currency' = 'USD'), 'internacional: sus pagos';
+  assert exists (select 1 from jsonb_array_elements(admin_business_activity()) x where x->>'slug' = 'nails-miami' and x->>'market' = 'int'), 'la actividad sabe su versión';
 end $$;
+select expect_error($$select admin_stats_for('marte')$$, 'MERCADO_INVALIDO');
 set role authenticated;
 select admin_set_market((select id from businesses where slug = 'nails-miami'), 'cu');
 do $$ begin

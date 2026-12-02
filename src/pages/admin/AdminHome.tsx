@@ -1,7 +1,8 @@
 // Inicio del administrador: un resumen de cómo va Citora. Arriba, el aviso de comprobantes por
 // revisar (si hay); luego 4 cifras (cobrado este mes, pagando, en prueba y nuevos); "Para escribir
 // hoy" (pruebas que acaban en 2 días o menos y negocios que no arrancan, con el WhatsApp listo) y,
-// debajo, los últimos pagos y los últimos negocios que se apuntaron.
+// debajo, los últimos pagos y los últimos negocios que se apuntaron. Todo de la versión elegida
+// (Cuba o Internacional).
 import { useEffect, useState } from 'react'
 import { Alert, Button, PageLoader } from '../../components/ui'
 import { serverNow } from '../../lib/clockSkew'
@@ -10,7 +11,7 @@ import { daysLeft, money } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { Icon } from '../panel/Panel'
 import { waLink } from '../../lib/whatsapp'
-import { ADMIN_TZ, agoShort, expiringMessage, hasBusiness, helpMessage, mergeRows, shortDay, stuckReason, trialLeft, type Activity, type AdminOwner, type AdminRow } from './adminData'
+import { ADMIN_TZ, agoShort, expiringMessage, hasBusiness, helpMessage, inMarket, MARKETS, mergeRows, shortDay, stuckReason, trialLeft, type Activity, type AdminOwner, type AdminRow, type Market } from './adminData'
 import { BizAvatar, Kpi, SectionTitle, StateChip, StateDetail } from './adminUi'
 import type { AdminTab } from './Admin'
 import type { BizFilter } from './Businesses'
@@ -18,7 +19,7 @@ import type { AdminStatsData } from './AdminStats'
 
 const SHOWN = 5
 
-export function AdminHome({ go }: { go: (t: AdminTab, filter?: BizFilter) => void }) {
+export function AdminHome({ go, market }: { go: (t: AdminTab, filter?: BizFilter) => void; market: Market }) {
   const [owners, setOwners] = useState<AdminOwner[] | null>(null)
   const [activity, setActivity] = useState<Activity[]>([])
   const [stats, setStats] = useState<AdminStatsData | null>(null)
@@ -28,17 +29,18 @@ export function AdminHome({ go }: { go: (t: AdminTab, filter?: BizFilter) => voi
   useEffect(() => {
     Promise.all([
       supabase.rpc('admin_list_owners'),
-      supabase.rpc('admin_stats'),
-      supabase.from('payment_claims').select('id', { count: 'exact', head: true }).eq('status', 'pendiente'),
+      supabase.rpc('admin_stats_for', { p_market: market }),
+      supabase.from('payment_claims').select('currency, businesses(market)').eq('status', 'pendiente'),
       supabase.rpc('admin_business_activity'),
     ]).then(([o, s, c, a]) => {
       if (o.error || s.error) return setError(errorMessage(o.error || s.error))
-      setOwners(o.data as AdminOwner[])
-      if (!a.error) setActivity(a.data as Activity[])
+      setOwners((o.data as AdminOwner[]).filter((x) => inMarket(x, market)))
+      if (!a.error) setActivity((a.data as Activity[]).filter((x) => inMarket(x, market)))
       setStats(s.data as AdminStatsData)
-      setPending(c.count || 0)
+      const claims = (c.data || []) as unknown as { currency?: string; businesses: { market?: Market } | null }[]
+      setPending(claims.filter((x) => (x.businesses?.market || (x.currency === 'USD' ? 'int' : 'cu')) === market).length)
     })
-  }, [])
+  }, [market])
 
   if (error) return <Alert>{error}</Alert>
   if (!owners || !stats) return <PageLoader />
@@ -50,11 +52,12 @@ export function AdminHome({ go }: { go: (t: AdminTab, filter?: BizFilter) => voi
   const endingSoon = trial.filter((r) => r.trial_ends_at && daysLeft(r.trial_ends_at) <= 7).length
   const thisMonth = stats.months[stats.months.length - 1]
   const lastMonth = stats.months[stats.months.length - 2]
-  const revenue = Number(thisMonth?.revenue || 0)
-  const prevRevenue = Number(lastMonth?.revenue || 0)
-  // Lo cobrado en USD (versión internacional) va aparte, nunca sumado a los CUP
-  const revenueUsd = Number(thisMonth?.revenue_usd || 0)
-  const revenueHint = revenueUsd > 0 ? `y ${money(revenueUsd, 'USD')} de fuera` : prevRevenue > 0
+  // Cada versión cobra en su moneda: CUP en Cuba, USD en la internacional
+  const cur = MARKETS[market].currency
+  const monthRevenue = (m?: AdminStatsData['months'][number]) => Number((market === 'int' ? m?.revenue_usd : m?.revenue) || 0)
+  const revenue = monthRevenue(thisMonth)
+  const prevRevenue = monthRevenue(lastMonth)
+  const revenueHint = prevRevenue > 0
     ? `${revenue >= prevRevenue ? '+' : '−'}${Math.abs(Math.round(((revenue - prevRevenue) / prevRevenue) * 100))} % que el mes pasado`
     : `${thisMonth?.payments || 0} ${thisMonth?.payments === 1 ? 'pago' : 'pagos'} este mes`
   const signups = thisMonth?.signups || 0
@@ -87,7 +90,7 @@ export function AdminHome({ go }: { go: (t: AdminTab, filter?: BizFilter) => voi
       <div>
         <p className="text-sm font-medium text-slate-500">{today}</p>
         <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{hello}</h1>
-        <p className="text-slate-500">Así va Citora.</p>
+        <p className="text-slate-500">Así va Citora {MARKETS[market].where}.</p>
       </div>
 
       {pending > 0 && (
@@ -102,7 +105,7 @@ export function AdminHome({ go }: { go: (t: AdminTab, filter?: BizFilter) => voi
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Cobrado este mes" value={money(revenue, 'CUP')} hint={revenueHint} />
+        <Kpi label="Cobrado este mes" value={money(revenue, cur)} hint={revenueHint} />
         <Kpi label="Pagando" value={String(paying)} hint={`de ${real.length} negocios`} />
         <Kpi label="En prueba" value={String(trial.length)} hint={endingSoon ? `${endingSoon} ${endingSoon === 1 ? 'acaba' : 'acaban'} esta semana` : 'ninguna acaba esta semana'} />
         <Kpi label="Nuevos este mes" value={String(signups)} hint={`${prevSignups} el mes pasado`} />

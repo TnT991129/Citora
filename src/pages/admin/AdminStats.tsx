@@ -1,6 +1,7 @@
 // Pestaña "Números": lo importante en tres bloques fáciles de leer (dinero, negocios y reservas) y,
 // plegado en "Más detalles", lo que se mira de vez en cuando (tipos de negocio, los que más reservan,
-// negocios nuevos por mes y las visitas a la portada).
+// negocios nuevos por mes y las visitas a la portada). Todo de la versión elegida (Cuba o
+// Internacional), cada una en su moneda; las visitas a la portada son de las dos.
 import { useEffect, useState, type ReactNode } from 'react'
 import { BarChart, RankBars } from '../../components/BarChart'
 import { Alert, PageLoader } from '../../components/ui'
@@ -10,7 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { businessType } from '../../lib/templates'
 import type { PlanKey } from '../../lib/types'
 import { Icon } from '../panel/Panel'
-import { int, trialFunnel, type Activity } from './adminData'
+import { inMarket, int, MARKETS, trialFunnel, type Activity, type Market } from './adminData'
 import { Kpi, PageTitle, SectionTitle } from './adminUi'
 import type { RecentPayment } from './Payments'
 import { ReferralTree } from './ReferralTree'
@@ -47,7 +48,6 @@ function monthLabel(m: string, long = false): string {
   return long ? `${name.charAt(0).toUpperCase() + name.slice(1)} ${y}` : name.slice(0, 3)
 }
 
-const cup = (n: number) => money(n, 'CUP')
 
 /** "+12 % que el mes pasado" o null si no hay con qué comparar */
 function vsLastMonth(now: number, before: number): string | null {
@@ -56,27 +56,30 @@ function vsLastMonth(now: number, before: number): string | null {
   return p === 0 ? 'Igual que el mes pasado' : `${p > 0 ? '+' : '−'}${Math.abs(p)} % que el mes pasado`
 }
 
-export default function AdminStats() {
+export default function AdminStats({ market }: { market: Market }) {
   const [s, setS] = useState<AdminStatsData | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    supabase.rpc('admin_stats').then(({ data, error }) => (error ? setError(errorMessage(error)) : setS(data as AdminStatsData)))
-  }, [])
+    supabase.rpc('admin_stats_for', { p_market: market }).then(({ data, error }) => (error ? setError(errorMessage(error)) : setS(data as AdminStatsData)))
+  }, [market])
 
   if (error) return <Alert>{error}</Alert>
   if (!s) return <PageLoader />
 
   const t = s.totals
+  // Cada versión cobra en su moneda: CUP en Cuba, USD en la internacional
+  const cup = (n: number) => money(n, MARKETS[market].currency)
+  const rev = (m?: AdminStatsData['months'][number]) => Number((market === 'int' ? m?.revenue_usd : m?.revenue) || 0)
   const thisMonth = s.months[s.months.length - 1]
   const lastMonth = s.months[s.months.length - 2]
-  const revenue = Number(thisMonth?.revenue || 0)
-  const prevRevenue = Number(lastMonth?.revenue || 0)
+  const revenue = rev(thisMonth)
+  const prevRevenue = rev(lastMonth)
   const paying = s.by_plan.basico + s.by_plan.plus + s.by_plan.ultra
   const conversion = t.ended_trials ? Math.round((t.converted / t.ended_trials) * 100) : null
   // Media de los meses con cobros (sin contar el actual, que aún no ha terminado)
-  const closed = s.months.slice(0, -1).filter((m) => Number(m.revenue) > 0)
-  const average = closed.length ? closed.reduce((a, m) => a + Number(m.revenue), 0) / closed.length : 0
+  const closed = s.months.slice(0, -1).filter((m) => rev(m) > 0)
+  const average = closed.length ? closed.reduce((a, m) => a + rev(m), 0) / closed.length : 0
 
   const states = [
     { label: 'Pagando', value: paying, color: 'bg-emerald-500' },
@@ -88,7 +91,7 @@ export default function AdminStats() {
 
   return (
     <div className="space-y-8">
-      <PageTitle title="Números" sub="Lo importante de Citora de un vistazo." />
+      <PageTitle title={`Números · ${MARKETS[market].flag} ${MARKETS[market].label}`} sub={`Lo importante de Citora ${MARKETS[market].where}, de un vistazo.`} />
 
       {/* ----- Dinero ----- */}
       <section>
@@ -97,23 +100,16 @@ export default function AdminStats() {
           <Kpi label="Cobrado este mes" value={cup(revenue)} hint={vsLastMonth(revenue, prevRevenue) || `${thisMonth?.payments || 0} pagos`} />
           <Kpi label="Mes pasado" value={cup(prevRevenue)} hint={average > 0 ? `Media: ${cup(Math.round(average))}/mes` : 'Aún sin media'} />
           <div className="col-span-2 lg:col-span-1">
-            <Kpi label="Cobrado en total" value={cup(Number(t.revenue))} hint="desde el principio" />
+            <Kpi label="Cobrado en total" value={cup(Number((market === 'int' ? t.revenue_usd : t.revenue) || 0))} hint="desde el principio" />
           </div>
         </div>
-        {/* Versión internacional: en USD, aparte (nunca se suma a los CUP) */}
-        {(Number(t.revenue_usd || 0) > 0 || Number(t.businesses_int || 0) > 0) && (
-          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <Kpi label="En USD este mes" value={money(Number(thisMonth?.revenue_usd || 0), 'USD')} hint="versión internacional" />
-            <Kpi label="En USD en total" value={money(Number(t.revenue_usd || 0), 'USD')} hint={`${t.businesses_int || 0} ${t.businesses_int === 1 ? 'negocio' : 'negocios'} de fuera`} />
-          </div>
-        )}
         <div className="card mt-3">
           <h3 className="font-bold">Cobrado por mes</h3>
           <BarChart
             height={190}
             barClass="bg-citora-500"
             format={cup}
-            bars={s.months.map((m) => ({ label: monthLabel(m.month), value: Number(m.revenue), tip: `${monthLabel(m.month, true)} · ${cup(Number(m.revenue))} (${m.payments} ${m.payments === 1 ? 'pago' : 'pagos'})` }))}
+            bars={s.months.map((m) => ({ label: monthLabel(m.month), value: rev(m), tip: `${monthLabel(m.month, true)} · ${cup(rev(m))} (${m.payments} ${m.payments === 1 ? 'pago' : 'pagos'})` }))}
           />
         </div>
       </section>
@@ -125,7 +121,7 @@ export default function AdminStats() {
           <div>
             <div className="flex items-baseline justify-between gap-3">
               <p className="text-3xl font-extrabold tracking-tight">{int(totalStates)}</p>
-              <p className="text-sm text-slate-500">negocios en Citora</p>
+              <p className="text-sm text-slate-500">negocios {MARKETS[market].where}</p>
             </div>
             {totalStates > 0 && (
               <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden>
@@ -154,13 +150,13 @@ export default function AdminStats() {
             <Line label="Borrados por no pagar" value={String(t.purged_30d || 0)} hint={`en 30 días · ${t.purged || 0} en total`} />
           </div>
         </div>
-        <TrialFunnel />
+        <TrialFunnel market={market} />
       </section>
 
       {/* ----- Invitaciones ----- */}
       <section>
         <SectionTitle title="Invitaciones" />
-        <ReferralTree />
+        <ReferralTree market={market} />
       </section>
 
       {/* ----- Reservas ----- */}
@@ -214,12 +210,12 @@ const FUNNEL_DAYS = [30, 90, 365] as const
  * Del registro al pago: de los que crearon su app en los últimos 30/90/365 días, cuántos dieron
  * cada paso. Se ve dónde se quedan (y a quién escribir: lista "Necesitan un empujón" en Inicio).
  */
-function TrialFunnel() {
+function TrialFunnel({ market }: { market: Market }) {
   const [acts, setActs] = useState<Activity[] | null>(null)
   const [days, setDays] = useState<(typeof FUNNEL_DAYS)[number]>(90)
   useEffect(() => {
-    supabase.rpc('admin_business_activity').then(({ data }) => setActs((data as Activity[]) || []))
-  }, [])
+    supabase.rpc('admin_business_activity').then(({ data }) => setActs(((data as Activity[]) || []).filter((a) => inMarket(a, market))))
+  }, [market])
   if (!acts) return null
   const { steps, inTrial } = trialFunnel(acts, days)
   const total = steps[0].count

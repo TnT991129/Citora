@@ -65,7 +65,7 @@ export function Traffic() {
         <div>
           <h2 className="text-lg font-extrabold tracking-tight">Visitas y registros</h2>
           <p className="text-sm text-slate-500">
-            Personas distintas en la portada de Citora y cuántas crean su app.
+            Personas distintas en la portada de Citora y cuántas crean su app (de Cuba y de fuera, juntas).
             {t?.since && <> Se mide desde el {fullDateFromIso(t.since, TZ)}.</>}
           </p>
         </div>

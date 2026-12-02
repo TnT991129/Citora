@@ -1,12 +1,14 @@
 // Pestaña "Ajustes": cobro, precio y prueba, contacto, negocios nuevos, avisos, encuestas y lo
 // técnico. En el ordenador, cada grupo con su explicación a la izquierda y sus campos a la derecha.
+// El cobro y las mensualidades son de la versión elegida arriba (Cuba: tarjeta y CUP; Internacional:
+// PayPal y USD); lo demás vale para las dos.
 import { useEffect, useState } from 'react'
 import { Alert, Button, Field, PageLoader, Toggle, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { isPushSubscribed, pushProblemMessage, pushSupported, subscribeAdminPush, unsubscribePush } from '../../lib/push'
 import { supabase } from '../../lib/supabase'
 import { Icon } from '../panel/Panel'
-import { ADMIN_TZ } from './adminData'
+import { ADMIN_TZ, MARKETS, type Market } from './adminData'
 import { PageTitle, SettingsGroup } from './adminUi'
 import { TimezoneSelect } from './OwnerModals'
 import Surveys from './Surveys'
@@ -42,7 +44,7 @@ function SuffixInput({ value, suffix, onChange, min, max, decimals }: { value: n
   )
 }
 
-export default function AdminSettings() {
+export default function AdminSettings({ market }: { market: Market }) {
   const [s, setS] = useState<Settings | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,65 +76,77 @@ export default function AdminSettings() {
 
   return (
     <div>
-      <PageTitle title="Ajustes" right={<div className="hidden lg:block">{saveButton()}</div>} />
+      <PageTitle title={`Ajustes · ${MARKETS[market].flag} ${MARKETS[market].label}`} right={<div className="hidden lg:block">{saveButton()}</div>} />
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
 
       <div className="mt-6 divide-y divide-slate-200">
-        <SettingsGroup title="Dónde te pagan" desc="Lo ven los dueños al pagar su mensualidad.">
-          <div className="card space-y-4">
-            <Field label="Número de tarjeta">
-              <input className="input font-mono tracking-wide" value={s.card_number} onChange={(e) => setS({ ...s, card_number: e.target.value })} placeholder="9200 0000 0000 0000" />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Titular (opcional)">
-                <input className="input" value={s.card_holder} onChange={(e) => setS({ ...s, card_holder: e.target.value })} />
-              </Field>
-              <Field label="Teléfono para confirmar (opcional)">
-                <input className="input" value={s.card_phone} onChange={(e) => setS({ ...s, card_phone: e.target.value })} placeholder="+53 5xxxxxxx" />
-              </Field>
-            </div>
-            <p className="text-xs text-slate-500">Algunas apps (ej. Transfermóvil en Android) piden un teléfono además de la tarjeta para confirmar que el destino es correcto.</p>
-          </div>
-        </SettingsGroup>
+        {market === 'cu' ? (
+          <>
+            <SettingsGroup title="Dónde te pagan" desc="Lo ven los negocios de Cuba al pagar su mensualidad. Tú apruebas cada pago en Cobros.">
+              <div className="card space-y-4">
+                <Field label="Número de tarjeta">
+                  <input className="input font-mono tracking-wide" value={s.card_number} onChange={(e) => setS({ ...s, card_number: e.target.value })} placeholder="9200 0000 0000 0000" />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Titular (opcional)">
+                    <input className="input" value={s.card_holder} onChange={(e) => setS({ ...s, card_holder: e.target.value })} />
+                  </Field>
+                  <Field label="Teléfono para confirmar (opcional)">
+                    <input className="input" value={s.card_phone} onChange={(e) => setS({ ...s, card_phone: e.target.value })} placeholder="+53 5xxxxxxx" />
+                  </Field>
+                </div>
+                <p className="text-xs text-slate-500">Algunas apps (ej. Transfermóvil en Android) piden un teléfono además de la tarjeta para confirmar que el destino es correcto.</p>
+              </div>
+            </SettingsGroup>
 
-        <SettingsGroup title="Precios y prueba" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los dueños al pagar y en la portada. La prueba gratis es con Equipo.">
+            <SettingsGroup title="Mensualidades en Cuba" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los negocios de Cuba al pagar y en la portada.">
+              <div className="card grid gap-4 sm:grid-cols-2">
+                <Field label="Citora Solo, al mes">
+                  <SuffixInput value={s.price_basico} suffix="CUP" min={0} onChange={(v) => setS({ ...s, price_basico: v, price_plus: v })} />
+                </Field>
+                <Field label="Citora Equipo, al mes">
+                  <SuffixInput value={s.price_ultra} suffix="CUP" min={0} onChange={(v) => setS({ ...s, price_ultra: v })} />
+                </Field>
+              </div>
+            </SettingsGroup>
+          </>
+        ) : (
+          <>
+            <SettingsGroup title="Cobro con PayPal" desc="Los negocios de fuera de Cuba (citora-app.com/int/) pagan con PayPal o tarjeta y se activan solos, sin que tengas que aprobar nada.">
+              <div className="card">
+                <Field
+                  label="PayPal · Client ID"
+                  hint="De developer.paypal.com → Apps & Credentials. Con él salen los botones de pago y el cobro es automático: el negocio paga y se activa solo. La clave secreta NO va aquí (va en la función paypal-checkout). Vacío: aún no se puede pagar."
+                  error={paypalError}
+                >
+                  <input className="input font-mono" value={s.paypal_client_id || ''} onChange={(e) => setS({ ...s, paypal_client_id: e.target.value.trim() })} placeholder="AXxx…" autoComplete="off" />
+                </Field>
+              </div>
+            </SettingsGroup>
+
+            <SettingsGroup title="Mensualidades internacionales" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los negocios de fuera de Cuba al pagar y en la portada internacional.">
+              <div className="card grid gap-4 sm:grid-cols-2">
+                <Field label="Citora Solo, al mes">
+                  <SuffixInput value={s.price_int_basico ?? 12.5} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_basico: v })} />
+                </Field>
+                <Field label="Citora Equipo, al mes">
+                  <SuffixInput value={s.price_int_ultra ?? 23.5} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_ultra: v })} />
+                </Field>
+              </div>
+            </SettingsGroup>
+          </>
+        )}
+
+        <SettingsGroup title="Prueba y descuentos" desc="Valen para las dos versiones, Cuba e internacional. La prueba gratis es con Equipo.">
           <div className="card grid gap-4 sm:grid-cols-3">
-            <Field label="Citora Solo, al mes">
-              <SuffixInput value={s.price_basico} suffix="CUP" min={0} onChange={(v) => setS({ ...s, price_basico: v, price_plus: v })} />
-            </Field>
-            <Field label="Citora Equipo, al mes">
-              <SuffixInput value={s.price_ultra} suffix="CUP" min={0} onChange={(v) => setS({ ...s, price_ultra: v })} />
-            </Field>
             <Field label="Prueba gratis" hint="Para los negocios nuevos.">
               <SuffixInput value={s.trial_days} suffix="días" min={0} max={60} onChange={(v) => setS({ ...s, trial_days: v })} />
             </Field>
-          </div>
-          <div className="card mt-3 grid gap-4 sm:grid-cols-2">
-            <Field label="Descuento pagando 3 meses o más" hint="0 = sin descuento. Vale para Cuba y la versión internacional.">
+            <Field label="Pagando 3 meses o más" hint="0 = sin descuento.">
               <SuffixInput value={s.discount_3m ?? 10} suffix="%" min={0} max={50} onChange={(v) => setS({ ...s, discount_3m: v })} />
             </Field>
-            <Field label="Descuento pagando 6 meses o más">
+            <Field label="Pagando 6 meses o más">
               <SuffixInput value={s.discount_6m ?? 15} suffix="%" min={0} max={50} onChange={(v) => setS({ ...s, discount_6m: v })} />
-            </Field>
-          </div>
-        </SettingsGroup>
-
-        <SettingsGroup title="Versión internacional" desc="Negocios de fuera de Cuba (citora-app.com/int/). Pagan en USD con PayPal o tarjeta y se activan solos, sin que tengas que aprobar nada.">
-          <div className="card space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Citora Solo, al mes">
-                <SuffixInput value={s.price_int_basico ?? 12.5} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_basico: v })} />
-              </Field>
-              <Field label="Citora Equipo, al mes">
-                <SuffixInput value={s.price_int_ultra ?? 23.5} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_ultra: v })} />
-              </Field>
-            </div>
-            <Field
-              label="PayPal · Client ID"
-              hint="De developer.paypal.com → Apps & Credentials. Con él salen los botones de pago y el cobro es automático: el negocio paga y se activa solo. La clave secreta NO va aquí (va en la función paypal-checkout). Vacío: aún no se puede pagar."
-              error={paypalError}
-            >
-              <input className="input font-mono" value={s.paypal_client_id || ''} onChange={(e) => setS({ ...s, paypal_client_id: e.target.value.trim() })} placeholder="AXxx…" autoComplete="off" />
             </Field>
           </div>
         </SettingsGroup>
@@ -152,13 +166,15 @@ export default function AdminSettings() {
           </div>
         </SettingsGroup>
 
-        <SettingsGroup title="Negocios nuevos" desc="La hora con la que empiezan al crear su app. La de cada negocio se cambia en su ficha.">
-          <div className="card">
-            <Field label="Zona horaria">
-              <TimezoneSelect value={s.default_timezone || ADMIN_TZ} onChange={(tz) => setS({ ...s, default_timezone: tz })} />
-            </Field>
-          </div>
-        </SettingsGroup>
+        {market === 'cu' && (
+          <SettingsGroup title="Negocios nuevos" desc="La hora con la que empiezan los de Cuba al crear su app (los de fuera usan la de su móvil). La de cada negocio se cambia en su ficha.">
+            <div className="card">
+              <Field label="Zona horaria">
+                <TimezoneSelect value={s.default_timezone || ADMIN_TZ} onChange={(tz) => setS({ ...s, default_timezone: tz })} />
+              </Field>
+            </div>
+          </SettingsGroup>
+        )}
 
         <SettingsGroup title="Avisos en este dispositivo" desc="Te llega una notificación cuando un negocio nuevo se registra.">
           <AdminPushSection />

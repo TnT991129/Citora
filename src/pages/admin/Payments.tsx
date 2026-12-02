@@ -1,5 +1,6 @@
 // Pestaña "Cobros": comprobantes que los dueños mandaron desde su panel (por revisar y ya revisados),
 // los pagos registrados (cada uno se puede corregir o borrar) y el botón de registrar un pago a mano.
+// Solo los de la versión elegida (Cuba o Internacional).
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Button, Field, Modal, PageLoader, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
@@ -8,7 +9,7 @@ import { supabase } from '../../lib/supabase'
 import type { PaymentClaimStatus, PlanKey } from '../../lib/types'
 import { waLink } from '../../lib/whatsapp'
 import { Icon } from '../panel/Panel'
-import { ADMIN_TZ, agoShort, shortDay, type AdminOwner, type OwnerWithBusiness } from './adminData'
+import { ADMIN_TZ, agoShort, inMarket, MARKETS, shortDay, type AdminOwner, type Market, type OwnerWithBusiness } from './adminData'
 import { PageTitle, SectionTitle } from './adminUi'
 import { PLANS, planName } from '../../lib/plans'
 import { ActivateModal, PickBusinessModal, planPrice, type Prices } from './OwnerModals'
@@ -49,7 +50,10 @@ export interface RecentPayment {
 
 const months = (n: number) => `${n} ${n === 1 ? 'mes' : 'meses'}`
 
-export function Payments({ onChanged }: { onChanged: () => void }) {
+/** Versión de un comprobante: la de su negocio (o, si ya no existe, la de su moneda) */
+const claimMarket = (c: AdminClaim): Market => c.businesses?.market || (c.currency === 'USD' ? 'int' : 'cu')
+
+export function Payments({ onChanged, market }: { onChanged: () => void; market: Market }) {
   const [claims, setClaims] = useState<AdminClaim[] | null>(null)
   const [payments, setPayments] = useState<RecentPayment[]>([])
   const [owners, setOwners] = useState<AdminOwner[]>([])
@@ -65,15 +69,15 @@ export function Payments({ onChanged }: { onChanged: () => void }) {
   const load = useCallback(async () => {
     const [c, s, o, p] = await Promise.all([
       supabase.from('payment_claims').select('*, businesses(name, code, whatsapp, market)').order('created_at', { ascending: false }).limit(200),
-      supabase.rpc('admin_stats'),
+      supabase.rpc('admin_stats_for', { p_market: market }),
       supabase.rpc('admin_list_owners'),
       supabase.rpc('get_public_prices'),
     ])
     if (c.error) return setError(errorMessage(c.error))
-    const list = c.data as unknown as AdminClaim[]
+    const list = (c.data as unknown as AdminClaim[]).filter((x) => claimMarket(x) === market)
     setClaims(list)
     if (!s.error) setPayments((s.data as { recent_payments: RecentPayment[] }).recent_payments)
-    if (!o.error) setOwners(o.data as AdminOwner[])
+    if (!o.error) setOwners((o.data as AdminOwner[]).filter((x) => inMarket(x, market)))
     if (p.data) setPrices(p.data as Prices)
     const paths = list.map((x) => x.proof_path).filter((x): x is string => !!x && !x.startsWith('sin-comprobante'))
     if (paths.length) {
@@ -82,7 +86,7 @@ export function Payments({ onChanged }: { onChanged: () => void }) {
       signed?.forEach((x) => { if (x.signedUrl && x.path) urls[x.path] = x.signedUrl })
       setProofUrls(urls)
     }
-  }, [])
+  }, [market])
 
   useEffect(() => {
     load()
@@ -123,7 +127,7 @@ export function Payments({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="space-y-7">
       <PageTitle
-        title="Cobros"
+        title={`Cobros · ${MARKETS[market].flag} ${MARKETS[market].label}`}
         right={<Button variant="secondary" onClick={() => setPicking(true)}><Icon name="plus" className="h-[18px] w-[18px]" /> Registrar pago a mano</Button>}
       />
       {error && <Alert>{error}</Alert>}

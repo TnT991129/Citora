@@ -2,14 +2,14 @@
 // Arriba, quien trajo a otros sin venir invitado; debajo, sus invitados (y los invitados de estos).
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { referralTree, type AdminOwner, type ReferralNode } from './adminData'
+import { inMarket, referralTree, type AdminOwner, type Market, type ReferralNode } from './adminData'
 import { Kpi, StateChip } from './adminUi'
 
-export function ReferralTree() {
+export function ReferralTree({ market }: { market: Market }) {
   const [owners, setOwners] = useState<AdminOwner[] | null>(null)
   useEffect(() => {
-    supabase.rpc('admin_list_owners').then(({ data }) => setOwners((data as AdminOwner[]) || []))
-  }, [])
+    supabase.rpc('admin_list_owners').then(({ data }) => setOwners(((data as AdminOwner[]) || []).filter((o) => inMarket(o, market))))
+  }, [market])
   if (!owners) return null
   const tree = referralTree(owners)
   return (

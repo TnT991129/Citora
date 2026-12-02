@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 // Las pruebas corren sin navegador: los enlaces necesitan window.location.origin
 vi.stubGlobal('window', { location: { origin: 'https://citora-app.com', pathname: '/' } })
 
-import { messageOptions, referralTree, setupHelpMessage, trialFunnel, trialReminderMessage, type Activity, type AdminRow } from './adminData'
+import { inMarket, messageOptions, referralTree, setupHelpMessage, trialFunnel, trialReminderMessage, type Activity, type AdminRow } from './adminData'
 
 const DAY = 86400000
 const base: AdminRow = {
@@ -92,5 +92,19 @@ describe('mensajes para los dueños', () => {
     const ids = messageOptions(paid, prices).map((o) => o.id)
     expect(ids).not.toContain('prueba')
     expect(ids).toContain('renovar')
+  })
+})
+
+describe('inMarket', () => {
+  it('cada negocio sale solo en su versión; los de antes, en Cuba', () => {
+    expect(inMarket({ ...base, market: 'cu' }, 'cu')).toBe(true)
+    expect(inMarket({ ...base, market: 'cu' }, 'int')).toBe(false)
+    expect(inMarket({ ...base, market: 'int' }, 'int')).toBe(true)
+    expect(inMarket({ ...base, market: undefined }, 'cu')).toBe(true)
+    expect(inMarket({ ...base, market: undefined }, 'int')).toBe(false)
+  })
+  it('quien aún no creó su negocio sale en las dos', () => {
+    expect(inMarket({ ...base, id: null, market: null }, 'cu')).toBe(true)
+    expect(inMarket({ ...base, id: null, market: null }, 'int')).toBe(true)
   })
 })
