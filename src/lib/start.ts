@@ -6,8 +6,9 @@
 // - Las direcciones de negocio de siempre en la raíz (/barberia-leo/panel-admin, ?c=barberia-leo…)
 //   siguen abriendo en la raíz, sin cambiar la dirección, pero con la versión de su negocio. Así las
 //   apps ya instaladas (atadas a esa dirección) no ven la barra del navegador ni se abren en Safari.
-// - La portada, crear, entrar… de la raíz son siempre la internacional, también desde Cuba (los de
-//   Cuba entran por /cu/; un dueño de Cuba que entra por la raíz va a su panel en /cu/, ver Login).
+// - La portada, crear, entrar… de la raíz son la internacional, salvo para quien está en Cuba (hora
+//   del móvil): a esa persona se la lleva a lo mismo en /cu/. Con ?int se queda en la internacional
+//   y el móvil lo recuerda (para ver la internacional desde Cuba).
 // Sin import.meta ni nada de la app: se prueba sola (start.test.ts).
 
 /** Primeras partes de la dirección que son páginas de Citora, no el enlace de un negocio */
@@ -18,12 +19,12 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 export type Start =
   /** Ir a otra dirección (recargando) */
   | { go: string }
-  /** Abrir aquí con esta versión. legacy: Cuba en la raíz (dirección de antes de /cu/) */
-  | { market: 'cu' | 'int' }
+  /** Abrir aquí con esta versión. stayInt: recordar que quiere la internacional aunque esté en Cuba */
+  | { market: 'cu' | 'int'; stayInt?: boolean }
   /** Dirección de un negocio en la raíz: hay que mirar de qué versión es */
   | { slug: string }
 
-export function startRoute(loc: { pathname: string; search: string; hash: string }, siteBase: string): Start {
+export function startRoute(loc: { pathname: string; search: string; hash: string }, siteBase: string, inCuba = false, wantsInt = false): Start {
   const { pathname, search, hash } = loc
   const rel = pathname.startsWith(siteBase) ? pathname.slice(siteBase.length) : pathname.replace(/^\//, '')
   const first = rel.split('/')[0]
@@ -38,5 +39,7 @@ export function startRoute(loc: { pathname: string; search: string; hash: string
   if (slug) return { slug }
 
   // Portada y demás páginas de Citora
+  if (q.has('int')) return { market: 'int', stayInt: true }
+  if (inCuba && !wantsInt) return { go: `${siteBase}cu/${rel}${search}${hash}` }
   return { market: 'int' }
 }

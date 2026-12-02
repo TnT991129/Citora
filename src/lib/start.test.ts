@@ -28,6 +28,17 @@ describe('qué versión abrir según la dirección', () => {
     expect(startRoute(at('/barberia-leo'), '/')).toEqual({ slug: 'barberia-leo' })
   })
 
+  it('a quien está en Cuba la portada lo lleva a /cu/, salvo con ?int', () => {
+    expect(startRoute(at('/'), '/', true)).toEqual({ go: '/cu/' })
+    expect(startRoute(at('/entrar'), '/', true)).toEqual({ go: '/cu/entrar' })
+    expect(startRoute(at('/?r=ABC-1234'), '/', true)).toEqual({ go: '/cu/?r=ABC-1234' })
+    expect(startRoute(at('/?int'), '/', true)).toEqual({ market: 'int', stayInt: true })
+    expect(startRoute(at('/'), '/', true, true)).toEqual({ market: 'int' })
+    // Los enlaces de negocio no se tocan: se abren con la versión de su negocio
+    expect(startRoute(at('/barberia-leo/client'), '/', true)).toEqual({ slug: 'barberia-leo' })
+    expect(startRoute(at('/cu/'), '/', true)).toEqual({ market: 'cu' })
+  })
+
   it('funciona con el sitio en una subcarpeta (GitHub Pages sin dominio)', () => {
     expect(startRoute(at('/citora/int/crear'), '/citora/')).toEqual({ go: '/citora/crear' })
     expect(startRoute(at('/citora/'), '/citora/')).toEqual({ market: 'int' })

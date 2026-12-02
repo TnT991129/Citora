@@ -6,6 +6,8 @@ import { startRoute } from './lib/start'
 
 const SITE_BASE = import.meta.env.BASE_URL || '/'
 const cacheKey = (slug: string) => `citora:version:${slug}` // = marketCacheKey en market.ts
+/** Quien está en Cuba pero abrió la raíz con ?int: se queda en la internacional */
+const STAY_INT_KEY = 'citora:internacional'
 
 function read(key: string): string | null {
   try {
@@ -20,6 +22,16 @@ function write(key: string, value: string): void {
     localStorage.setItem(key, value)
   } catch {
     /* sin almacenamiento: se decide cada vez */
+  }
+}
+
+/** Móvil con la hora de Cuba: lo más fiable para saber que está allí, sin preguntar a nadie */
+function inCuba(): boolean {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    return tz === 'America/Havana' || tz === 'Cuba'
+  } catch {
+    return false
   }
 }
 
@@ -45,7 +57,7 @@ async function fetchMarket(slug: string): Promise<'cu' | 'int' | null> {
 }
 
 async function decide(): Promise<boolean> {
-  const start = startRoute(window.location, SITE_BASE)
+  const start = startRoute(window.location, SITE_BASE, inCuba(), read(STAY_INT_KEY) === '1')
   if ('go' in start) {
     window.location.replace(start.go)
     return false
@@ -64,6 +76,7 @@ async function decide(): Promise<boolean> {
     window.__citoraLegacyCu = m === 'cu'
     return true
   }
+  if ('stayInt' in start && start.stayInt) write(STAY_INT_KEY, '1')
   return true
 }
 
