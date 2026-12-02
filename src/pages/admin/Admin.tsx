@@ -1,5 +1,7 @@
 // Panel de administrador de Citora. Cinco pestañas: Inicio (lo de hoy), Negocios, Cobros, Números y
-// Ajustes. En el ordenador, menú lateral oscuro; en el móvil, barra abajo.
+// Ajustes. En el ordenador, menú lateral oscuro; en el móvil, barra abajo. Arriba se elige la versión
+// (Cuba o Internacional): Inicio, Negocios, Cobros y Números muestran solo los negocios de esa versión, y
+// Ajustes, su forma de cobro y sus mensualidades.
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { RefreshButton } from '../../components/RefreshButton'
@@ -15,6 +17,7 @@ import { AdminHome } from './AdminHome'
 import AdminSettings from './AdminSettings'
 import AdminStats from './AdminStats'
 import { Businesses, type BizFilter } from './Businesses'
+import { MARKETS, type Market } from './adminData'
 import { Payments } from './Payments'
 
 const TABS = [
@@ -28,6 +31,15 @@ const TABS = [
 export type AdminTab = (typeof TABS)[number]['key']
 
 const TAB_KEY = 'citora:admin-pestana'
+const MARKET_KEY = 'citora:admin-version'
+
+function savedMarket(): Market {
+  try {
+    return localStorage.getItem(MARKET_KEY) === 'int' ? 'int' : 'cu'
+  } catch {
+    return 'cu'
+  }
+}
 
 function savedTab(): AdminTab {
   try {
@@ -44,7 +56,19 @@ export default function Admin() {
   const [isAdmin, setIsAdmin] = useState<boolean | undefined>(undefined)
   const [tab, setTabState] = useState<AdminTab>(savedTab)
   const [bizFilter, setBizFilter] = useState<BizFilter>('todos')
-  const [pending, setPending] = useState(0)
+  const [market, setMarketState] = useState<Market>(savedMarket)
+  // Comprobantes por revisar de cada versión
+  const [pending, setPending] = useState<Record<Market, number>>({ cu: 0, int: 0 })
+
+  const setMarket = useCallback((m: Market) => {
+    setMarketState(m)
+    window.scrollTo(0, 0)
+    try {
+      localStorage.setItem(MARKET_KEY, m)
+    } catch {
+      /* sin almacenamiento se empieza en Cuba */
+    }
+  }, [])
 
   const go = useCallback((t: AdminTab, filter: BizFilter = 'todos') => {
     setTabState(t)
@@ -58,10 +82,16 @@ export default function Admin() {
     }
   }, [])
 
-  // Comprobantes por revisar: el número junto a "Cobros"
+  // Comprobantes por revisar: el número junto a "Cobros" (de la versión elegida) y junto a cada versión
   const countPending = useCallback(() => {
-    supabase.from('payment_claims').select('id', { count: 'exact', head: true }).eq('status', 'pendiente')
-      .then(({ count }) => setPending(count || 0))
+    supabase.from('payment_claims').select('currency, businesses(market)').eq('status', 'pendiente')
+      .then(({ data }) => {
+        const n = { cu: 0, int: 0 }
+        for (const c of (data || []) as unknown as { currency?: string; businesses: { market?: Market } | null }[]) {
+          n[c.businesses?.market || (c.currency === 'USD' ? 'int' : 'cu')]++
+        }
+        setPending(n)
+      })
   }, [])
 
   useEffect(() => {
@@ -98,7 +128,8 @@ export default function Admin() {
     )
   }
 
-  const badge = (key: AdminTab) => (key === 'cobros' && pending > 0 ? pending : 0)
+  const badge = (key: AdminTab) => (key === 'cobros' ? pending[market] : 0)
+  const picker = <MarketPicker value={market} onChange={setMarket} pending={pending} />
 
   return (
     <div className="min-h-dvh pb-24 lg:pb-0 lg:pl-60">
@@ -108,6 +139,7 @@ export default function Admin() {
           <CitoraLogo className="text-lg" />
           <span className="ml-auto rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/60">Admin</span>
         </div>
+        <div className="pb-4">{picker}</div>
         <nav className="space-y-0.5">
           {TABS.map((t) => (
             <button
@@ -142,14 +174,15 @@ export default function Admin() {
             <button onClick={() => supabase.auth.signOut()} className="ml-1 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">Salir</button>
           </div>
         </div>
+        <div className="mx-auto max-w-5xl px-4 pb-3">{picker}</div>
       </header>
 
-      <main key={tab} className="ui-page mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-        {tab === 'inicio' && <AdminHome go={go} />}
-        {tab === 'negocios' && <Businesses initialFilter={bizFilter} />}
-        {tab === 'cobros' && <Payments onChanged={countPending} />}
-        {tab === 'numeros' && <AdminStats />}
-        {tab === 'ajustes' && <AdminSettings />}
+      <main key={`${tab}-${market}`} className="ui-page mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
+        {tab === 'inicio' && <AdminHome go={go} market={market} />}
+        {tab === 'negocios' && <Businesses initialFilter={bizFilter} market={market} />}
+        {tab === 'cobros' && <Payments onChanged={countPending} market={market} />}
+        {tab === 'numeros' && <AdminStats market={market} />}
+        {tab === 'ajustes' && <AdminSettings market={market} />}
       </main>
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/90 backdrop-blur-lg [transform:translateZ(0)] lg:hidden">
@@ -170,6 +203,27 @@ export default function Admin() {
           </button>
         ))}
       </nav>
+    </div>
+  )
+}
+
+/** Cuba o Internacional: con el número de comprobantes por revisar de cada una */
+function MarketPicker({ value, onChange, pending }: { value: Market; onChange: (m: Market) => void; pending: Record<Market, number> }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/10 p-1" role="radiogroup" aria-label="Versión de Citora">
+      {(['cu', 'int'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          aria-checked={value === m}
+          onClick={() => onChange(m)}
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold transition ${value === m ? 'bg-white text-slate-900 shadow' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+        >
+          <span aria-hidden>{MARKETS[m].flag}</span> {MARKETS[m].label}
+          {pending[m] > 0 && <span className="rounded-full bg-citora-600 px-1.5 text-[11px] font-bold leading-5 text-white">{pending[m]}</span>}
+        </button>
+      ))}
     </div>
   )
 }

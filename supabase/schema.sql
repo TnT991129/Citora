@@ -317,6 +317,9 @@ create table if not exists public.purged_trials (
   purged_at timestamptz not null default now()
 );
 alter table public.purged_trials enable row level security;
+-- Versión del negocio borrado ('cu' o 'int'), para separar las cifras en el administrador. Los
+-- borrados antes de la versión internacional eran todos de Cuba.
+alter table public.purged_trials add column if not exists market text not null default 'cu';
 
 -- Opiniones de los clientes (una por cita). El dueño puede ocultarlas o responder.
 create table if not exists public.reviews (
@@ -4153,8 +4156,8 @@ begin
       and not exists (select 1 from platform_admins a where a.user_id = b.owner_id)
     for update of b skip locked
   loop
-    insert into purged_trials (id, name, code, business_type, created_at, trial_ends_at)
-    values (r.id, r.name, r.code, r.business_type, r.created_at, r.trial_ends_at)
+    insert into purged_trials (id, name, code, business_type, created_at, trial_ends_at, market)
+    values (r.id, r.name, r.code, r.business_type, r.created_at, r.trial_ends_at, r.market)
     on conflict (id) do nothing;
     delete from businesses where id = r.id;
     delete from auth.users where id = r.owner_id;
@@ -4270,51 +4273,63 @@ begin
 end;
 $$;
 
--- Estadísticas de la plataforma
-create or replace function public.admin_stats()
+-- Estadísticas de la plataforma. p_market: 'cu' (Cuba), 'int' (internacional) o null (todo). El
+-- administrador las ve separadas: cada versión con sus negocios, sus pagos y sus reservas. Un pago de
+-- un negocio ya borrado se reparte por su moneda (USD: internacional; CUP: Cuba).
+create or replace function public.admin_stats_for(p_market text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   v_tz text := 'Etc/GMT+4';
   v_first timestamp := date_trunc('month', now() at time zone v_tz) - interval '11 months';
 begin
   if not is_platform_admin() then raise exception 'NO_AUTORIZADO'; end if;
+  if p_market is not null and p_market not in ('cu', 'int') then raise exception 'MERCADO_INVALIDO'; end if;
   return jsonb_build_object(
     'months', (
       select jsonb_agg(jsonb_build_object(
         'month', to_char(m, 'YYYY-MM'),
         -- También cuentan las pruebas que se borraron solas (purged_trials): se apuntaron igual
         'signups', (select count(*) from businesses b
-                    where b.created_at >= m at time zone v_tz and b.created_at < (m + interval '1 month') at time zone v_tz)
+                    where b.created_at >= m at time zone v_tz and b.created_at < (m + interval '1 month') at time zone v_tz
+                      and (p_market is null or b.market = p_market))
                  + (select count(*) from purged_trials t
-                    where t.created_at >= m at time zone v_tz and t.created_at < (m + interval '1 month') at time zone v_tz),
+                    where t.created_at >= m at time zone v_tz and t.created_at < (m + interval '1 month') at time zone v_tz
+                      and (p_market is null or t.market = p_market)),
         'revenue', (select coalesce(sum(p.amount), 0) from payments p left join businesses b2 on b2.id = p.business_id
                     where p.created_at >= m at time zone v_tz and p.created_at < (m + interval '1 month') at time zone v_tz
-                      and not coalesce(b2.comped, false) and p.currency = 'CUP'),
+                      and not coalesce(b2.comped, false) and p.currency = 'CUP' and (p_market is null or coalesce(b2.market, case when p.currency = 'USD' then 'int' else 'cu' end) = p_market)),
         'revenue_usd', (select coalesce(sum(p.amount), 0) from payments p left join businesses b2 on b2.id = p.business_id
                     where p.created_at >= m at time zone v_tz and p.created_at < (m + interval '1 month') at time zone v_tz
-                      and not coalesce(b2.comped, false) and p.currency = 'USD'),
+                      and not coalesce(b2.comped, false) and p.currency = 'USD' and (p_market is null or coalesce(b2.market, case when p.currency = 'USD' then 'int' else 'cu' end) = p_market)),
         'payments', (select count(*) filter (where not p.bonus) from payments p left join businesses b2 on b2.id = p.business_id
                      where p.created_at >= m at time zone v_tz and p.created_at < (m + interval '1 month') at time zone v_tz
-                       and not coalesce(b2.comped, false)),
-        'appointments', (select count(*) from appointments a
-                         where a.created_at >= m at time zone v_tz and a.created_at < (m + interval '1 month') at time zone v_tz)
+                       and not coalesce(b2.comped, false) and (p_market is null or coalesce(b2.market, case when p.currency = 'USD' then 'int' else 'cu' end) = p_market)),
+        'appointments', (select count(*) from appointments a join businesses b on b.id = a.business_id
+                         where a.created_at >= m at time zone v_tz and a.created_at < (m + interval '1 month') at time zone v_tz
+                           and (p_market is null or b.market = p_market))
       ) order by m)
       from generate_series(v_first, date_trunc('month', now() at time zone v_tz), interval '1 month') m),
     'totals', (select jsonb_build_object(
-        'businesses', (select count(*) from businesses where not comped),
+        'businesses', (select count(*) from businesses b where not b.comped and (p_market is null or b.market = p_market)),
         'revenue', (select coalesce(sum(p.amount), 0) from payments p left join businesses b2 on b2.id = p.business_id
-                    where not coalesce(b2.comped, false) and p.currency = 'CUP'),
+                    where not coalesce(b2.comped, false) and p.currency = 'CUP'
+                      and (p_market is null or coalesce(b2.market, case when p.currency = 'USD' then 'int' else 'cu' end) = p_market)),
         'revenue_usd', (select coalesce(sum(p.amount), 0) from payments p left join businesses b2 on b2.id = p.business_id
-                    where not coalesce(b2.comped, false) and p.currency = 'USD'),
+                    where not coalesce(b2.comped, false) and p.currency = 'USD'
+                      and (p_market is null or coalesce(b2.market, case when p.currency = 'USD' then 'int' else 'cu' end) = p_market)),
         'businesses_int', (select count(*) from businesses where not comped and market = 'int'),
-        'appointments', (select count(*) from appointments),
-        'appointments_30d', (select count(*) from appointments where created_at > now() - interval '30 days'),
-        'active_30d', (select count(distinct business_id) from appointments where created_at > now() - interval '30 days'),
-        'ended_trials', (select count(*) from businesses where trial_ends_at < now()) + (select count(*) from purged_trials),
-        'purged', (select count(*) from purged_trials),
-        'purged_30d', (select count(*) from purged_trials where purged_at > now() - interval '30 days'),
+        'appointments', (select count(*) from appointments a join businesses b on b.id = a.business_id where (p_market is null or b.market = p_market)),
+        'appointments_30d', (select count(*) from appointments a join businesses b on b.id = a.business_id
+                             where a.created_at > now() - interval '30 days' and (p_market is null or b.market = p_market)),
+        'active_30d', (select count(distinct a.business_id) from appointments a join businesses b on b.id = a.business_id
+                       where a.created_at > now() - interval '30 days' and (p_market is null or b.market = p_market)),
+        'ended_trials', (select count(*) from businesses b where b.trial_ends_at < now() and (p_market is null or b.market = p_market))
+                      + (select count(*) from purged_trials t where p_market is null or t.market = p_market),
+        'purged', (select count(*) from purged_trials t where p_market is null or t.market = p_market),
+        'purged_30d', (select count(*) from purged_trials t where t.purged_at > now() - interval '30 days'
+                         and (p_market is null or t.market = p_market)),
         'converted', (select count(*) from businesses b
-                      where b.trial_ends_at < now() and not b.comped
+                      where b.trial_ends_at < now() and not b.comped and (p_market is null or b.market = p_market)
                         and exists (select 1 from payments p where p.business_id = b.id and not p.bonus)))),
     'by_plan', (select jsonb_build_object(
         'basico', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'activo' and plan = 'basico' and not comped),
@@ -4323,14 +4338,14 @@ begin
         'prueba', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'prueba'),
         'vencido', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'vencido'),
         'cortesia', count(*) filter (where comped))
-      from businesses),
+      from businesses b where (p_market is null or b.market = p_market)),
     'by_type', (select coalesce(jsonb_agg(jsonb_build_object('type', t.business_type, 'count', t.n) order by t.n desc), '[]'::jsonb)
-      from (select business_type, count(*) as n from businesses group by 1) t),
+      from (select business_type, count(*) as n from businesses b where (p_market is null or b.market = p_market) group by 1) t),
     'top_businesses', (select coalesce(jsonb_agg(jsonb_build_object(
         'name', t.name, 'slug', t.slug, 'code', t.code, 'count', t.n) order by t.n desc), '[]'::jsonb)
       from (select b.name, b.slug, b.code, count(*) as n
             from appointments a join businesses b on b.id = a.business_id
-            where a.created_at > now() - interval '30 days'
+            where a.created_at > now() - interval '30 days' and (p_market is null or b.market = p_market)
             group by b.id order by count(*) desc limit 10) t),
     -- A quién escribir: planes que vencen en 7 días y pruebas que terminan en 3
     'expiring', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -4341,8 +4356,9 @@ begin
         order by case when business_status(b.plan, b.trial_ends_at, b.paid_until) = 'activo'
                       then b.paid_until else b.trial_ends_at end), '[]'::jsonb)
       from businesses b
-      where (business_status(b.plan, b.trial_ends_at, b.paid_until) = 'activo' and b.paid_until < now() + interval '7 days')
-         or (business_status(b.plan, b.trial_ends_at, b.paid_until) = 'prueba' and b.trial_ends_at < now() + interval '3 days')),
+      where (p_market is null or b.market = p_market)
+        and ((business_status(b.plan, b.trial_ends_at, b.paid_until) = 'activo' and b.paid_until < now() + interval '7 days')
+          or (business_status(b.plan, b.trial_ends_at, b.paid_until) = 'prueba' and b.trial_ends_at < now() + interval '3 days'))),
     'recent_payments', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', t.id, 'name', t.name, 'code', t.code, 'plan', t.plan, 'months', t.months, 'amount', t.amount,
         'currency', t.currency,
@@ -4351,9 +4367,16 @@ begin
                    p.plan, p.months, p.amount, p.currency, p.note, p.paid_until, b.id is null as deleted, p.created_at
             from payments p left join businesses b on b.id = p.business_id
             where not coalesce(b.comped, false)
+              and (p_market is null or coalesce(b.market, case when p.currency = 'USD' then 'int' else 'cu' end) = p_market)
             order by p.created_at desc limit 300) t)
   );
 end;
+$$;
+
+-- Todas juntas (Cuba e internacional), como antes
+create or replace function public.admin_stats()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select admin_stats_for(null);
 $$;
 
 -- ---------------------------------------------------------------------
@@ -4477,6 +4500,7 @@ begin
       select jsonb_build_object(
         'id', b.id, 'name', b.name, 'slug', b.slug, 'code', b.code, 'business_type', b.business_type,
         'whatsapp', b.whatsapp, 'currency', b.currency, 'comped', b.comped, 'created_at', b.created_at,
+        'market', b.market,
         'status', business_status(b.plan, b.trial_ends_at, b.paid_until),
         'bookings_total', count(a.id) filter (where a.status <> 'cancelada'),
         'bookings_30d', count(a.id) filter (where a.status <> 'cancelada' and a.created_at > now() - interval '30 days'),
@@ -4672,6 +4696,7 @@ grant execute on function public.admin_list_surveys() to authenticated;
 grant execute on function public.admin_set_survey_active(uuid, boolean) to authenticated;
 grant execute on function public.admin_delete_survey(uuid) to authenticated;
 grant execute on function public.admin_stats() to authenticated;
+grant execute on function public.admin_stats_for(text) to authenticated;
 grant execute on function public.admin_update_payment(uuid, text, int, numeric, text) to authenticated;
 grant execute on function public.admin_delete_payment(uuid) to authenticated;
 grant execute on function public.admin_traffic(int) to authenticated;
