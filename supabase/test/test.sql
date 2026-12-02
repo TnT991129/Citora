@@ -1842,8 +1842,11 @@ end $$;
 reset role;
 update businesses set allow_overrun = false where slug = 'unas-turnos';
 do $$ begin
-  assert (select block_ends_at from appointments where token = (select v from ctx where k = 't_tok_over')) is not null, 'se conserva';
+  assert (select block_ends_at from appointments where token = (select v from ctx where k = 't_tok1')) is not null,
+    'el Pedi Spa de las 8:00 sigue ocupando solo hasta las 10:00';
 end $$;
+-- Para las pruebas de abajo, el Pedi Spa vuelve a ocupar todo su tiempo
+update appointments set block_ends_at = null where token = (select v from ctx where k = 't_tok1');
 update appointments set status = 'cancelada', cancelled_by = 'negocio' where token = (select v from ctx where k = 't_tok_over');
 -- Complementos de 0 minutos sí; servicios de 0 minutos no
 insert into services (business_id, name, price, duration_min, is_extra) values ((select v from ctx where k = 't_biz')::uuid, 'Diseño', 100, 0, true);
