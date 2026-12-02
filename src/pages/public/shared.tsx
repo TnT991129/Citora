@@ -28,7 +28,7 @@ export function usePublicBusiness(slug: string | undefined) {
         return
       }
       const b = data as PublicBusiness | null
-      // Negocio de la otra versión (Cuba o /int/): se abre allí
+      // Negocio de la otra versión (Cuba o internacional): se abre allí
       if (b && goToMarket(b.market)) return
       setBusiness(b)
       if (b) {

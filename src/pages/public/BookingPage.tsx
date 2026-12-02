@@ -40,7 +40,7 @@ export default function BookingPage() {
       return
     }
     const b = data as PublicBooking | null
-    // Negocio de la otra versión (Cuba o /int/): la cita se abre allí
+    // Negocio de la otra versión (Cuba o internacional): la cita se abre allí
     if (b && goToMarket(b.business.market)) return
     setBooking(b)
     if (b) {

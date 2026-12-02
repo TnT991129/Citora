@@ -1,4 +1,4 @@
-// Idioma de la app. La versión de Cuba va siempre en español. La internacional (/int/) en español o
+// Idioma de la app. La versión de Cuba va siempre en español. La internacional (la raíz) en español o
 // inglés: el del móvil la primera vez, y después el que elija la persona (LangSwitch).
 //
 // Cada texto se escribe en español y se pasa por t(): t('Reservar') → "Book" en inglés. Si a un texto

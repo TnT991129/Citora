@@ -85,7 +85,7 @@ export default function Panel() {
       return
     }
     cachePut('negocio', { b, st })
-    // Negocio de la otra versión (Cuba o /int/): su panel está allí
+    // Negocio de la otra versión (Cuba o internacional): su panel está allí
     if (b && goToMarket((b as Business).market)) return
     // Versión internacional: los avisos push salen en el idioma en que el dueño usa su panel
     if (b && IS_INT && (b as Business).lang !== LANG) {

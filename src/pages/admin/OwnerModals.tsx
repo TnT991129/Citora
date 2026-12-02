@@ -48,12 +48,12 @@ export const CONFIRM: Record<ConfirmKind, (name: string) => { title: string; tex
   }),
   to_int: (name) => ({
     title: '¿Pasar a la versión internacional?',
-    text: `${name} se abrirá desde ahora en citora-app.com/int/, con los precios de fuera de Cuba. Sus enlaces de siempre siguen valiendo: llevan solos a la versión nueva. Si cobraba en CUP, sus precios pasan a verse en USD con el mismo número: revísalos con el dueño. No se borra nada.`,
+    text: `${name} se abrirá desde ahora en citora-app.com, con los precios de fuera de Cuba. Sus enlaces de siempre siguen valiendo: llevan solos a la versión nueva. Si cobraba en CUP, sus precios pasan a verse en USD con el mismo número: revísalos con el dueño. No se borra nada.`,
     confirmLabel: 'Sí, pasar a internacional',
   }),
   to_cu: (name) => ({
     title: '¿Pasar a la versión de Cuba?',
-    text: `${name} se abrirá desde ahora en citora-app.com, con los precios de Cuba. Sus enlaces de siempre siguen valiendo: llevan solos a la versión nueva. No se borra nada y puedes deshacerlo.`,
+    text: `${name} se abrirá desde ahora en citora-app.com/cu/, con los precios de Cuba. Sus enlaces de siempre siguen valiendo: llevan solos a la versión nueva. No se borra nada y puedes deshacerlo.`,
     confirmLabel: 'Sí, pasar a Cuba',
   }),
 }
@@ -227,7 +227,7 @@ export function TempPasswordModal({ owner, onClose }: { owner: AdminOwner; onClo
 
   const message = pass
     ? `Hola, te escribo de Citora. Te puse una contraseña provisional para que puedas entrar a tu panel:\n\n*${pass}*\n\n` +
-      `Entra en citora-app.com/entrar con tu correo ${owner.email || ''} y esa contraseña. Después cámbiala por una tuya en Más → Ajustes y avisos → Cambiar mi contraseña.`
+      `Entra en citora-app.com${owner.market === 'int' ? '' : '/cu'}/entrar con tu correo ${owner.email || ''} y esa contraseña. Después cámbiala por una tuya en Más → Ajustes y avisos → Cambiar mi contraseña.`
     : ''
 
   return (

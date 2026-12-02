@@ -99,7 +99,7 @@ export async function createBusinessFromDraft(d: Draft): Promise<{ id: string; s
     p_currency: money.currency,
     p_usd_prices: money.usd_prices,
     p_usd_rate: money.usd_prices ? d.usd_rate ?? null : null,
-    // Versión donde se crea (Cuba o /int/) y, fuera de Cuba, la hora del móvil
+    // Versión donde se crea (Cuba o internacional) y, fuera de Cuba, la hora del móvil
     p_market: MARKET,
     p_timezone: MARKET === 'int' ? browserTimezone() : null,
     // Invitado por otro negocio: con su primer pago, un mes gratis para los dos

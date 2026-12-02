@@ -369,7 +369,7 @@ export default function Create() {
             <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
               <p><b>{tx('Ese número no es de Cuba.')}</b> {tx('Esta versión de Citora es para negocios en Cuba.')}</p>
               {/* Recarga: la otra versión arranca con lo suyo. El borrador se guarda en el móvil y sigue allí. */}
-              <a href={`${marketBase('int')}crear`} className="mt-1 inline-block font-semibold text-amber-900 underline">
+              <a href={`${marketBase('int')}crear?int`} className="mt-1 inline-block font-semibold text-amber-900 underline">
                 {tx('¿Tu negocio está fuera de Cuba? Créalo en la versión internacional →')}
               </a>
             </div>

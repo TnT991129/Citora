@@ -58,7 +58,7 @@ export default function StaffPortal() {
     const { data, error } = await supabase.rpc('staff_portal', { p_token: token })
     if (error) return setError(errorMessage(error))
     const p = data as Portal
-    // Negocio de la otra versión (Cuba o /int/): el enlace se abre allí
+    // Negocio de la otra versión (Cuba o internacional): el enlace se abre allí
     if (goToMarket(p.business.market)) return
     setData(p)
     setSpecialty(p.staff.specialty || '')

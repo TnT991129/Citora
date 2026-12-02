@@ -112,7 +112,7 @@ export default function AdminSettings({ market }: { market: Market }) {
           </>
         ) : (
           <>
-            <SettingsGroup title="Cobro con PayPal" desc="Los negocios de fuera de Cuba (citora-app.com/int/) pagan con PayPal o tarjeta y se activan solos, sin que tengas que aprobar nada.">
+            <SettingsGroup title="Cobro con PayPal" desc="Los negocios de fuera de Cuba (citora-app.com) pagan con PayPal o tarjeta y se activan solos, sin que tengas que aprobar nada.">
               <div className="card">
                 <Field
                   label="PayPal · Client ID"

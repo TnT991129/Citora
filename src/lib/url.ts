@@ -1,6 +1,8 @@
-import { APP_BASE as BASE } from './market'
+import { APP_BASE as BASE, MARKET, marketBase } from './market'
 
-// Todas las rutas cuelgan de la versión que se está viendo: "/" (Cuba) o "/int/" (ver market.ts)
+// Todas las rutas cuelgan de la versión que se está viendo: "/" (internacional) o "/cu/" (Cuba; ver
+// market.ts). Los enlaces que se comparten llevan siempre la dirección buena de la versión, aunque la
+// página se haya abierto con una dirección de Cuba de antes de /cu/.
 
 // Cada negocio tiene dos partes, colgando de su enlace:
 //   /barberia-leo/client       → la web donde reservan sus clientes
@@ -16,9 +18,9 @@ export function panelPath(slug: string, sub = ''): string {
   return `/${slug}/panel-admin${sub ? `/${sub}` : ''}`
 }
 
-/** Dirección de la plataforma, ej. https://citora-app.com/ (o https://citora-app.com/int/) */
+/** Dirección de la plataforma, ej. https://citora-app.com/ (o https://citora-app.com/cu/) */
 export function siteUrl(): string {
-  return `${window.location.origin}${BASE}`
+  return `${window.location.origin}${marketBase(MARKET)}`
 }
 
 // Los enlaces que se comparten apuntan a la portada con el negocio como parámetro

@@ -36,7 +36,7 @@ export default function Login() {
     const { data: isAdmin } = await supabase.rpc('is_platform_admin')
     if (isAdmin) return navigate('/admin', { replace: true })
     const { data: biz } = await supabase.from('businesses').select('slug, market').maybeSingle()
-    // Negocio de la otra versión (Cuba o /int/): su panel está allí
+    // Negocio de la otra versión (Cuba o internacional): su panel está allí
     if (biz && goToMarket((biz as { market: Market }).market, panelPath((biz as { slug: string }).slug))) return
     navigate(biz ? panelPath((biz as { slug: string }).slug) : '/panel', { replace: true })
   }

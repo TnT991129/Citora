@@ -12,7 +12,7 @@ export interface Business {
   owner_id: string
   slug: string
   code: string
-  /** Versión de Citora: 'cu' (Cuba) o 'int' (internacional, citora-app.com/int/). La cambia el administrador. */
+  /** Versión de Citora: 'cu' (Cuba) o 'int' (internacional, citora-app.com; Cuba en /cu/). La cambia el administrador. */
   market: Market
   /** Idioma del panel del dueño ('es' o 'en'): en él le llegan los avisos push a él y a sus clientes */
   lang?: 'es' | 'en'

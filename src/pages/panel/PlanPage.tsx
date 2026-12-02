@@ -77,7 +77,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   if (error) return <Alert>{error}</Alert>
   if (!info) return <PageLoader />
 
-  // Moneda de la mensualidad: CUP en Cuba, USD en la versión internacional (citora-app.com/int/)
+  // Moneda de la mensualidad: CUP en Cuba, USD en la versión internacional (citora-app.com)
   const cur = info.currency || 'CUP'
   const intl = cur === 'USD'
   const price = plan === 'ultra' ? info.ultra : info.basico

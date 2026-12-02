@@ -317,7 +317,7 @@ export function agoShort(iso: string | null): string {
 // ---------------------------------------------------------------------
 
 /** Para un dueño cuyo plan vence o cuya prueba termina pronto, con la fecha en la hora de su negocio */
-/** Enlace al panel de un negocio, en su versión (Cuba o /int/). Con ?p= para que abra bien desde WhatsApp. */
+/** Enlace al panel de un negocio, en su versión (Cuba o internacional). Con ?p= para que abra bien desde WhatsApp. */
 export function ownerPanelUrl(slug: string | null | undefined, market?: 'cu' | 'int' | null): string | null {
   if (!slug) return null
   return `${window.location.origin}${marketBase(market === 'int' ? 'int' : 'cu')}?p=${encodeURIComponent(slug)}`
@@ -338,7 +338,7 @@ export function expiringMessage(b: { name: string; kind: 'activo' | 'prueba'; en
 export const trialEndingSoon = (r: AdminOwner) =>
   !r.comped && r.status === 'prueba' && !!r.trial_ends_at && daysLeft(r.trial_ends_at) <= 7
 
-/** Página de reservas de un negocio, en su versión (Cuba o /int/) */
+/** Página de reservas de un negocio, en su versión (Cuba o internacional) */
 export function ownerPublicUrl(slug: string | null | undefined, market?: 'cu' | 'int' | null): string | null {
   if (!slug) return null
   return `${window.location.origin}${marketBase(market === 'int' ? 'int' : 'cu')}?c=${encodeURIComponent(slug)}`
