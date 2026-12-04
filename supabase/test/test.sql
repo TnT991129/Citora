@@ -2064,4 +2064,17 @@ do $$ begin
   assert not exists (select 1 from appointments where business_id = (select v from ctx where k='biz1')::uuid), 'sus citas también';
   assert (select count(*) from payments where business_id is null and business_name like 'Barbería Leo%') >= 1, 'los pagos se conservan';
 end $$;
+-- El dueño borra su propia cuenta (Ajustes → Borrar mi cuenta): tiene que escribir el código de su negocio
+insert into ctx select 'code2', code from businesses where owner_id = '22222222-2222-2222-2222-222222222222';
+set role authenticated;
+set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
+select expect_error($$select delete_my_account('X')$$, 'NO_AUTORIZADO');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select expect_error($$select delete_my_account('OTRO-0000')$$, 'CODIGO_INCORRECTO');
+select delete_my_account(lower((select v from ctx where k = 'code2')));
+reset role;
+do $$ begin
+  assert not exists (select 1 from businesses where owner_id = '22222222-2222-2222-2222-222222222222'), 'su negocio se borró';
+  assert not exists (select 1 from auth.users where id = '22222222-2222-2222-2222-222222222222'), 'su cuenta se borró';
+end $$;
 \echo TODAS LAS PRUEBAS PASARON

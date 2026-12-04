@@ -20,6 +20,7 @@ const StaffPortal = lazy(() => import('./pages/public/StaffPortal'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })))
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })))
+const Refunds = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Refunds })))
 
 export default function App() {
   if (!supabaseConfigured) {
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/restablecer" element={<ResetPassword />} />
         <Route path="/terminos" element={<Terms />} />
         <Route path="/privacidad" element={<Privacy />} />
+        <Route path="/reembolsos" element={<Refunds />} />
         <Route path="/panel/*" element={<Panel />} />
         <Route path="/admin/*" element={<Admin />} />
 

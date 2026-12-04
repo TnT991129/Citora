@@ -908,7 +908,7 @@ create or replace function public.is_reserved_slug(p_slug text)
 returns boolean language sql immutable as $$
   select p_slug = any (array[
     'crear', 'entrar', 'panel', 'admin', 'restablecer', 'assets', 'citora', 'api', 'app',
-    'www', 'ayuda', 'planes', 'precios', 'login', 'registro', 'soporte', 'terminos', 'privacidad'
+    'www', 'ayuda', 'planes', 'precios', 'login', 'registro', 'soporte', 'terminos', 'privacidad', 'reembolsos'
   ]);
 $$;
 
@@ -4278,6 +4278,27 @@ begin
 end;
 $$;
 
+-- El propio dueño borra para siempre su cuenta y su negocio (Ajustes → Borrar mi cuenta): servicios,
+-- citas, clientes, fotos... y su usuario (su correo queda libre). Para confirmar, tiene que escribir el
+-- código de su negocio. Vale aunque esté pagando (lo avisa la pantalla antes). Al administrador le
+-- llega un aviso. Un administrador de la plataforma no puede borrarse así.
+create or replace function public.delete_my_account(p_code text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses;
+begin
+  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
+  if exists (select 1 from platform_admins where user_id = auth.uid()) then raise exception 'NO_AUTORIZADO'; end if;
+  select * into b from businesses where owner_id = auth.uid() for update;
+  if found then
+    if upper(trim(coalesce(p_code, ''))) <> upper(b.code) then raise exception 'CODIGO_INCORRECTO'; end if;
+    perform _notify_admin_push('Cuenta borrada', b.name || ' (' || b.code || ') borró su cuenta.');
+    delete from businesses where id = b.id;
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
 -- Inhabilita un negocio ya (por ejemplo, si se activó por error). Si nunca pagó, su fecha de pago
 -- sigue vacía: así se sabe que es una prueba sin pagar (ver _purge_expired_trials).
 create or replace function public.admin_deactivate_business(p_business uuid)
@@ -4775,6 +4796,7 @@ grant execute on function public.admin_approve_payment_claim(uuid, numeric, text
 grant execute on function public.admin_reject_payment_claim(uuid, text) to authenticated;
 grant execute on function public.admin_deactivate_business(uuid) to authenticated;
 grant execute on function public.admin_delete_owner(uuid, boolean) to authenticated;
+grant execute on function public.delete_my_account(text) to authenticated;
 grant execute on function public.admin_extend_trial(uuid, int) to authenticated;
 grant execute on function public.admin_set_timezone(uuid, text, boolean) to authenticated;
 grant execute on function public.get_my_survey() to authenticated;
@@ -4867,6 +4889,7 @@ revoke execute on function public.online_order_price(uuid, text, int) from anon,
 revoke execute on function public.online_payment_complete(text, numeric, text, text) from anon, authenticated;
 revoke execute on function public.admin_update_payment(uuid, text, int, numeric, text) from anon;
 revoke execute on function public.admin_delete_payment(uuid) from anon;
+revoke execute on function public.delete_my_account(text) from anon;
 revoke execute on function public._clean_survey_questions(jsonb) from anon, authenticated;
 revoke execute on function public._appointments_notify() from anon;
 revoke execute on function public.staff_services_guard() from anon;

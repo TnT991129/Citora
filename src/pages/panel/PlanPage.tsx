@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Alert, Button, CopyButton, LinkButton, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { daysLeft, fullDateFromIso, money } from '../../lib/format'
@@ -10,6 +11,7 @@ import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { PayPalPay } from './PayPalPay'
 import { t } from '../../lib/i18n'
+import { REFUND_DAYS, SUPPORT_EMAIL } from '../../lib/legal'
 import { monthsDiscount, monthsTotal } from '../../lib/plans'
 
 interface PaymentInfo {
@@ -73,6 +75,21 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
     supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(12).then(({ data }) => setHistory((data as PaymentRow[]) || []))
     loadClaims()
   }, [])
+
+  // Versión internacional: si un pago con PayPal se quedó a medias (PayPal cobró pero se cortó la
+  // conexión antes de sumar los meses), al abrir esta página se apunta solo. No cobra nada nuevo.
+  const reconciled = useRef(false)
+  useEffect(() => {
+    if (reconciled.current || info?.currency !== 'USD' || !info.paypal_client_id) return
+    reconciled.current = true
+    supabase.functions.invoke('paypal-checkout', { body: { action: 'reconcile' } }).then(async ({ data }) => {
+      const until = (data as { paid_until?: string | null } | null)?.paid_until
+      if (!until) return
+      flash(t('¡Pago recibido! Tu app está pagada hasta el {fullDateFromIso}', { fullDateFromIso: fullDateFromIso(until, business.timezone) }))
+      await reloadBusiness()
+      supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(12).then(({ data }) => setHistory((data as PaymentRow[]) || []))
+    })
+  }, [info, business.timezone, reloadBusiness])
 
   if (error) return <Alert>{error}</Alert>
   if (!info) return <PageLoader />
@@ -303,7 +320,17 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
           <h2 className="font-bold">{t('3. Paga')}{' '}{money(amount, cur)}</h2>
           <p className="text-sm text-slate-500">{t('Con PayPal o con tarjeta, sin necesidad de cuenta. Tu app se activa al momento.')}</p>
           {info.paypal_client_id ? (
-            <PayPalPay clientId={info.paypal_client_id} plan={plan} months={months} onPaid={paidOnline} />
+            <>
+              <PayPalPay clientId={info.paypal_client_id} plan={plan} months={months} onPaid={paidOnline} />
+              <p className="text-center text-xs text-slate-500">
+                {t('Pago único por los meses elegidos: no se renueva solo ni se te vuelve a cobrar. Si es tu primer pago, puedes pedir que te lo devolvamos en los {days} días siguientes.', { days: REFUND_DAYS })}{' '}
+                {t('Al pagar aceptas los')}{' '}
+                <Link to="/terminos" target="_blank" className="font-semibold underline">{t('Términos de uso')}</Link>{' '}
+                {t('y la')}{' '}
+                <Link to="/reembolsos" target="_blank" className="font-semibold underline">{t('Política de reembolsos')}</Link>.
+                {' '}{t('¿Dudas? Escríbenos a {email}.', { email: SUPPORT_EMAIL })}
+              </p>
+            </>
           ) : (
             <Alert kind="warning">{t('El pago en línea se activa muy pronto. Si tu prueba termina antes, escríbenos y te ayudamos.')}</Alert>
           )}

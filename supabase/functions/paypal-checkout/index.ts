@@ -4,6 +4,8 @@
 //        precio que calcula la base de datos (online_order_price), y devuelve su id
 //   { action: 'capture', order_id }  → cobra el pedido que el dueño aprobó en PayPal y, si PayPal
 //        confirma el cobro, suma los meses (online_payment_complete). Devuelve hasta cuándo está pagado.
+//   { action: 'reconcile' }  → revisa sus pedidos pendientes de los últimos 7 días y apunta los que PayPal
+//        ya cobró (si se cortó la conexión al pagar). Lo llama la página del plan al abrirse.
 // Nadie aprueba nada a mano: si PayPal dice que se cobró, el negocio queda pagado.
 //
 // Variables de entorno (supabase secrets set ...):
@@ -56,6 +58,25 @@ async function paypal(path: string, token: string, body?: unknown, requestId?: s
   })
   const data = await res.json().catch(() => ({}))
   return { ok: res.ok, data }
+}
+
+/** Apunta en Citora un cobro que PayPal ya confirmó: suma los meses (una sola vez) */
+async function complete(orderId: string, amount: string, currency: string, captureId: string) {
+  const { data: until, error } = await admin.rpc('online_payment_complete', {
+    p_order: orderId, p_amount: Number(amount), p_currency: currency, p_capture: captureId,
+  })
+  if (error) return { error: error.message.match(/[A-Z_]{5,}/)?.[0] || 'PAGO_FALLIDO' }
+  return { until: until as string }
+}
+
+/** Mira el pedido en PayPal: si está cobrado, lo apunta en Citora. null si no está cobrado */
+async function settleIfPaid(orderId: string, token: string) {
+  const res = await fetch(`${PAYPAL_API}/v2/checkout/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) return null
+  const o = await res.json()
+  const c = o?.purchase_units?.[0]?.payments?.captures?.[0]
+  if (o?.status !== 'COMPLETED' || c?.status !== 'COMPLETED') return null
+  return complete(orderId, c.amount.value, c.amount.currency_code, c.id)
 }
 
 Deno.serve(async (req) => {
@@ -117,27 +138,29 @@ Deno.serve(async (req) => {
       if (!order) return fail('PEDIDO_NO_EXISTE', 404)
       const { ok, data } = await paypal(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, token, undefined, `capture-${orderId}`)
       const capture = data?.purchase_units?.[0]?.payments?.captures?.[0]
-      // Ya cobrado antes (ej. se repitió la petición): se da por bueno con lo que diga PayPal
-      const completed = (ok && data.status === 'COMPLETED' && capture?.status === 'COMPLETED')
-        || data?.details?.[0]?.issue === 'ORDER_ALREADY_CAPTURED'
-      if (!completed) return fail('PAGO_NO_COMPLETADO', 402)
-      let amount = capture?.amount?.value
-      let currency = capture?.amount?.currency_code
-      let captureId = capture?.id
-      if (!amount) {
-        // Ya estaba cobrado: se lee el pedido para saber cuánto
-        const res = await fetch(`${PAYPAL_API}/v2/checkout/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: `Bearer ${token}` } })
-        const o = await res.json()
-        const c = o?.purchase_units?.[0]?.payments?.captures?.[0]
-        if (o?.status !== 'COMPLETED' || c?.status !== 'COMPLETED') return fail('PAGO_NO_COMPLETADO', 402)
-        amount = c.amount.value
-        currency = c.amount.currency_code
-        captureId = c.id
+      if (ok && data.status === 'COMPLETED' && capture?.status === 'COMPLETED') {
+        const r = await complete(orderId, capture.amount.value, capture.amount.currency_code, capture.id)
+        return 'error' in r ? fail(r.error, 500) : json({ paid_until: r.until })
       }
-      const { data: until, error } = await admin.rpc('online_payment_complete', {
-        p_order: orderId, p_amount: Number(amount), p_currency: currency, p_capture: captureId,
-      })
-      if (error) return fail(error.message.match(/[A-Z_]{5,}/)?.[0] || 'PAGO_FALLIDO', 500)
+      // Ya cobrado antes (ej. se repitió la petición) o respuesta dudosa: manda lo que diga PayPal del pedido
+      const r = await settleIfPaid(orderId, token)
+      if (!r) return fail('PAGO_NO_COMPLETADO', 402)
+      return 'error' in r ? fail(r.error, 500) : json({ paid_until: r.until })
+    }
+
+    // Revisa los pedidos de los últimos días que se quedaron a medias. Si PayPal ya los cobró (por ejemplo,
+    // se cortó la conexión justo después de pagar), suma los meses. Nunca cobra un pedido por su cuenta:
+    // si el dueño lo aprobó pero no llegó a cobrarse, no se cobra (pudo pagar después con otro pedido).
+    if (input.action === 'reconcile') {
+      const since = new Date(Date.now() - 7 * 86400000).toISOString()
+      const { data: orders } = await admin.from('online_orders').select('provider_order_id')
+        .eq('business_id', biz.id).eq('status', 'creada').gte('created_at', since)
+        .order('created_at', { ascending: false }).limit(5)
+      let until: string | null = null
+      for (const o of orders ?? []) {
+        const r = await settleIfPaid(o.provider_order_id, token)
+        if (r && 'until' in r) until = r.until
+      }
       return json({ paid_until: until })
     }
 

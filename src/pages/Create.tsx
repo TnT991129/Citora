@@ -635,6 +635,14 @@ export default function Create() {
               <Button block onClick={signUpAndCreate} loading={busy}>{tx('Crear mi app')}</Button>
             )}
           </div>
+          {(step === 5 || (step === 4 && session)) && (
+            <p className="mt-2 text-center text-xs text-slate-500">
+              {tx('Al crear tu app aceptas los')}{' '}
+              <Link to="/terminos" target="_blank" className="font-semibold underline">{tx('Términos de uso')}</Link>{' '}
+              {tx('y la')}{' '}
+              <Link to="/privacidad" target="_blank" className="font-semibold underline">{tx('Política de privacidad')}</Link>.
+            </p>
+          )}
           {skipLabel && (
             <button
               type="button"

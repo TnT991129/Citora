@@ -1,8 +1,18 @@
+// Políticas de Citora: Términos de uso, Privacidad y Reembolsos. Son textos largos y legales, así que
+// van completos en español y en inglés aquí mismo (no pasan por t()): se muestra el del idioma de la
+// visita. La versión de Cuba va siempre en español y no cobra con PayPal: lo que solo vale para la
+// versión internacional (pagos con PayPal y reembolsos) se marca con IS_INT.
+// Los datos que se repiten (correo, días, fecha) están en src/lib/legal.ts.
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CitoraLogo } from '../components/ui'
 import { setBrandColor } from '../lib/brand'
-import { t } from '../lib/i18n'
+import { IS_EN, t } from '../lib/i18n'
+import { IS_INT } from '../lib/market'
+import { KEEP_DATA_MONTHS, LEGAL_UPDATED, REFUND_DAYS, SUPPORT_EMAIL, TRIAL_PURGE_DAYS } from '../lib/legal'
+
+const updated = new Date(`${LEGAL_UPDATED}T12:00:00`).toLocaleDateString(IS_EN ? 'en-US' : 'es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+const mail = <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-brand underline">{SUPPORT_EMAIL}</a>
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
@@ -18,63 +28,345 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
           <Link to="/" className="text-sm font-semibold text-slate-500 hover:text-slate-700">{t('Volver')}</Link>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-10 text-slate-700">
+      <main className="mx-auto max-w-2xl space-y-4 px-4 py-10 leading-relaxed text-slate-700">
         <h1 className="text-2xl font-extrabold text-slate-900">{title}</h1>
+        <p className="text-sm text-slate-400">{IS_EN ? `Last updated: ${updated}` : `Última actualización: ${updated}`}</p>
         {children}
+        <nav className="flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-4 text-sm font-semibold text-slate-500">
+          <Link to="/terminos" className="hover:text-slate-700">{IS_EN ? 'Terms of use' : 'Términos de uso'}</Link>
+          <Link to="/privacidad" className="hover:text-slate-700">{IS_EN ? 'Privacy' : 'Privacidad'}</Link>
+          {IS_INT && <Link to="/reembolsos" className="hover:text-slate-700">{IS_EN ? 'Refunds' : 'Reembolsos'}</Link>}
+        </nav>
       </main>
     </div>
   )
 }
 
+const H = ({ children }: { children: ReactNode }) => <h2 className="pt-2 font-bold text-slate-900">{children}</h2>
+const Ul = ({ children }: { children: ReactNode }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>
+
+// ---------------------------------------------------------------------------------------------
+// Términos de uso
+// ---------------------------------------------------------------------------------------------
+
 export function Terms() {
+  if (IS_EN) {
+    return (
+      <LegalPage title="Terms of use">
+        <p>These terms apply to everyone who uses Citora: business owners who create their app, the people who work with them, and the clients who book appointments. By using Citora you accept them.</p>
+
+        <H>1. What Citora is</H>
+        <p>Citora is an online tool that lets a business create its own booking website and app and manage its appointments, clients and finances. Citora provides the tool; each business provides its own services.</p>
+
+        <H>2. Bookings</H>
+        <p>When you book an appointment, the agreement for that service (a haircut, a massage, a manicure…) is between you and the business, not with Citora. Prices, deposits, cancellations, changes and refunds of the service are set by each business on its own Policies page. If you have a problem with a service, contact the business first.</p>
+
+        <H>3. Your account</H>
+        <Ul>
+          <li>You must be at least 18 years old and use Citora for a real business, with truthful information.</li>
+          <li>You are responsible for keeping your password safe and for what is done with your account, including by the team members you add.</li>
+          <li>One account corresponds to one business.</li>
+        </Ul>
+
+        <H>4. Free trial</H>
+        <p>Every new business gets a free trial with all features, without entering a card. When it ends, you choose whether to pay to keep using Citora. If you never pay, your business and its data are deleted automatically {TRIAL_PURGE_DAYS} days after the trial ends.</p>
+
+        <H>5. Plans and payments</H>
+        {IS_INT ? (
+          <Ul>
+            <li>Prices are shown in US dollars (USD) per month on the Plan page before you pay. Paying for several months at once may include a discount.</li>
+            <li>Payments are made through PayPal, with a PayPal account or with a debit or credit card. Citora never sees or stores your card details.</li>
+            <li>Each payment covers the months you choose, paid in advance. <b>There is no automatic renewal</b>: nothing is charged again unless you pay again yourself.</li>
+            <li>Your bank or PayPal may apply currency conversion fees or taxes from your country; those are not controlled by Citora.</li>
+            <li>If we change prices, the change never affects months you have already paid, and we will announce it in the app beforehand.</li>
+            <li>If your paid period ends and you don't renew, the panel is locked and your booking site stops accepting new bookings until you pay again. Your data is kept as explained in the Privacy policy.</li>
+          </Ul>
+        ) : (
+          <p>The monthly price and how to pay are shown on the Plan page of your panel. Each payment covers the months you choose, paid in advance, with no automatic renewal.</p>
+        )}
+
+        {IS_INT && (
+          <>
+            <H>6. Refunds</H>
+            <p>Your first payment can be fully refunded if you ask within {REFUND_DAYS} days. Details are in the <Link to="/reembolsos" className="font-semibold text-brand underline">Refund policy</Link>.</p>
+          </>
+        )}
+
+        <H>{IS_INT ? '7' : '6'}. Acceptable use</H>
+        <p>You may not use Citora to:</p>
+        <Ul>
+          <li>offer illegal services or content, or deceive your clients;</li>
+          <li>send spam or messages your clients did not agree to receive;</li>
+          <li>upload photos or texts you don't have the right to use, or that are violent, sexual or offensive (gallery photos are reviewed automatically and can be blocked);</li>
+          <li>try to access other businesses' data, overload the service or get around the payment system.</li>
+        </Ul>
+
+        <H>{IS_INT ? '8' : '7'}. Your data and your clients' data</H>
+        <p>The information of your business and your clients belongs to you. Citora stores it only so your app works, does not sell it and does not use it to advertise other businesses. As a business, you are responsible for having your clients' permission to store their details and contact them. How data is handled is explained in the <Link to="/privacidad" className="font-semibold text-brand underline">Privacy policy</Link>.</p>
+
+        <H>{IS_INT ? '9' : '8'}. Cancelling your account</H>
+        <p>You can stop using Citora whenever you want and delete your account yourself from Settings in your panel. We may suspend or delete an account that breaks these terms, after warning you when possible.</p>
+
+        <H>{IS_INT ? '10' : '9'}. Availability and liability</H>
+        <p>We work to keep Citora available and secure, but the service is provided "as is" and we cannot guarantee that it will never fail or be interrupted. Citora is not responsible for the services each business provides, nor for indirect losses (such as lost bookings or profits). In any case, Citora's total liability is limited to the amount you paid for Citora in the last 12 months.</p>
+
+        <H>{IS_INT ? '11' : '10'}. Changes to these terms</H>
+        <p>We may update these terms. If the change is important, we will let you know in the app before it applies. The date at the top shows the latest version.</p>
+
+        <H>{IS_INT ? '12' : '11'}. Contact</H>
+        <p>For any question about these terms, write to {mail}.</p>
+      </LegalPage>
+    )
+  }
+
   return (
-    <LegalPage title={t('Términos de uso')}>
-      <p className="text-sm text-slate-400">{t('Última actualización: 2026.')}</p>
-      <p>
-        {t('Citora es una plataforma que permite a negocios crear su propia web de reservas y gestionar sus citas. Cada negocio que usa Citora es responsable de sus propios servicios, precios, horarios y políticas de cancelación, que verás en la web de cada uno antes de reservar.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Para quien reserva una cita')}</h2>
-      <p>
-        {t('Al reservar una cita a través de Citora, el contrato de ese servicio (el corte de pelo, el masaje, la manicura, etc.) es entre tú y el negocio, no con Citora. Citora solo ofrece la herramienta para reservar. Las condiciones de cancelación, cambio y reembolso las define cada negocio en su propia página de Políticas, dentro de su web.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Para los dueños de negocio')}</h2>
-      <p>
-        {t('Al crear tu app en Citora aceptas usarla para tu negocio real, con información verdadera, y a pagar la mensualidad acordada una vez termine tu período de prueba si quieres seguir usándola. Puedes dejar de usarla cuando quieras: tus datos no se comparten ni se venden.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Disponibilidad')}</h2>
-      <p>
-        {t('Citora se ofrece "tal cual". Hacemos lo posible por mantenerla siempre disponible, pero no podemos garantizar que nunca vaya a fallar. Si tienes dudas, escríbenos por WhatsApp desde la página principal.')}
-      </p>
+    <LegalPage title="Términos de uso">
+      <p>Estos términos se aplican a todas las personas que usan Citora: los dueños de negocio que crean su app, las personas que trabajan con ellos y los clientes que reservan citas. Al usar Citora los aceptas.</p>
+
+      <H>1. Qué es Citora</H>
+      <p>Citora es una herramienta en línea que permite a un negocio crear su propia web y app de reservas y gestionar sus citas, sus clientes y sus cuentas. Citora pone la herramienta; cada negocio pone sus propios servicios.</p>
+
+      <H>2. Reservas</H>
+      <p>Al reservar una cita, el acuerdo de ese servicio (un corte de pelo, un masaje, una manicura…) es entre tú y el negocio, no con Citora. Los precios, depósitos, cancelaciones, cambios y devoluciones del servicio los decide cada negocio en su propia página de Políticas. Si tienes un problema con un servicio, habla primero con el negocio.</p>
+
+      <H>3. Tu cuenta</H>
+      <Ul>
+        <li>Debes tener al menos 18 años y usar Citora para un negocio real, con información verdadera.</li>
+        <li>Eres responsable de guardar bien tu contraseña y de lo que se haga con tu cuenta, también por las personas de tu equipo que añadas.</li>
+        <li>Cada cuenta corresponde a un negocio.</li>
+      </Ul>
+
+      <H>4. Prueba gratis</H>
+      <p>Cada negocio nuevo tiene una prueba gratis con todo incluido, sin poner ninguna tarjeta. Al terminar, eliges si pagas para seguir usando Citora. Si no pagas nunca, tu negocio y sus datos se borran solos {TRIAL_PURGE_DAYS} días después de terminar la prueba.</p>
+
+      <H>5. Planes y pagos</H>
+      {IS_INT ? (
+        <Ul>
+          <li>Los precios se muestran en dólares estadounidenses (USD) al mes en la página Mensualidad, antes de pagar. Si pagas varios meses de una vez, puede haber descuento.</li>
+          <li>Los pagos se hacen con PayPal, con una cuenta de PayPal o con tarjeta de débito o crédito. Citora nunca ve ni guarda los datos de tu tarjeta.</li>
+          <li>Cada pago cubre los meses que elijas, por adelantado. <b>No hay renovación automática</b>: no se te vuelve a cobrar nada si no vuelves a pagar tú.</li>
+          <li>Tu banco o PayPal pueden cobrar comisiones por cambio de moneda o impuestos de tu país; eso no depende de Citora.</li>
+          <li>Si cambiamos los precios, el cambio nunca afecta a los meses que ya pagaste, y lo avisaremos antes en la app.</li>
+          <li>Si se acaba el período pagado y no renuevas, el panel se bloquea y tu web deja de aceptar reservas nuevas hasta que vuelvas a pagar. Tus datos se guardan como explica la política de Privacidad.</li>
+        </Ul>
+      ) : (
+        <p>El precio de la mensualidad y cómo pagarla se muestran en la página Mensualidad de tu panel. Cada pago cubre los meses que elijas, por adelantado y sin renovación automática.</p>
+      )}
+
+      {IS_INT && (
+        <>
+          <H>6. Reembolsos</H>
+          <p>Tu primer pago se devuelve entero si lo pides en los {REFUND_DAYS} días siguientes. Los detalles están en la <Link to="/reembolsos" className="font-semibold text-brand underline">política de reembolsos</Link>.</p>
+        </>
+      )}
+
+      <H>{IS_INT ? '7' : '6'}. Uso permitido</H>
+      <p>No puedes usar Citora para:</p>
+      <Ul>
+        <li>ofrecer servicios o contenidos ilegales, o engañar a tus clientes;</li>
+        <li>enviar mensajes masivos o que tus clientes no aceptaron recibir;</li>
+        <li>subir fotos o textos que no tengas derecho a usar, o que sean violentos, sexuales u ofensivos (las fotos de la galería se revisan de forma automática y pueden bloquearse);</li>
+        <li>intentar entrar en los datos de otros negocios, sobrecargar el servicio o saltarte el sistema de pago.</li>
+      </Ul>
+
+      <H>{IS_INT ? '8' : '7'}. Tus datos y los de tus clientes</H>
+      <p>La información de tu negocio y de tus clientes es tuya. Citora la guarda solo para que tu app funcione, no la vende y no la usa para anunciar otros negocios. Como negocio, eres responsable de tener el permiso de tus clientes para guardar sus datos y escribirles. Cómo se tratan los datos se explica en la <Link to="/privacidad" className="font-semibold text-brand underline">política de Privacidad</Link>.</p>
+
+      <H>{IS_INT ? '9' : '8'}. Dar de baja tu cuenta</H>
+      <p>Puedes dejar de usar Citora cuando quieras y borrar tu cuenta tú mismo desde Ajustes, en tu panel. Podemos suspender o borrar una cuenta que no cumpla estos términos, avisando antes siempre que sea posible.</p>
+
+      <H>{IS_INT ? '10' : '9'}. Disponibilidad y responsabilidad</H>
+      <p>Trabajamos para que Citora esté siempre disponible y segura, pero el servicio se ofrece «tal cual» y no podemos garantizar que nunca falle o se interrumpa. Citora no es responsable de los servicios que presta cada negocio ni de pérdidas indirectas (como reservas o ganancias perdidas). En cualquier caso, la responsabilidad total de Citora se limita a lo que hayas pagado por Citora en los últimos 12 meses.</p>
+
+      <H>{IS_INT ? '11' : '10'}. Cambios en estos términos</H>
+      <p>Podemos actualizar estos términos. Si el cambio es importante, te avisaremos en la app antes de que se aplique. La fecha de arriba indica la última versión.</p>
+
+      <H>{IS_INT ? '12' : '11'}. Contacto</H>
+      <p>Para cualquier duda sobre estos términos, escríbenos a {mail}.</p>
     </LegalPage>
   )
 }
 
+// ---------------------------------------------------------------------------------------------
+// Privacidad
+// ---------------------------------------------------------------------------------------------
+
 export function Privacy() {
+  if (IS_EN) {
+    return (
+      <LegalPage title="Privacy policy">
+        <p>This page explains what data Citora stores, why, who helps us store it, how long we keep it and how you can see or delete it.</p>
+
+        <H>If you book an appointment</H>
+        <p>The business receives your name, your phone number and, if you write one, a note for your appointment. It uses them to serve you, contact you (for example by WhatsApp) and keep its own client records. If the business asks for a deposit, it also receives the screenshot of the payment you upload. Your data is not sold or used to advertise other businesses. To see, correct or delete your data, contact the business; if it doesn't answer, write to us at {mail}.</p>
+
+        <H>If you have a business on Citora</H>
+        <p>We store your email and password (encrypted), the details of your business (name, phone number, address, services, prices, hours, photos), your team members, appointments, clients, income and expenses, and your payments to Citora. We use them only to make your app work, to contact you about your account and to improve Citora.</p>
+        {IS_INT && <p>Payments are processed by PayPal. Citora only receives the amount, the date and the payment reference; never your card details.</p>}
+
+        <H>What we never do</H>
+        <Ul>
+          <li>We don't sell or rent any data.</li>
+          <li>We don't show ads or use advertising cookies.</li>
+          <li>We don't use your clients' data to contact them about other businesses.</li>
+        </Ul>
+
+        <H>Visits and app usage</H>
+        <p>We count visits anonymously to know how many people use Citora and improve it: which pages are viewed, from what kind of device and where the visit comes from (for example, Instagram). We don't use cookies for this or store your IP address or your name: your browser only keeps a random number. These statistics are deleted after 13 months. Your browser also stores your session and preferences (language, light or dark mode) so you don't have to repeat them.</p>
+
+        <H>Services that help us</H>
+        <p>To work, Citora uses these providers, which only process the data needed for their task:</p>
+        <Ul>
+          <li><b>Supabase</b>: database, accounts and file storage.</li>
+          <li><b>GitHub Pages</b>: delivers the website.</li>
+          {IS_INT && <li><b>PayPal</b>: processes payments.</li>}
+          <li><b>Sightengine</b>: automatically reviews gallery photos to block inappropriate content.</li>
+          <li><b>Sentry</b>: receives technical error reports so we can fix failures.</li>
+          <li><b>Google Fonts</b>: provides the fonts of the website.</li>
+          <li>The push service of your browser (Google, Apple or Mozilla), only if you turn on notifications.</li>
+        </Ul>
+        <p>Some of these providers are located in other countries, such as the United States.</p>
+
+        <H>How long we keep data</H>
+        <Ul>
+          <li>Free trials that end without payment: the business and all its data are deleted {TRIAL_PURGE_DAYS} days after the trial ends.</li>
+          <li>Businesses that paid and stop paying: we keep their data at least {KEEP_DATA_MONTHS} months after the last paid period, so everything is there if they come back. After that, it may be deleted.</li>
+          <li>If you delete your account, your business and all its data are deleted at once and cannot be recovered.</li>
+          <li>Payment records may be kept longer when needed for accounting or legal obligations.</li>
+        </Ul>
+
+        <H>Your rights</H>
+        <p>You can see and correct your data from your panel at any time, download a copy in Excel from More → Data backup, and delete your account from Settings. You can also write to us at {mail} to ask for access, correction or deletion of your data, or if you have any question about your privacy. We will answer within 30 days.</p>
+
+        <H>Security</H>
+        <p>Data travels encrypted (HTTPS), passwords are stored encrypted, and each business can only access its own data. Gallery photos and payment screenshots are reviewed or kept private as appropriate.</p>
+
+        <H>Minors</H>
+        <p>Citora is not intended for people under 18. Businesses that book appointments for minors must have their parents' or guardians' consent.</p>
+
+        <H>Changes</H>
+        <p>If we change this policy in an important way, we will let you know in the app. The date at the top shows the latest version.</p>
+      </LegalPage>
+    )
+  }
+
   return (
-    <LegalPage title={t('Privacidad')}>
-      <p className="text-sm text-slate-400">{t('Última actualización: 2026.')}</p>
-      <p>
-        {t('Esta página explica qué datos guarda Citora y para qué los usa, tanto de los dueños de negocio como de sus clientes.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Si reservas una cita')}</h2>
-      <p>
-        {t('Al reservar, el negocio recibe tu nombre, tu teléfono y, si lo escribes, una nota para tu cita. Esos datos se guardan para que el negocio pueda atenderte, contactarte por WhatsApp y llevar su propio registro de clientes. No se usan para enviarte publicidad de otros negocios, ni se venden a nadie.')}
-      </p>
-      <p>
-        {t('Si activas los avisos push en tu dispositivo, guardamos también la información técnica necesaria para enviarte esas notificaciones (nada que te identifique por sí sola). Puedes desactivarlos cuando quieras desde la página de tu cita.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Si tienes un negocio en Citora')}</h2>
-      <p>
-        {t('Guardamos los datos de tu negocio (nombre, teléfono, servicios, horario) y los de tus clientas para que tu app funcione. Puedes pedir que se elimine tu cuenta y tus datos en cualquier momento, escribiéndonos por WhatsApp desde la página principal.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Visitas a la web')}</h2>
-      <p>
-        {t('Contamos las visitas de forma anónima para saber cuánta gente usa Citora y mejorarla: qué páginas se ven, desde qué tipo de dispositivo y de dónde viene la visita (por ejemplo, Instagram). No usamos cookies ni guardamos tu IP, tu nombre ni ningún dato que te identifique: tu navegador solo guarda un número al azar. Estos datos se borran a los 13 meses.')}
-      </p>
-      <h2 className="font-bold text-slate-900">{t('Dónde se guardan los datos')}</h2>
-      <p>
-        {t('Los datos se guardan en Supabase, un proveedor externo de bases de datos, con las medidas de seguridad propias de ese servicio (contraseñas cifradas, acceso restringido por cuenta).')}
-      </p>
+    <LegalPage title="Política de privacidad">
+      <p>Esta página explica qué datos guarda Citora, para qué, quién nos ayuda a guardarlos, cuánto tiempo los conservamos y cómo puedes verlos o borrarlos.</p>
+
+      <H>Si reservas una cita</H>
+      <p>El negocio recibe tu nombre, tu teléfono y, si la escribes, una nota para tu cita. Los usa para atenderte, contactarte (por ejemplo, por WhatsApp) y llevar su propio registro de clientes. Si el negocio pide un depósito, también recibe la captura del pago que subas. Tus datos no se venden ni se usan para anunciarte otros negocios. Para ver, corregir o borrar tus datos, habla con el negocio; si no te responde, escríbenos a {mail}.</p>
+
+      <H>Si tienes un negocio en Citora</H>
+      <p>Guardamos tu correo y tu contraseña (cifrada), los datos de tu negocio (nombre, teléfono, dirección, servicios, precios, horario, fotos), las personas de tu equipo, las citas, los clientes, los ingresos y gastos, y tus pagos a Citora. Los usamos solo para que tu app funcione, para escribirte sobre tu cuenta y para mejorar Citora.</p>
+      {IS_INT && <p>Los pagos los procesa PayPal. Citora solo recibe el importe, la fecha y la referencia del pago; nunca los datos de tu tarjeta.</p>}
+
+      <H>Lo que nunca hacemos</H>
+      <Ul>
+        <li>No vendemos ni alquilamos ningún dato.</li>
+        <li>No mostramos publicidad ni usamos cookies publicitarias.</li>
+        <li>No usamos los datos de tus clientes para escribirles sobre otros negocios.</li>
+      </Ul>
+
+      <H>Visitas y uso de la app</H>
+      <p>Contamos las visitas de forma anónima para saber cuánta gente usa Citora y mejorarla: qué páginas se ven, desde qué tipo de dispositivo y de dónde viene la visita (por ejemplo, Instagram). Para esto no usamos cookies ni guardamos tu IP ni tu nombre: tu navegador solo guarda un número al azar. Estas estadísticas se borran a los 13 meses. Tu navegador también guarda tu sesión y tus preferencias (idioma, modo claro u oscuro) para que no tengas que repetirlas.</p>
+
+      <H>Servicios que nos ayudan</H>
+      <p>Para funcionar, Citora usa estos proveedores, que solo tratan los datos necesarios para su tarea:</p>
+      <Ul>
+        <li><b>Supabase</b>: base de datos, cuentas y archivos.</li>
+        <li><b>GitHub Pages</b>: entrega la web.</li>
+        {IS_INT && <li><b>PayPal</b>: procesa los pagos.</li>}
+        <li><b>Sightengine</b>: revisa automáticamente las fotos de la galería para bloquear contenido inapropiado.</li>
+        <li><b>Sentry</b>: recibe informes técnicos de errores para poder arreglar fallos.</li>
+        <li><b>Google Fonts</b>: da los tipos de letra de la web.</li>
+        <li>El servicio de avisos de tu navegador (Google, Apple o Mozilla), solo si activas las notificaciones.</li>
+      </Ul>
+      <p>Algunos de estos proveedores están en otros países, como Estados Unidos.</p>
+
+      <H>Cuánto tiempo guardamos los datos</H>
+      <Ul>
+        <li>Pruebas gratis que terminan sin pagar: el negocio y todos sus datos se borran {TRIAL_PURGE_DAYS} días después de terminar la prueba.</li>
+        <li>Negocios que pagaron y dejan de pagar: guardamos sus datos al menos {KEEP_DATA_MONTHS} meses después del último período pagado, para que lo encuentren todo si vuelven. Después pueden borrarse.</li>
+        <li>Si borras tu cuenta, tu negocio y todos sus datos se borran en el momento y no se pueden recuperar.</li>
+        <li>Los registros de pagos pueden guardarse más tiempo cuando lo exijan la contabilidad o la ley.</li>
+      </Ul>
+
+      <H>Tus derechos</H>
+      <p>Puedes ver y corregir tus datos desde tu panel cuando quieras, descargar una copia en Excel en Más → Respaldo de datos y borrar tu cuenta desde Ajustes. También puedes escribirnos a {mail} para pedir acceso, corrección o borrado de tus datos, o si tienes cualquier duda sobre tu privacidad. Te responderemos en un máximo de 30 días.</p>
+
+      <H>Seguridad</H>
+      <p>Los datos viajan cifrados (HTTPS), las contraseñas se guardan cifradas y cada negocio solo puede entrar en sus propios datos. Las fotos de la galería y las capturas de pago se revisan o se guardan en privado, según corresponda.</p>
+
+      <H>Menores</H>
+      <p>Citora no está pensada para menores de 18 años. Los negocios que reservan citas para menores deben contar con el permiso de sus padres o tutores.</p>
+
+      <H>Cambios</H>
+      <p>Si cambiamos esta política de forma importante, te avisaremos en la app. La fecha de arriba indica la última versión.</p>
+    </LegalPage>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reembolsos (versión internacional: pagos con PayPal)
+// ---------------------------------------------------------------------------------------------
+
+export function Refunds() {
+  if (IS_EN) {
+    return (
+      <LegalPage title="Refund policy">
+        <p>This policy applies to payments for Citora made with PayPal (with a PayPal account or with a card). Before paying, every business can use Citora free during the trial, so you can try everything first.</p>
+
+        <H>First payment: {REFUND_DAYS}-day guarantee</H>
+        <p>If Citora isn't for you, you can ask for a full refund of your <b>first payment</b> within <b>{REFUND_DAYS} days</b> of making it, for whatever reason. When we refund it, the months of that payment are removed and your app goes back to unpaid.</p>
+
+        <H>Later payments</H>
+        <p>Later payments are not refunded, not even in part, but you lose nothing: Citora keeps working until the end of the months you paid. Since there is <b>no automatic renewal</b>, there is nothing to cancel: if you don't pay again, you are not charged again.</p>
+
+        <H>Errors are always fixed</H>
+        <p>If you were charged twice, charged for a plan or a number of months you didn't choose, or charged without your app being activated, write to us: we will fix it or refund it in full, at any time.</p>
+
+        <H>How to ask for a refund</H>
+        <Ul>
+          <li>Write to {mail} from the email of your account, with your business code (you can see it at the top of your panel).</li>
+          <li>We answer within 2 business days.</li>
+          <li>The refund is made through PayPal to the same account or card you paid with. Depending on your bank, it can take 5 to 10 business days to show up.</li>
+        </Ul>
+
+        <H>Before opening a claim in PayPal</H>
+        <p>Please write to us first: we solve most issues the same day. If you open a dispute in PayPal, we will reply there with the details of your payment.</p>
+
+        <H>Services you book with a business</H>
+        <p>This policy only covers payments to Citora. Payments and deposits for the services of each business (a haircut, a massage…) are refunded according to the policies of that business.</p>
+      </LegalPage>
+    )
+  }
+
+  return (
+    <LegalPage title="Política de reembolsos">
+      <p>Esta política se aplica a los pagos de Citora hechos con PayPal (con cuenta de PayPal o con tarjeta). Antes de pagar, todo negocio puede usar Citora gratis durante la prueba, para probarlo todo primero.</p>
+
+      <H>Primer pago: garantía de {REFUND_DAYS} días</H>
+      <p>Si Citora no es para ti, puedes pedir la devolución completa de tu <b>primer pago</b> en los <b>{REFUND_DAYS} días</b> siguientes a hacerlo, por el motivo que sea. Al devolverlo, se quitan los meses de ese pago y tu app vuelve a quedar sin pagar.</p>
+
+      <H>Pagos siguientes</H>
+      <p>Los pagos siguientes no se devuelven, ni en parte, pero no pierdes nada: Citora sigue funcionando hasta que terminen los meses que pagaste. Como <b>no hay renovación automática</b>, no hay nada que cancelar: si no vuelves a pagar, no se te vuelve a cobrar.</p>
+
+      <H>Los errores siempre se arreglan</H>
+      <p>Si se te cobró dos veces, se te cobró un plan o unos meses que no elegiste, o se te cobró y tu app no se activó, escríbenos: lo arreglamos o te devolvemos el dinero entero, en cualquier momento.</p>
+
+      <H>Cómo pedir un reembolso</H>
+      <Ul>
+        <li>Escribe a {mail} desde el correo de tu cuenta, con el código de tu negocio (lo ves arriba en tu panel).</li>
+        <li>Respondemos en un máximo de 2 días hábiles.</li>
+        <li>La devolución se hace por PayPal a la misma cuenta o tarjeta con la que pagaste. Según tu banco, puede tardar de 5 a 10 días hábiles en verse.</li>
+      </Ul>
+
+      <H>Antes de abrir una reclamación en PayPal</H>
+      <p>Escríbenos primero, por favor: resolvemos casi todo el mismo día. Si abres una disputa en PayPal, responderemos allí con los datos de tu pago.</p>
+
+      <H>Servicios que reservas con un negocio</H>
+      <p>Esta política solo cubre los pagos a Citora. Los pagos y depósitos por los servicios de cada negocio (un corte, un masaje…) se devuelven según las políticas de ese negocio.</p>
     </LegalPage>
   )
 }

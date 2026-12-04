@@ -8,6 +8,7 @@ import { money } from '../lib/format'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS } from '../lib/plans'
 import { supabase } from '../lib/supabase'
 import { IS_INT } from '../lib/market'
+import { SUPPORT_EMAIL } from '../lib/legal'
 import { isAndroid, isStandalone } from '../lib/pwa'
 import { BUSINESS_TYPES } from '../lib/templates'
 import type { Prices } from '../lib/types'
@@ -638,6 +639,8 @@ function Footer() {
           <ul className="mt-3 space-y-2">
             <li><Link to="/terminos" className={link}>{tx('Términos de uso')}</Link></li>
             <li><Link to="/privacidad" className={link}>{tx('Privacidad')}</Link></li>
+            {IS_INT && <li><Link to="/reembolsos" className={link}>{tx('Reembolsos')}</Link></li>}
+            {IS_INT && <li><a href={`mailto:${SUPPORT_EMAIL}`} className={link}>{SUPPORT_EMAIL}</a></li>}
           </ul>
         </nav>
       </div>

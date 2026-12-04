@@ -7,6 +7,7 @@ import { Alert, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { t } from '../../lib/i18n'
+import { SUPPORT_EMAIL } from '../../lib/legal'
 
 interface PayPalButtonsApi {
   Buttons: (opts: {
@@ -98,7 +99,11 @@ export function PayPalPay({ clientId, plan, months, onPaid }: {
               const r = await callCheckout<{ paid_until: string }>({ action: 'capture', order_id: orderID })
               paidRef.current(r.paid_until)
             } catch (e) {
-              setError(errorMessage(e))
+              // Ya aprobó en PayPal: puede que el cobro sí se hiciera. No se le dice que no se cobró
+              // (la página del plan apunta sola los cobros a medias al volver a abrirse)
+              setError(e instanceof Error && e.message === 'PAGO_NO_COMPLETADO'
+                ? errorMessage(e)
+                : t('No pudimos confirmar tu pago. Si PayPal te cobró, no pagues otra vez: vuelve a abrir esta página en unos minutos y tu app se activará sola. Si no se activa, escríbenos a {email}.', { email: SUPPORT_EMAIL }))
             } finally {
               setBusy(false)
             }

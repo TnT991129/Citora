@@ -187,7 +187,55 @@ export default function Settings() {
           <Button variant="secondary" onClick={() => supabase.auth.signOut()}>{tx('Cerrar sesión')}</Button>
         </div>
       </section>
+
+      <DeleteAccount />
     </div>
+  )
+}
+
+/** El dueño borra para siempre su cuenta y su negocio (ver delete_my_account): con el código del negocio */
+function DeleteAccount() {
+  const { business, status } = usePanel()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const remove = async () => {
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.rpc('delete_my_account', { p_code: code.trim() })
+    if (error) {
+      setBusy(false)
+      return setError(errorMessage(error))
+    }
+    await supabase.auth.signOut().catch(() => {})
+    window.location.assign(import.meta.env.BASE_URL || '/')
+  }
+
+  return (
+    <section className="card">
+      <h2 className="font-bold">{tx('Borrar mi cuenta')}</h2>
+      <p className="mt-1 text-sm text-slate-500">{tx('Borra para siempre tu negocio, tu web, tus citas, tus clientes y tu cuenta. No se puede deshacer.')}</p>
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className="mt-3 text-sm font-semibold text-red-600 underline">{tx('Quiero borrar mi cuenta')}</button>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {status.status === 'activo' && !business.comped && (
+            <Alert kind="warning">{tx('Tu plan está pagado: si borras la cuenta, pierdes los días que te quedan.')}</Alert>
+          )}
+          <p className="text-sm text-slate-600">{tx('Si quieres guardar tus datos, descarga antes el respaldo en Excel (Más → Respaldo de datos).')}</p>
+          <Field label={tx('Para confirmar, escribe el código de tu negocio: {code}', { code: business.code })}>
+            <input className="input font-mono uppercase" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
+          </Field>
+          {error && <Alert>{error}</Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" onClick={remove} loading={busy} disabled={code.trim().toUpperCase() !== business.code.toUpperCase()}>{tx('Borrar para siempre')}</Button>
+            <Button variant="secondary" onClick={() => { setOpen(false); setCode(''); setError(null) }} disabled={busy}>{tx('Cancelar')}</Button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

@@ -2039,4 +2039,23 @@ export const EN: Record<string, string> = {
   "No añade tiempo": "Adds no time",
   "Turnos que se pasan de tiempo": "Appointments that run over",
   "Si lo activas, cada cita ocupa solo su turno aunque sus servicios duren más. Ejemplo: con turnos a las 10:00 y a las 12:00, si una clienta reserva a las 10:00 servicios de 2 h 30 min, otra clienta puede reservar a las 12:00 igualmente.": "If you turn this on, each appointment only takes its own time slot even if its services last longer. Example: with time slots at 10:00 and 12:00, if a client books 2 h 30 min of services at 10:00, another client can still book at 12:00.",
+
+  // ----- Políticas, pago con PayPal y borrar la cuenta -----
+  "Al crear tu app aceptas los": "By creating your app you accept the",
+  "y la": "and the",
+  "Política de privacidad": "Privacy policy",
+  "Reembolsos": "Refunds",
+  "No pudimos confirmar tu pago. Si PayPal te cobró, no pagues otra vez: vuelve a abrir esta página en unos minutos y tu app se activará sola. Si no se activa, escríbenos a {email}.": "We couldn't confirm your payment. If PayPal charged you, don't pay again: open this page again in a few minutes and your app will be activated automatically. If it isn't, write to us at {email}.",
+  "Pago único por los meses elegidos: no se renueva solo ni se te vuelve a cobrar. Si es tu primer pago, puedes pedir que te lo devolvamos en los {days} días siguientes.": "One-time payment for the months you choose: it doesn't renew and you won't be charged again. If it's your first payment, you can ask for a refund within {days} days.",
+  "Al pagar aceptas los": "By paying you accept the",
+  "Política de reembolsos": "Refund policy",
+  "¿Dudas? Escríbenos a {email}.": "Questions? Write to us at {email}.",
+  "Borrar mi cuenta": "Delete my account",
+  "Borra para siempre tu negocio, tu web, tus citas, tus clientes y tu cuenta. No se puede deshacer.": "Permanently deletes your business, your website, your appointments, your clients and your account. It can't be undone.",
+  "Quiero borrar mi cuenta": "I want to delete my account",
+  "Tu plan está pagado: si borras la cuenta, pierdes los días que te quedan.": "Your plan is paid: if you delete your account, you lose the days you have left.",
+  "Si quieres guardar tus datos, descarga antes el respaldo en Excel (Más → Respaldo de datos).": "If you want to keep your data, download the Excel backup first (More → Data backup).",
+  "Para confirmar, escribe el código de tu negocio: {code}": "To confirm, type your business code: {code}",
+  "Borrar para siempre": "Delete forever",
+  "El código no coincide con el de tu negocio. Escríbelo tal como aparece arriba.": "The code doesn't match your business code. Type it exactly as shown above.",
 }

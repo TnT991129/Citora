@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   PAGO_NO_CONFIGURADO: 'El pago en línea aún no está activado. Inténtalo más tarde.',
   PAGO_NO_DISPONIBLE: 'No se pudo cargar PayPal. Revisa tu conexión y vuelve a intentarlo.',
   PAGO_FALLIDO: 'No se pudo completar el pago. No se te cobró nada: inténtalo de nuevo.',
+  CODIGO_INCORRECTO: 'El código no coincide con el de tu negocio. Escríbelo tal como aparece arriba.',
   PAGO_NO_COMPLETADO: 'PayPal no confirmó el cobro. Si se te descontó el dinero, escríbenos.',
   PEDIDO_NO_EXISTE: 'Ese pago ya no existe. Vuelve a intentarlo.',
   PAGO_NO_EXISTE: 'Ese pago ya no existe. Actualiza la página.',
