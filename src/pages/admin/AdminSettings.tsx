@@ -23,6 +23,7 @@ interface Settings {
   price_plus: number
   price_ultra: number
   trial_days: number
+  price_int_inicio: number
   price_int_basico: number
   price_int_ultra: number
   discount_3m: number
@@ -124,9 +125,12 @@ export default function AdminSettings({ market }: { market: Market }) {
               </div>
             </SettingsGroup>
 
-            <SettingsGroup title="Mensualidades internacionales" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los negocios de fuera de Cuba al pagar y en la portada internacional.">
-              <div className="card grid gap-4 sm:grid-cols-2">
-                <Field label="Citora Solo, al mes">
+            <SettingsGroup title="Mensualidades internacionales" desc="Tres planes: Básico (reservas, agenda, clientes y WhatsApp), Pro (todo menos el equipo, y su web sin la marca de Citora) y Equipo (con varios profesionales). Lo ven los negocios de fuera de Cuba al pagar y en la portada internacional.">
+              <div className="card grid gap-4 sm:grid-cols-3">
+                <Field label="Citora Básico, al mes">
+                  <SuffixInput value={s.price_int_inicio ?? 7.99} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_inicio: v })} />
+                </Field>
+                <Field label="Citora Pro, al mes">
                   <SuffixInput value={s.price_int_basico ?? 12.99} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_basico: v })} />
                 </Field>
                 <Field label="Citora Equipo, al mes">

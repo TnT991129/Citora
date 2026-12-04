@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Field, flash, Modal } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { fullDateFromIso, money } from '../../lib/format'
-import { PLANS, type PaidPlan } from '../../lib/plans'
+import { planInfo, type PaidPlan } from '../../lib/plans'
 import { supabase } from '../../lib/supabase'
 import { waLink } from '../../lib/whatsapp'
 import { TIMEZONES, tzLabel, tzNow } from '../../lib/timezones'
@@ -14,14 +14,14 @@ import { BizAvatar, StateCell } from './adminUi'
 import { monthsTotal } from '../../lib/plans'
 
 /** Precios al mes: los de Cuba (CUP) y los de la versión internacional (USD) */
-export type Prices = Record<PlanKey, number> & { int_basico?: number; int_ultra?: number; discount_3m?: number; discount_6m?: number }
+export type Prices = Record<Exclude<PlanKey, 'inicio'>, number> & { int_inicio?: number; int_basico?: number; int_ultra?: number; discount_3m?: number; discount_6m?: number }
 
 /** Moneda de la mensualidad según la versión del negocio */
 export const payCurrency = (market?: string | null): 'CUP' | 'USD' => (market === 'int' ? 'USD' : 'CUP')
 
 /** Precio al mes de un plan en la versión del negocio (Cuba en CUP, internacional en USD) */
 export function planPrice(prices: Prices, plan: PlanKey | null | undefined, market?: string | null): number {
-  if (market === 'int') return plan === 'ultra' ? prices.int_ultra ?? 23.5 : prices.int_basico ?? 12.99
+  if (market === 'int') return plan === 'ultra' ? prices.int_ultra ?? 23.5 : plan === 'inicio' ? prices.int_inicio ?? 7.99 : prices.int_basico ?? 12.99
   return plan === 'ultra' ? prices.ultra : prices.basico
 }
 
@@ -175,8 +175,8 @@ export function ActivateModal({ business, prices, onClose, onDone, plan: initial
           Código <b className="font-mono">{business.code}</b>. Comprueba que el pago llegó {cur === 'USD' ? 'a tu PayPal' : 'a tu tarjeta'} antes de activar.
           {cur === 'USD' && <> Es de la <b>versión internacional</b>: en USD.</>}
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          {(['basico', 'ultra'] as const).map((k) => (
+        <div className={`grid gap-2 ${business.market === 'int' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {(business.market === 'int' ? (['inicio', 'basico', 'ultra'] as const) : (['basico', 'ultra'] as const)).map((k) => (
             <button
               key={k}
               type="button"
@@ -184,7 +184,7 @@ export function ActivateModal({ business, prices, onClose, onDone, plan: initial
               aria-pressed={plan === k}
               className={`rounded-xl border p-3 text-left transition ${plan === k ? 'border-brand bg-brand/5 ring-1 ring-brand' : 'border-slate-200'}`}
             >
-              <span className="block font-bold">{PLANS[k].short}</span>
+              <span className="block font-bold">{planInfo(k, business.market === 'int').short}</span>
               <span className="block text-sm text-slate-500">{money(planPrice(prices, k, business.market), cur)}/mes</span>
             </button>
           ))}

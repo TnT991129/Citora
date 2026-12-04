@@ -1,6 +1,6 @@
 // Edge Function: pago automático de la mensualidad con PayPal (versión internacional, /int/).
 // La llaman los botones de PayPal del panel del dueño (PlanPage):
-//   { action: 'create', plan: 'basico' | 'ultra', months: 1..24 }  → crea el pedido en PayPal, con el
+//   { action: 'create', plan: 'inicio' | 'basico' | 'ultra', months: 1..24 }  (Básico, Pro o Equipo)  → crea el pedido en PayPal, con el
 //        precio que calcula la base de datos (online_order_price), y devuelve su id
 //   { action: 'capture', order_id }  → cobra el pedido que el dueño aprobó en PayPal y, si PayPal
 //        confirma el cobro, suma los meses (online_payment_complete). Devuelve hasta cuándo está pagado.
@@ -107,12 +107,12 @@ Deno.serve(async (req) => {
     const token = await paypalToken()
 
     if (input.action === 'create') {
-      const plan = input.plan === 'ultra' ? 'ultra' : 'basico'
+      const plan = input.plan === 'ultra' || input.plan === 'inicio' ? input.plan : 'basico'
       const months = Math.round(Number(input.months))
       const { data: price, error } = await admin.rpc('online_order_price', { p_business: biz.id, p_plan: plan, p_months: months })
       if (error) return fail(error.message.match(/[A-Z_]{5,}/)?.[0] || 'DATOS_INVALIDOS')
       const amount = Number(price).toFixed(2)
-      const planName = plan === 'ultra' ? 'Citora Equipo' : 'Citora Solo'
+      const planName = plan === 'ultra' ? 'Citora Equipo' : plan === 'inicio' ? 'Citora Básico' : 'Citora Pro'
       const { ok, data } = await paypal('/v2/checkout/orders', token, {
         intent: 'CAPTURE',
         purchase_units: [{

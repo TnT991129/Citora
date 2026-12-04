@@ -14,6 +14,8 @@ import { usePanel } from './context'
 import { WaBusinessSetting } from './WaBusiness'
 import { Icon } from './Panel'
 import { t as tx } from '../../lib/i18n'
+import { IS_INT } from '../../lib/market'
+import { hasModule } from '../../lib/plans'
 
 export default function Settings() {
   const { business, reloadBusiness, slugChanged, link } = usePanel()
@@ -179,6 +181,8 @@ export default function Settings() {
 
       <WaBusinessSetting />
 
+      {IS_INT && <HideBrandSetting />}
+
       <section className="card">
         <h2 className="font-bold">{tx('Cuenta')}</h2>
         <p className="mt-1 text-sm text-slate-500">{tx('Código de tu negocio:')}{' '}<b>{business.code}</b> {tx('(úsalo al pagar).')}</p>
@@ -190,6 +194,40 @@ export default function Settings() {
 
       <DeleteAccount />
     </div>
+  )
+}
+
+/** Pro y Equipo (internacional): quitar «Reservas con Citora» del pie de su web (businesses.hide_brand) */
+function HideBrandSetting() {
+  const { business, status, reloadBusiness, link } = usePanel()
+  const allowed = hasModule(status.effective_plan, 'marca')
+  const [on, setOn] = useState(Boolean(business.hide_brand))
+  const toggle = async (v: boolean) => {
+    setOn(v)
+    const { error } = await supabase.from('businesses').update({ hide_brand: v }).eq('id', business.id)
+    if (error) {
+      setOn(!v)
+      return flash(errorMessage(error))
+    }
+    await reloadBusiness()
+    flash(v ? tx('Tu web ya no muestra la marca de Citora') : tx('Tu web vuelve a mostrar «Reservas con Citora»'))
+  }
+  return (
+    <section className="card">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-bold">{tx('Tu web sin la marca de Citora')}</h2>
+          <p className="mt-1 text-sm text-slate-500">{tx('Quita «Reservas con Citora» del pie de tu web, para que se vea 100 % tuya.')}</p>
+        </div>
+        {allowed && <Toggle checked={on} onChange={toggle} label={tx('Tu web sin la marca de Citora')} />}
+      </div>
+      {!allowed && (
+        <p className="mt-2 text-sm text-slate-600">
+          {tx('Incluido en los planes Pro y Equipo.')}{' '}
+          <Link to={link('plan')} className="font-semibold text-brand underline">{tx('Ver planes')}</Link>
+        </p>
+      )}
+    </section>
   )
 }
 

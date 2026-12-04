@@ -39,7 +39,9 @@ const FAQ = [
   [tx('¿Necesito saber de tecnología?'), tx('No. Al crear tu app te damos servicios, precios y horarios de ejemplo para tu tipo de negocio, y en el panel tienes un recorrido guiado y ayudas en cada pantalla.')],
   [tx('¿Mis clientes tienen que instalar algo?'), tx('No. Reservan desde un enlace, en el navegador de su teléfono, sin cuenta ni contraseña. Si quieren, la añaden a su pantalla de inicio como una app.')],
   [tx('¿Y si mis clientes prefieren escribirme por WhatsApp?'), tx('Pueden seguir haciéndolo: tu web tiene un botón directo a tu WhatsApp. La diferencia es que la mayoría ya no te escribirá para preguntar si tienes hueco: lo verán ellos mismos.')],
-  [tx('¿Qué diferencia hay entre Solo y Equipo?'), tx('Los dos traen todo: reservas, recordatorios, clientes, cobros, cupones, galería y opiniones. Equipo añade a las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace para ver su agenda, y tus clientes eligen con quién reservar.')],
+  IS_INT
+    ? [tx('¿Qué diferencia hay entre Básico, Pro y Equipo?'), tx('Básico trae lo esencial: tu web de reservas, tu agenda, tus clientes y los mensajes de WhatsApp. Pro añade recordatorios, opiniones, galería, cobros y estadísticas, cupones, lista de espera y tu web sin la marca de Citora. Equipo trae todo lo de Pro, más las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace. Puedes cambiar de plan cuando quieras.')]
+    : [tx('¿Qué diferencia hay entre Solo y Equipo?'), tx('Los dos traen todo: reservas, recordatorios, clientes, cobros, cupones, galería y opiniones. Equipo añade a las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace para ver su agenda, y tus clientes eligen con quién reservar.')],
   [tx('¿Qué pasa cuando acaba la prueba gratis?'), tx('Eliges el plan que te va mejor, pagas el mes y sigues igual, con todo lo que ya tenías. Si no pagas, tu web deja de aceptar reservas, y a los 5 días tu app se borra.')],
   [tx('¿Cómo pago la mensualidad?'), IS_INT ? tx('Con PayPal o con tarjeta, desde tu panel. Tu app se activa al momento.') : tx('Por transferencia (Transfermóvil o EnZona). Subes la captura del comprobante desde tu panel y se activa enseguida.')],
   [tx('¿Puedo cancelar cuando quiera?'), tx('Sí. No hay permanencia ni letra pequeña: pagas mes a mes y lo dejas cuando quieras. Si ya pagaste alguna vez, tus datos se quedan guardados por si vuelves.')],
@@ -104,7 +106,7 @@ export default function Landing() {
 
       <Calculator price={price} trial={trial} />
 
-      <Pricing price={price} teamPrice={IS_INT ? prices.int_ultra ?? 23.5 : prices.ultra || DEFAULT_TEAM_PRICE} trial={trial} />
+      <Pricing price={price} basicPrice={prices.int_inicio ?? 7.99} teamPrice={IS_INT ? prices.int_ultra ?? 23.5 : prices.ultra || DEFAULT_TEAM_PRICE} trial={trial} />
 
       <Faq />
 
@@ -501,23 +503,40 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
 }
 
 /* ---- 8. Precio ---- */
-function Pricing({ price, teamPrice, trial }: { price: number; teamPrice: number; trial: number }) {
-  const plans = [
+function Pricing({ price, teamPrice, basicPrice, trial }: { price: number; teamPrice: number; basicPrice: number; trial: number }) {
+  const team = [tx('Tu equipo: cada persona con sus servicios y su horario'), tx('Tus clientes eligen con quién reservar'), tx('Cada persona con su enlace: su agenda y sus números'), tx('Repartes los servicios del salón entre tu equipo'), tx('Tú lo ves todo desde tu panel')]
+  // Internacional: Básico, Pro y Equipo (ver plan_has en schema.sql). Cuba: Solo y Equipo.
+  const plans = IS_INT ? [
+    {
+      key: 'inicio', name: PLANS.inicio.name, who: tx('Para empezar'), price: basicPrice, highlight: false,
+      items: [tx('Reservas online las 24 horas'), tx('Tu agenda con aviso de cada cita'), tx('Mensajes de WhatsApp a tus clientes'), tx('Ficha de clientes'), tx('Servicios extra'), tx('Tu web con tu logo, colores y enlace')],
+    },
+    {
+      key: 'basico', name: PLANS.basico.name, who: tx('Si atiendes tú solo'), price, highlight: true,
+      items: [tx('Todo lo de Básico'), tx('Recordatorios por WhatsApp'), tx('Opiniones y galería de trabajos'), tx('Cobros, gastos y estadísticas'), tx('Cupones, bonos y lista de espera'), tx('Tu web sin la marca de Citora')],
+    },
+    {
+      key: 'ultra', name: PLANS.ultra.name, who: tx('Para salones con varias personas'), price: teamPrice, highlight: false,
+      items: [tx('Todo lo de Pro'), ...team],
+    },
+  ] : [
     {
       key: 'basico', name: PLANS.basico.name, who: tx('Si atiendes tú solo'), price, highlight: false,
       items: [tx('Reservas online las 24 horas'), tx('Tu agenda con aviso de cada cita'), tx('Recordatorios por WhatsApp'), tx('Ficha de clientes y opiniones'), tx('Cobros, gastos y estadísticas'), tx('Tu web con tu logo, colores y enlace')],
     },
     {
       key: 'ultra', name: PLANS.ultra.name, who: tx('Para salones con varias personas'), price: teamPrice, highlight: true,
-      items: [tx('Todo lo de Solo'), tx('Tu equipo: cada persona con sus servicios y su horario'), tx('Tus clientes eligen con quién reservar'), tx('Cada persona con su enlace: su agenda y sus números'), tx('Repartes los servicios del salón entre tu equipo'), tx('Tú lo ves todo desde tu panel')],
+      items: [tx('Todo lo de Solo'), ...team],
     },
   ]
-  const both = [tx('Cupones y bonos'), tx('Galería de trabajos'), tx('Lista de espera'), tx('Servicios extra'), tx('Copia de tus datos en Excel'), tx('App instalable en el móvil')]
+  const both = IS_INT
+    ? [tx('Servicios extra'), tx('App instalable en el móvil'), tx('Avisos de cada reserva'), tx('Pago seguro con PayPal o tarjeta'), tx('Cambias de plan cuando quieras')]
+    : [tx('Cupones y bonos'), tx('Galería de trabajos'), tx('Lista de espera'), tx('Servicios extra'), tx('Copia de tus datos en Excel'), tx('App instalable en el móvil')]
   return (
     <section id="precio" className="lp-lazy scroll-mt-16 bg-slate-50 px-4 py-20 sm:py-28">
       <div className="mx-auto max-w-5xl">
-        <SectionHead eyebrow={tx('Precio')} title={tx('Dos planes. Todo incluido.')} sub={tx('Sin módulos escondidos ni cobros sorpresa. Pruébalo {trial} días gratis con todo, equipo incluido.', { trial: trial })} />
-        <div className="mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
+        <SectionHead eyebrow={tx('Precio')} title={IS_INT ? tx('Tres planes. Sin sorpresas.') : tx('Dos planes. Todo incluido.')} sub={tx('Sin módulos escondidos ni cobros sorpresa. Pruébalo {trial} días gratis con todo, equipo incluido.', { trial: trial })} />
+        <div className={`mx-auto mt-12 grid gap-5 ${IS_INT ? 'max-w-5xl lg:grid-cols-3' : 'max-w-4xl md:grid-cols-2'}`}>
           {plans.map((p, i) => (
             <div key={p.key} data-reveal="zoom" style={{ ['--i' as string]: i }} className={`${p.highlight ? 'lp-border shadow-2xl shadow-rose-500/20' : 'rounded-3xl ring-1 ring-slate-200'}`}>
               <div className={`flex h-full flex-col rounded-[inherit] p-7 sm:p-9 ${p.highlight ? 'bg-[#0b0b14] text-white' : 'bg-white text-slate-900'}`}>
@@ -541,7 +560,7 @@ function Pricing({ price, teamPrice, trial }: { price: number; teamPrice: number
           ))}
         </div>
         <div data-reveal className="mx-auto mt-6 max-w-4xl rounded-3xl bg-white p-5 text-center ring-1 ring-slate-200 sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{tx('Y en los dos planes también')}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{IS_INT ? tx('Y en todos los planes') : tx('Y en los dos planes también')}</p>
           <ul className="mt-3 flex flex-wrap justify-center gap-2">
             {both.map((t) => (
               <li key={t} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">{t}</li>

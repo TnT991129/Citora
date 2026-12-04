@@ -4,7 +4,7 @@ import { Alert, Button, CopyButton, LinkButton, PageLoader, StatusBadge, WhatsAp
 import { errorMessage } from '../../lib/errors'
 import { daysLeft, fullDateFromIso, money } from '../../lib/format'
 import { shrinkImage, imageExt } from '../../lib/image'
-import { includedIn, MODULES, planName, PLANS, type PaidPlan } from '../../lib/plans'
+import { includedIn, MODULES, PAID_PLANS, planName, PLANS, type PaidPlan } from '../../lib/plans'
 import { supabase } from '../../lib/supabase'
 import type { PaymentClaim, PlanKey } from '../../lib/types'
 import { waLink } from '../../lib/whatsapp'
@@ -19,7 +19,8 @@ interface PaymentInfo {
   card_holder: string
   card_phone: string
   admin_whatsapp: string
-  /** Precios al mes en la moneda de su versión: CUP (Cuba) o USD (internacional) */
+  /** Precios al mes en la moneda de su versión: CUP (Cuba) o USD (internacional). inicio = Básico (solo internacional) */
+  inicio?: number | null
   basico: number
   plus: number
   ultra: number
@@ -45,7 +46,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   const { business, status, progress, staff, reloadBusiness } = usePanel()
   const team = staff.filter((s) => s.active).length
   // Plan que paga: el que ya tiene; si no, Equipo si ya usa equipo y Solo si no
-  const [plan, setPlan] = useState<PaidPlan>(() => (status.plan === 'ultra' || (!status.plan && team > 0) ? 'ultra' : 'basico'))
+  const [plan, setPlan] = useState<PaidPlan>(() => (status.plan === 'ultra' || (!status.plan && team > 0) ? 'ultra' : status.plan === 'inicio' && PAID_PLANS.includes('inicio') ? 'inicio' : 'basico'))
   // Prueba: cuántos días le quedan y qué parte ya usó (para la barra)
   const trialLeft = daysLeft(status.trial_ends_at)
   const trialTotal = Math.max(1, Math.round((new Date(status.trial_ends_at).getTime() - new Date(business.created_at).getTime()) / 86400000))
@@ -97,7 +98,8 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   // Moneda de la mensualidad: CUP en Cuba, USD en la versión internacional (citora-app.com)
   const cur = info.currency || 'CUP'
   const intl = cur === 'USD'
-  const price = plan === 'ultra' ? info.ultra : info.basico
+  const priceOf = (k: PaidPlan) => Number(k === 'ultra' ? info.ultra : k === 'inicio' ? info.inicio ?? info.basico : info.basico)
+  const price = priceOf(plan)
   // Con descuento si paga varios meses de una vez (el mismo cálculo que hace la base de datos)
   const amount = monthsTotal(price, months, info)
   const fullAmount = Math.round(price * months * 100) / 100
@@ -244,8 +246,8 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
 
       <section className="space-y-3">
         <h2 className="px-1 font-bold">{t('1. Elige tu plan')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(['basico', 'ultra'] as const).map((k) => {
+        <div className={`grid gap-3 ${PAID_PLANS.length === 3 ? 'lg:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          {PAID_PLANS.map((k) => {
             const on = plan === k
             return (
               <button
@@ -264,22 +266,35 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
                     {on && <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}
                   </span>
                 </span>
-                <span className="mt-3 block"><span className="text-2xl font-extrabold">{money(k === 'ultra' ? info.ultra : info.basico, cur)}</span><span className="text-sm text-slate-500"> {t('/mes')}</span></span>
+                <span className="mt-3 block"><span className="text-2xl font-extrabold">{money(priceOf(k), cur)}</span><span className="text-sm text-slate-500"> {t('/mes')}</span></span>
                 <span className="mt-2 block text-sm text-slate-600">
-                  {k === 'ultra' ? <>{t('✓ Todo lo de Solo')}<br />{t('✓ Tu equipo: cada persona con sus servicios, su horario y su enlace')}</> : <>✓ {includedIn('basico').length} {t('funciones: reservas, agenda, clientes, WhatsApp, cupones…')}<br /><span className="text-slate-400">{t('✗ Sin equipo (una sola agenda)')}</span></>}
+                  {k === 'ultra' ? (
+                    <>{intl ? t('✓ Todo lo de Pro') : t('✓ Todo lo de Solo')}<br />{t('✓ Tu equipo: cada persona con sus servicios, su horario y su enlace')}</>
+                  ) : k === 'inicio' ? (
+                    <>{t('✓ Reservas online, agenda, clientes y WhatsApp')}<br /><span className="text-slate-400">{t('✗ Sin galería, cobros, cupones ni equipo')}</span></>
+                  ) : intl ? (
+                    <>{t('✓ Todo lo de Básico')}<br />{t('✓ Galería, opiniones, cobros y estadísticas, cupones, recordatorios y tu web sin la marca de Citora')}<br /><span className="text-slate-400">{t('✗ Sin equipo (una sola agenda)')}</span></>
+                  ) : (
+                    <>✓ {includedIn('basico').length} {t('funciones: reservas, agenda, clientes, WhatsApp, cupones…')}<br /><span className="text-slate-400">{t('✗ Sin equipo (una sola agenda)')}</span></>
+                  )}
                 </span>
               </button>
             )
           })}
         </div>
-        {plan === 'basico' && (business.slot_capacity || 1) > 1 && (
+        {plan !== 'ultra' && (business.slot_capacity || 1) > 1 && (
           <Alert kind="warning">
-            {t('Ahora atiendes a')}{' '}{business.slot_capacity} {t('clientes a la vez. Con Solo, solo se puede reservar 1 cliente por turno. Si vuelves a Equipo, recuperas los')}{' '}{business.slot_capacity}.
+            {t('Ahora atiendes a {n} clientes a la vez. Con {plan}, solo se puede reservar 1 cliente por turno. Si vuelves a Equipo, recuperas los {n}.', { n: business.slot_capacity, plan: PLANS[plan].short })}
           </Alert>
         )}
-        {plan === 'basico' && team > 0 && (
+        {plan !== 'ultra' && team > 0 && (
           <Alert kind="warning">
-            {t('Tienes')}{' '}{team === 1 ? t('1 persona') : t('{team} personas', { team: team })} {t('en tu equipo. Con Solo, tu equipo deja de verse en tu página y no recibe citas nuevas (todas van a tu agenda). No se borra nada: si vuelves a Equipo, aparece otra vez.')}
+            {t('Tienes {people} en tu equipo. Con {plan}, tu equipo deja de verse en tu página y no recibe citas nuevas (todas van a tu agenda). No se borra nada: si vuelves a Equipo, aparece otra vez.', { people: team === 1 ? t('1 persona') : t('{team} personas', { team: team }), plan: PLANS[plan].short })}
+          </Alert>
+        )}
+        {plan === 'inicio' && (
+          <Alert kind="warning">
+            {t('Con Básico no tendrás galería, opiniones, cobros y estadísticas, cupones, lista de espera, recordatorios ni respaldo. No se borra nada: si pasas a Pro, vuelve todo.')}
           </Alert>
         )}
         <details className="px-1 text-sm text-slate-500">

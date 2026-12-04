@@ -208,7 +208,7 @@ export default function BookingPage() {
           </Link>
         )}
 
-        <PoweredBy />
+        <PoweredBy hideBrand={booking?.business.hide_brand} />
       </main>
 
       <Modal

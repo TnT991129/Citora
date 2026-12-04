@@ -75,7 +75,7 @@ export default function AdminStats({ market }: { market: Market }) {
   const lastMonth = s.months[s.months.length - 2]
   const revenue = rev(thisMonth)
   const prevRevenue = rev(lastMonth)
-  const paying = s.by_plan.basico + s.by_plan.plus + s.by_plan.ultra
+  const paying = (s.by_plan.inicio ?? 0) + s.by_plan.basico + s.by_plan.plus + s.by_plan.ultra
   const conversion = t.ended_trials ? Math.round((t.converted / t.ended_trials) * 100) : null
   // Media de los meses con cobros (sin contar el actual, que aún no ha terminado)
   const closed = s.months.slice(0, -1).filter((m) => rev(m) > 0)

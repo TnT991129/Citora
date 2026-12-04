@@ -57,6 +57,14 @@ alter table public.platform_settings add column if not exists price_int_ultra nu
 alter table public.platform_settings add column if not exists paypal_client_id text not null default ''
   check (paypal_client_id ~ '^[A-Za-z0-9_-]*$');
 
+-- Tres planes en la versión internacional (diciembre de 2026). En la base de datos:
+--   'inicio' = Básico (solo internacional): reservas, agenda, WhatsApp, clientes y complementos
+--   'basico' = Pro en la internacional y Solo en Cuba: todo menos el equipo
+--   'ultra'  = Equipo: todo
+-- ('plus' es de pagos antiguos de Cuba y cuenta como Solo.) Cuba sigue con Solo y Equipo.
+alter table public.platform_settings add column if not exists price_int_inicio numeric(10, 2) not null default 7.99
+  check (price_int_inicio >= 0);
+
 
 -- Descuento por pagar varios meses de una vez (en %): desde 3 meses y desde 6 meses. 0 = sin descuento.
 -- Igual en las dos versiones; el cálculo está en _months_total (y en monthsTotal, src/lib/plans.ts).
@@ -663,6 +671,15 @@ create table if not exists public.online_orders (
   paid_at timestamptz
 );
 create index if not exists online_orders_business_idx on public.online_orders (business_id, created_at desc);
+alter table public.online_orders drop constraint if exists online_orders_plan_check;
+alter table public.online_orders add constraint online_orders_plan_check check (plan in ('inicio', 'basico', 'ultra'));
+-- Plan Básico de la versión internacional ('inicio'): ver price_int_inicio
+alter table public.businesses drop constraint if exists businesses_plan_check;
+alter table public.businesses add constraint businesses_plan_check check (plan in ('inicio', 'basico', 'plus', 'ultra'));
+alter table public.payments drop constraint if exists payments_plan_check;
+alter table public.payments add constraint payments_plan_check check (plan in ('inicio', 'basico', 'plus', 'ultra'));
+-- Pro y Equipo de la versión internacional pueden quitar «Reservas con Citora» de su web
+alter table public.businesses add column if not exists hide_brand boolean not null default false;
 alter table public.online_orders enable row level security;
 
 -- Horario propio de un profesional (si no tiene ninguna fila aquí, usa el horario del negocio:
@@ -869,12 +886,17 @@ returns text language sql stable set search_path = public as $$
   end;
 $$;
 
--- Hay un solo plan con todo incluido: cualquier negocio activo (pagando o en prueba) tiene todo.
--- (p_module se mantiene por si en el futuro vuelve a haber varios planes.)
+-- Qué incluye cada plan (igual que hasModule en src/lib/plans.ts):
+--   Básico ('inicio'): reservas, agenda, WhatsApp, clientes y complementos
+--   Pro / Solo ('basico', 'plus'): todo menos el equipo
+--   Equipo ('ultra'): todo
 create or replace function public.plan_has(p_plan text, p_module text)
 returns boolean language sql immutable as $$
-  -- Con un plan activo se tiene todo; el equipo (varios profesionales), solo con Equipo ('ultra')
-  select p_plan is not null and (p_module <> 'empleados' or p_plan = 'ultra');
+  select p_plan is not null and case
+    when p_plan = 'inicio' then p_module in ('reservas', 'agenda', 'whatsapp', 'clientes', 'complementos')
+    when p_module = 'empleados' then p_plan = 'ultra'
+    else true
+  end;
 $$;
 
 -- Una cita "hecha": marcada como completada, o ya pasada sin que el dueño la marcara
@@ -1207,13 +1229,13 @@ returns text language sql immutable as $$
   select regexp_replace(round(p)::text, '(\d)(?=(\d{3})+$)', '\1.', 'g');
 $$;
 
--- Los dos planes con su precio, en la moneda de la versión del negocio, para los avisos push
+-- Los planes con su precio, en la moneda de la versión del negocio, para los avisos push
 create or replace function public._plans_push_line(p_market text, p_lang text)
 returns text language sql stable security definer set search_path = public as $$
   select case when p_market = 'int'
     then _l(p_lang,
-      'Planes: Solo ' || to_char(s.price_int_basico, 'FM990.00') || ' USD/mes · Equipo ' || to_char(s.price_int_ultra, 'FM990.00') || ' USD/mes.',
-      'Plans: Solo $' || to_char(s.price_int_basico, 'FM990.00') || '/mo · Team $' || to_char(s.price_int_ultra, 'FM990.00') || '/mo.')
+      'Planes: Básico ' || to_char(s.price_int_inicio, 'FM990.00') || ' · Pro ' || to_char(s.price_int_basico, 'FM990.00') || ' · Equipo ' || to_char(s.price_int_ultra, 'FM990.00') || ' USD/mes.',
+      'Plans: Basic $' || to_char(s.price_int_inicio, 'FM990.00') || ' · Pro $' || to_char(s.price_int_basico, 'FM990.00') || ' · Team $' || to_char(s.price_int_ultra, 'FM990.00') || '/mo.')
     else 'Planes: Solo ' || _thousands(s.price_basico) || ' CUP/mes · Equipo ' || _thousands(s.price_ultra) || ' CUP/mes.'
   end
   from platform_settings s where s.id = 1;
@@ -1939,7 +1961,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object(
     'basico', price_basico, 'plus', price_plus, 'ultra', price_ultra, 'trial_days', trial_days,
     'discount_3m', discount_3m, 'discount_6m', discount_6m,
-    'int_basico', price_int_basico, 'int_ultra', price_int_ultra)
+    'int_inicio', price_int_inicio, 'int_basico', price_int_basico, 'int_ultra', price_int_ultra)
   from platform_settings where id = 1;
 $$;
 
@@ -1989,6 +2011,7 @@ begin
     'deposit_amount', case when b.deposit_enabled then b.deposit_amount end,
     'deposit_instructions', case when b.deposit_enabled then b.deposit_instructions end,
     'plan', v_plan,
+    'hide_brand', b.hide_brand and b.market = 'int' and plan_has(v_plan, 'marca'),
     'accepting', true,
     'today', (now() at time zone b.timezone)::date,
     'services', coalesce((
@@ -2667,7 +2690,9 @@ returns jsonb language sql stable security definer set search_path = public as $
       'currency', b.currency, 'cancel_notice_hours', b.cancel_notice_hours,
       'reschedule_notice_hours', b.reschedule_notice_hours, 'max_reschedules', b.max_reschedules,
       'loyalty_enabled', b.loyalty_enabled, 'loyalty_every', b.loyalty_every, 'loyalty_reward', b.loyalty_reward,
-      'appearance', b.appearance)
+      'appearance', b.appearance,
+      'hide_brand', b.hide_brand and b.market = 'int'
+        and plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'marca'))
   )
   from appointments a join businesses b on b.id = a.business_id
   where a.token = p_token;
@@ -3372,6 +3397,7 @@ begin
     'card_holder', case when v_int then '' else card_holder end,
     'card_phone', case when v_int then '' else card_phone end,
     'paypal_client_id', case when v_int then paypal_client_id else '' end,
+    'inicio', case when v_int then price_int_inicio end,
     'basico', case when v_int then price_int_basico else price_basico end,
     'plus', case when v_int then price_int_basico else price_plus end,
     'ultra', case when v_int then price_int_ultra else price_ultra end,
@@ -3893,10 +3919,12 @@ declare
   b businesses;
   v_until timestamptz;
 begin
-  if p_plan not in ('basico', 'plus', 'ultra') then raise exception 'PLAN_INVALIDO'; end if;
+  if p_plan not in ('inicio', 'basico', 'plus', 'ultra') then raise exception 'PLAN_INVALIDO'; end if;
   if p_months is null or p_months not between 1 and 24 then raise exception 'MESES_INVALIDOS'; end if;
   select * into b from businesses where id = p_business for update;
   if not found then raise exception 'NEGOCIO_NO_EXISTE'; end if;
+  -- Básico solo existe en la versión internacional
+  if p_plan = 'inicio' and b.market <> 'int' then raise exception 'PLAN_INVALIDO'; end if;
 
   -- Si aún tiene meses pagados, se suman al final; si no, empiezan hoy
   v_until := greatest(now(), coalesce(b.paid_until, now())) + make_interval(months => p_months);
@@ -4021,11 +4049,11 @@ returns numeric language plpgsql stable security definer set search_path = publi
 declare
   s platform_settings;
 begin
-  if p_plan not in ('basico', 'ultra') then raise exception 'PLAN_INVALIDO'; end if;
+  if p_plan not in ('inicio', 'basico', 'ultra') then raise exception 'PLAN_INVALIDO'; end if;
   if p_months is null or p_months not between 1 and 24 then raise exception 'MESES_INVALIDOS'; end if;
   if not exists (select 1 from businesses where id = p_business and market = 'int') then raise exception 'NEGOCIO_NO_EXISTE'; end if;
   select * into s from platform_settings where id = 1;
-  return _months_total(case when p_plan = 'ultra' then s.price_int_ultra else s.price_int_basico end, p_months);
+  return _months_total(case p_plan when 'ultra' then s.price_int_ultra when 'inicio' then s.price_int_inicio else s.price_int_basico end, p_months);
 end;
 $$;
 
@@ -4194,7 +4222,7 @@ declare
   v_old timestamptz;
 begin
   if not is_platform_admin() then raise exception 'NO_AUTORIZADO'; end if;
-  if p_plan not in ('basico', 'plus', 'ultra') then raise exception 'PLAN_INVALIDO'; end if;
+  if p_plan not in ('inicio', 'basico', 'plus', 'ultra') then raise exception 'PLAN_INVALIDO'; end if;
   if p_months is null or p_months not between 1 and 24 then raise exception 'MESES_INVALIDOS'; end if;
   if p_amount is not null and (p_amount < 0 or p_amount > 99999999) then raise exception 'IMPORTE_INVALIDO'; end if;
   select * into p from payments where id = p_payment for update;
@@ -4441,6 +4469,7 @@ begin
                       where b.trial_ends_at < now() and not b.comped and (p_market is null or b.market = p_market)
                         and exists (select 1 from payments p where p.business_id = b.id and not p.bonus)))),
     'by_plan', (select jsonb_build_object(
+        'inicio', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'activo' and plan = 'inicio' and not comped),
         'basico', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'activo' and plan = 'basico' and not comped),
         'plus', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'activo' and plan = 'plus' and not comped),
         'ultra', count(*) filter (where business_status(plan, trial_ends_at, paid_until) = 'activo' and plan = 'ultra' and not comped),

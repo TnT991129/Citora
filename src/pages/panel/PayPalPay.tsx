@@ -66,7 +66,7 @@ async function callCheckout<T>(body: Record<string, unknown>): Promise<T> {
 
 export function PayPalPay({ clientId, plan, months, onPaid }: {
   clientId: string
-  plan: 'basico' | 'ultra'
+  plan: 'inicio' | 'basico' | 'ultra'
   months: number
   onPaid: (paidUntil: string) => void
 }) {

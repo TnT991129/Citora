@@ -2,7 +2,7 @@ import type { Appearance } from './appearance'
 import type { Market } from './market'
 import type { Onboarding } from './onboarding'
 
-export type PlanKey = 'basico' | 'plus' | 'ultra'
+export type PlanKey = 'inicio' | 'basico' | 'plus' | 'ultra'
 export type BusinessStatus = 'prueba' | 'activo' | 'vencido'
 export type AppointmentStatus = 'pendiente' | 'confirmada' | 'completada' | 'no_asistio' | 'cancelada'
 export type PayMethod = 'efectivo' | 'transferencia' | 'otro'
@@ -38,6 +38,8 @@ export interface Business {
   max_pending_bookings: number | null
   max_daily_bookings: number | null
   deposit_enabled: boolean
+  /** Quitar «Reservas con Citora» de su web (solo cuenta con Pro o Equipo, en la internacional) */
+  hide_brand?: boolean
   deposit_amount: number | null
   deposit_instructions: string | null
   /** Horas que tiene el cliente para subir la captura del depósito; si no, la cita se cancela sola. Null: no se cancela. */
@@ -356,6 +358,8 @@ export interface PublicBusiness {
   deposit_amount?: number | null
   deposit_instructions?: string | null
   plan?: PlanKey
+  /** Pro o Equipo (internacional) con la marca de Citora quitada de su web */
+  hide_brand?: boolean
   today?: string
   services?: PublicService[]
   schedule?: { weekday: number; is_open: boolean }[]
@@ -483,6 +487,7 @@ export interface PublicBooking {
     loyalty_every: number | null
     loyalty_reward: string | null
     appearance?: Appearance
+    hide_brand?: boolean
   }
 }
 
@@ -510,7 +515,8 @@ export interface Prices {
   plus: number
   ultra: number
   trial_days?: number
-  /** Versión internacional: precios en USD */
+  /** Versión internacional: precios en USD (int_inicio = Básico, int_basico = Pro, int_ultra = Equipo) */
+  int_inicio?: number
   int_basico?: number
   int_ultra?: number
   /** Descuento (%) por pagar 3 o más meses y 6 o más meses */

@@ -126,7 +126,16 @@ describe('planes Solo y Equipo', () => {
     expect(hasModule(null, 'clientes')).toBe(false)
     expect(includedIn('basico')).not.toContain('empleados')
     expect(includedIn('ultra')).toContain('empleados')
-    expect([planName('ultra'), planName('basico'), planName('plus')]).toEqual(['Citora Equipo', 'Citora Solo', 'Citora Solo'])
+    // Cuba: Solo y Equipo. Internacional: Básico, Pro y Equipo
+    expect([planName('ultra', false), planName('basico', false), planName('plus', false)]).toEqual(['Citora Equipo', 'Citora Solo', 'Citora Solo'])
+    expect([planName('inicio', true), planName('basico', true), planName('ultra', true)]).toEqual(['Citora Básico', 'Citora Pro', 'Citora Equipo'])
+  })
+  it('Básico: lo esencial, sin lo de Pro (igual que plan_has)', () => {
+    expect(['reservas', 'agenda', 'whatsapp', 'clientes', 'complementos'].every((m) => hasModule('inicio', m as never))).toBe(true)
+    expect(['galeria', 'opiniones', 'finanzas', 'descuentos', 'espera', 'recordatorios', 'respaldo', 'marca', 'empleados'].some((m) => hasModule('inicio', m as never))).toBe(false)
+    expect(hasModule('basico', 'marca') && hasModule('ultra', 'marca')).toBe(true)
+    expect(includedIn('basico', false)).not.toContain('marca')
+    expect(includedIn('basico', true)).toContain('marca')
   })
 })
 

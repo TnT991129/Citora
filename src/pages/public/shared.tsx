@@ -190,11 +190,13 @@ export function Announcement({ text }: { text?: string }) {
   )
 }
 
-export function PoweredBy() {
+/** Pie de la web del negocio. Con Pro o Equipo (internacional), el negocio puede quitar "Reservas con
+ * Citora" (hide_brand, ver get_public_business); los enlaces legales se quedan siempre. */
+export function PoweredBy({ hideBrand = false }: { hideBrand?: boolean }) {
   return (
     <p className="space-x-2 py-8 text-center text-xs text-slate-400">
-      <span>{t('Reservas con')} <Link to="/" className="font-semibold text-slate-500">Citora</Link></span>
-      <span>·</span>
+      {!hideBrand && <><span>{t('Reservas con')} <Link to="/" className="font-semibold text-slate-500">Citora</Link></span>
+      <span>·</span></>}
       <Link to="/terminos" className="underline hover:text-slate-600">{t('Términos')}</Link>
       <span>·</span>
       <Link to="/privacidad" className="underline hover:text-slate-600">{t('Privacidad')}</Link>
@@ -211,7 +213,7 @@ export function Closed({ business }: { business: PublicBusiness }) {
         <h1 className="mt-4 text-2xl font-bold">{business.name}</h1>
         <p className="mt-2 text-slate-600">{t('Este negocio no está recibiendo reservas en este momento.')}</p>
       </main>
-      <PoweredBy />
+      <PoweredBy hideBrand={business.hide_brand} />
     </div>
   )
 }

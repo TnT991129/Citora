@@ -1355,6 +1355,11 @@ set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 do $$ begin
   assert plan_has('ultra', 'empleados') and not plan_has('basico', 'empleados') and not plan_has('plus', 'empleados'), 'equipo solo en Equipo';
   assert plan_has('basico', 'clientes') and not plan_has(null, 'clientes'), 'lo demás, en los dos';
+  -- Básico (internacional): lo esencial, sin galería, finanzas, equipo ni web sin marca
+  assert plan_has('inicio', 'reservas') and plan_has('inicio', 'clientes') and plan_has('inicio', 'complementos'), 'Básico: lo esencial';
+  assert not plan_has('inicio', 'galeria') and not plan_has('inicio', 'finanzas') and not plan_has('inicio', 'empleados')
+     and not plan_has('inicio', 'descuentos') and not plan_has('inicio', 'marca'), 'Básico: sin lo de Pro';
+  assert plan_has('basico', 'marca') and plan_has('ultra', 'marca'), 'Pro y Equipo: web sin marca';
   assert (select price_ultra from platform_settings) = 3000 or (select plans_v2 from platform_settings), 'Equipo empieza en 3.000';
 end $$;
 -- Spa Mar (con Ana y Bea) pasa a Solo: su equipo no se ve, las citas van a su agenda y el enlace no sirve
@@ -1579,11 +1584,12 @@ do $$ begin
 end $$;
 -- Mensualidad en USD: precios de fuera y PayPal en vez de la tarjeta
 reset role;
-update platform_settings set price_int_basico = 12, price_int_ultra = 25, paypal_client_id = 'AbC-123_x';
+update platform_settings set price_int_inicio = 8, price_int_basico = 12, price_int_ultra = 25, paypal_client_id = 'AbC-123_x';
 set role authenticated;
 do $$ declare i jsonb := get_payment_info(); begin
   assert i->>'currency' = 'USD' and (i->>'basico')::numeric = 12 and (i->>'ultra')::numeric = 25, 'precios en USD';
   assert i->>'card_number' = '' and i->>'paypal_client_id' = 'AbC-123_x', 'PayPal y no la tarjeta';
+  assert (i->>'inicio')::numeric = 8, 'precio del plan Básico';
 end $$;
 -- El pago en línea solo lo hace la función de PayPal (clave de servicio), nunca el navegador
 select expect_error($$select online_order_price(my_business_id(), 'ultra', 2)$$, 'permission denied');
@@ -1593,11 +1599,18 @@ do $$ declare b uuid := (select id from businesses where slug = 'nails-miami'); 
   assert online_order_price(b, 'ultra', 2) = 50, 'precio en USD por meses';
   assert online_order_price(b, 'basico', 3) = 32.40, '3 meses: 10 % menos';
   assert online_order_price(b, 'ultra', 6) = 127.50, '6 meses: 15 % menos';
+  assert online_order_price(b, 'inicio', 1) = 8, 'plan Básico';
   insert into online_orders (business_id, provider_order_id, plan, months, amount) values (b, 'PEDIDO-1', 'ultra', 2, 50);
 end $$;
 select expect_error($$select online_payment_complete('PEDIDO-1', 1, 'USD', 'CAP-1')$$, 'IMPORTE_INVALIDO');
 select expect_error($$select online_payment_complete('PEDIDO-X', 50, 'USD', 'CAP-1')$$, 'PEDIDO_NO_EXISTE');
 select online_payment_complete('PEDIDO-1', 50, 'USD', 'CAP-1');
+do $$ begin
+  perform _activate_plan((select id from businesses where slug = 'barberia-leo'), 'inicio', 1, 100, null, null);
+  assert false, 'Básico no debería poder activarse en Cuba';
+exception when others then
+  assert sqlerrm like '%PLAN_INVALIDO%', 'Básico solo en la internacional: ' || sqlerrm;
+end $$;
 select online_payment_complete('PEDIDO-1', 50, 'USD', 'CAP-1');
 do $$ declare b uuid := (select id from businesses where slug = 'nails-miami'); begin
   assert (select count(*) from payments where business_id = b) = 1, 'el mismo pago cuenta una sola vez';

@@ -11,7 +11,7 @@ import { waLink } from '../../lib/whatsapp'
 import { Icon } from '../panel/Panel'
 import { ADMIN_TZ, agoShort, inMarket, MARKETS, shortDay, type AdminOwner, type Market, type OwnerWithBusiness } from './adminData'
 import { PageTitle, SectionTitle } from './adminUi'
-import { PLANS, planName } from '../../lib/plans'
+import { planInfo, planName, type PaidPlan } from '../../lib/plans'
 import { ActivateModal, PickBusinessModal, planPrice, type Prices } from './OwnerModals'
 import { monthsTotal } from '../../lib/plans'
 
@@ -156,7 +156,7 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
                   )}
                   <div className="flex min-w-0 flex-col">
                     <p className="truncate font-bold">{c.businesses?.name || 'Negocio eliminado'}</p>
-                    <p className="truncate text-sm text-slate-500"><b className={c.plan === 'ultra' ? 'text-violet-700' : 'text-slate-700'}>{planName(c.plan || 'basico')}</b> · {months(c.months)} · enviado {agoShort(c.created_at)}</p>
+                    <p className="truncate text-sm text-slate-500"><b className={c.plan === 'ultra' ? 'text-violet-700' : 'text-slate-700'}>{planName(c.plan || 'basico', c.businesses?.market === 'int')}</b> · {months(c.months)} · enviado {agoShort(c.created_at)}</p>
                     <p className="mt-1 text-2xl font-extrabold tracking-tight">{money(c.amount ?? claimCost(c), c.currency || 'CUP')}</p>
                     {c.amount != null && c.amount < claimCost(c) && (
                       <p className="text-xs font-semibold text-amber-700">Menos de lo que cuesta ({money(claimCost(c), c.currency || 'CUP')}): revísalo</p>
@@ -203,9 +203,9 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
                     <span className="min-w-0 pr-3">
                       <span className="block truncate font-semibold">{p.name}</span>
                       {p.note && <span className="block truncate text-xs text-slate-400">{p.note}</span>}
-                      <span className="block text-xs text-slate-400 md:hidden">{planName(p.plan)} · {months(p.months)}</span>
+                      <span className="block text-xs text-slate-400 md:hidden">{planName(p.plan, p.currency === 'USD')} · {months(p.months)}</span>
                     </span>
-                    <span className="hidden text-right text-slate-500 md:block">{PLANS[p.plan === 'ultra' ? 'ultra' : 'basico'].short} · {months(p.months)}</span>
+                    <span className="hidden text-right text-slate-500 md:block">{planName(p.plan, p.currency === 'USD').replace('Citora ', '')} · {months(p.months)}</span>
                     <b className="text-right tabular-nums">{p.amount === null ? '—' : money(Number(p.amount), p.currency || 'CUP')}</b>
                   </button>
                 </li>
@@ -253,7 +253,8 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
  * salen de los pagos, así que cambian solas.
  */
 function EditPaymentModal({ payment, onClose, onDone }: { payment: RecentPayment; onClose: () => void; onDone: () => void }) {
-  const [plan, setPlan] = useState<'basico' | 'ultra'>(payment.plan === 'ultra' ? 'ultra' : 'basico')
+  const intl = payment.currency === 'USD'
+  const [plan, setPlan] = useState<PaidPlan>(payment.plan === 'ultra' || payment.plan === 'inicio' ? payment.plan : 'basico')
   const [count, setCount] = useState(payment.months)
   const [amount, setAmount] = useState(payment.amount === null ? '' : String(Number(payment.amount)))
   const [note, setNote] = useState(payment.note || '')
@@ -331,8 +332,8 @@ function EditPaymentModal({ payment, onClose, onDone }: { payment: RecentPayment
           Registrado el {fullDateFromIso(payment.created_at, ADMIN_TZ)}{payment.code && <> · código <b className="font-mono">{payment.code}</b></>}.
           {!payment.deleted && <> Le dio servicio hasta el {fullDateFromIso(payment.paid_until, ADMIN_TZ)}.</>}
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          {(['basico', 'ultra'] as const).map((k) => (
+        <div className={`grid gap-2 ${intl ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {(intl ? (['inicio', 'basico', 'ultra'] as const) : (['basico', 'ultra'] as const)).map((k) => (
             <button
               key={k}
               type="button"
@@ -340,7 +341,7 @@ function EditPaymentModal({ payment, onClose, onDone }: { payment: RecentPayment
               aria-pressed={plan === k}
               className={`rounded-xl border p-3 text-left font-bold transition ${plan === k ? 'border-brand bg-brand/5 ring-1 ring-brand' : 'border-slate-200'}`}
             >
-              {PLANS[k].short}
+              {planInfo(k, intl).short}
             </button>
           ))}
         </div>

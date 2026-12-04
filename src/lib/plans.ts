@@ -1,5 +1,6 @@
 import type { PlanKey } from './types'
 import { t } from './i18n'
+import { IS_INT } from './market'
 
 // Cada módulo de la plataforma. "ready" = ya construido en esta versión.
 export const MODULES = {
@@ -7,26 +8,48 @@ export const MODULES = {
   agenda: { name: t('Agenda del dueño'), ready: true },
   whatsapp: { name: t('Mensajes de WhatsApp'), ready: true },
   clientes: { name: t('Ficha de clientes'), ready: true },
+  complementos: { name: t('Complementos o extras'), ready: true },
   galeria: { name: t('Galería de trabajos'), ready: true },
   opiniones: { name: t('Opiniones'), ready: true },
-  complementos: { name: t('Complementos o extras'), ready: true },
   espera: { name: t('Lista de espera'), ready: true },
   finanzas: { name: t('Cobros y estadísticas'), ready: true },
   descuentos: { name: t('Cupones de descuento'), ready: true },
-  empleados: { name: t('Varios profesionales'), ready: true },
-  sucursales: { name: t('Sucursales'), ready: false },
   recordatorios: { name: t('Recordatorios por WhatsApp'), ready: true },
   respaldo: { name: t('Respaldo de datos (Excel)'), ready: true },
+  marca: { name: t('Tu web sin la marca de Citora'), ready: true },
+  empleados: { name: t('Varios profesionales'), ready: true },
+  sucursales: { name: t('Sucursales'), ready: false },
 } as const
 
 export type ModuleKey = keyof typeof MODULES
 
-// Dos planes (versión 1.4). En la base de datos: 'basico' = Citora Solo y 'ultra' = Citora Equipo
-// ('plus' es de pagos antiguos y cuenta como Solo). La prueba gratis es con Equipo.
-export type PaidPlan = 'basico' | 'ultra'
+// Planes. En la base de datos (ver plan_has en schema.sql):
+//   'inicio' = Básico (solo en la versión internacional): lo esencial
+//   'basico' = Pro en la internacional y Solo en Cuba: todo menos el equipo
+//   'ultra'  = Equipo: todo
+// ('plus' es de pagos antiguos de Cuba y cuenta como Solo.) La prueba gratis es con Equipo.
+export type PaidPlan = 'inicio' | 'basico' | 'ultra'
+
+/** Lo que incluye Básico (igual que plan_has en schema.sql) */
+const BASIC_MODULES: ModuleKey[] = ['reservas', 'agenda', 'whatsapp', 'clientes', 'complementos']
+
+/** Planes que se pueden pagar en cada versión, del más barato al más caro */
+export const PAID_PLANS: PaidPlan[] = IS_INT ? ['inicio', 'basico', 'ultra'] : ['basico', 'ultra']
+
+/** Nombre, nombre corto y descripción de un plan. En Cuba 'basico' es Solo; en la internacional, Pro */
+export function planInfo(plan: PaidPlan, intl: boolean = IS_INT): { name: string; short: string; desc: string } {
+  if (plan === 'inicio') return { name: t('Citora Básico'), short: t('Básico'), desc: t('Para empezar: tu web de reservas, tu agenda y tus clientes.') }
+  if (plan === 'ultra') return { name: t('Citora Equipo'), short: t('Equipo'), desc: t('Para salones con varias personas: todo, más tu equipo con sus servicios y su agenda.') }
+  return intl
+    ? { name: t('Citora Pro'), short: t('Pro'), desc: t('Para quien atiende solo y quiere todo: galería, opiniones, cobros, cupones, recordatorios y tu web sin la marca de Citora.') }
+    : { name: t('Citora Solo'), short: t('Solo'), desc: t('Para quien atiende solo: todo incluido, menos el equipo.') }
+}
+
+/** Los planes de esta versión con su nombre (para elegir plan y en la portada) */
 export const PLANS: Record<PaidPlan, { name: string; short: string; desc: string }> = {
-  basico: { name: t('Citora Solo'), short: t('Solo'), desc: t('Para quien atiende solo: todo incluido, menos el equipo.') },
-  ultra: { name: t('Citora Equipo'), short: t('Equipo'), desc: t('Para salones con varias personas: todo, más tu equipo con sus servicios y su agenda.') },
+  inicio: planInfo('inicio'),
+  basico: planInfo('basico'),
+  ultra: planInfo('ultra'),
 }
 export const PLAN_LABEL = t('Plan Citora')
 export const DEFAULT_PRICE = 1500
@@ -42,20 +65,28 @@ export function monthsTotal(price: number, months: number, d: { discount_3m?: nu
 }
 export const DEFAULT_TEAM_PRICE = 3000
 
-/** Nombre del plan para enseñarlo ("Citora Solo" / "Citora Equipo") */
-export function planName(plan: string | null | undefined): string {
-  return plan === 'ultra' ? PLANS.ultra.name : plan ? PLANS.basico.name : PLAN_LABEL
+/** Nombre del plan para enseñarlo ("Citora Solo", "Citora Pro", "Citora Equipo"...). intl: versión del negocio */
+export function planName(plan: string | null | undefined, intl: boolean = IS_INT): string {
+  if (!plan) return PLAN_LABEL
+  return planInfo(plan === 'ultra' || plan === 'inicio' ? plan : 'basico', intl).name
 }
 
 /** Lo que incluye el plan (lo que ya está construido) */
 export const INCLUDED: ModuleKey[] = (Object.keys(MODULES) as ModuleKey[]).filter((m) => MODULES[m].ready)
 
-/** Lo que incluye un plan concreto: Solo, todo menos el equipo */
-export function includedIn(plan: PaidPlan): ModuleKey[] {
-  return INCLUDED.filter((m) => plan === 'ultra' || m !== 'empleados')
+/** Con un plan activo (pagado o en prueba), lo que incluye ese plan (igual que plan_has en schema.sql) */
+export function hasModule(plan: PlanKey | null | undefined, module: ModuleKey): boolean {
+  if (!plan) return false
+  if (plan === 'inicio') return BASIC_MODULES.includes(module)
+  return module !== 'empleados' || plan === 'ultra'
 }
 
-/** Con un plan activo (pagado o en prueba) se tiene todo; el equipo, solo con Equipo (como plan_has) */
-export function hasModule(plan: PlanKey | null | undefined, module: ModuleKey): boolean {
-  return Boolean(plan) && (module !== 'empleados' || plan === 'ultra')
+/** Lo que incluye un plan concreto. La web sin marca solo existe en la versión internacional */
+export function includedIn(plan: PaidPlan, intl: boolean = IS_INT): ModuleKey[] {
+  return INCLUDED.filter((m) => hasModule(plan, m) && (intl || m !== 'marca'))
+}
+
+/** El plan más barato de esta versión que incluye el módulo (para decir "está en el plan Pro") */
+export function cheapestPlanWith(module: ModuleKey): PaidPlan {
+  return PAID_PLANS.find((p) => hasModule(p, module)) || 'ultra'
 }

@@ -345,7 +345,7 @@ export function ownerPublicUrl(slug: string | null | undefined, market?: 'cu' | 
 }
 
 /** Precios ya escritos ("1.500 CUP"), para ponerlos en los mensajes */
-export interface PlanPrices { solo: string; equipo: string; discount: boolean }
+export interface PlanPrices { solo: string; equipo: string; discount: boolean; /** Básico (solo en la versión internacional) */ basico?: string }
 
 /** "le quedan 3 días", "le queda 1 día", "le quedan menos de 24 horas" */
 function trialDaysText(endsAt: string): string {
@@ -363,7 +363,10 @@ export function trialReminderMessage(b: {
   const p = b.prices
   return `Hola 👋, te escribo de Citora. A la prueba gratis de ${b.name} ${trialDaysText(b.ends_at)} (termina el ${day}).\n\n` +
     'Para que tus clientas puedan seguir reservando sin cortes, elige tu plan antes de esa fecha:\n' +
-    `• Citora Solo${p ? `: ${p.solo} al mes` : ''}. Para quien atiende sola.\n` +
+    (b.market === 'int'
+      ? `• Citora Básico${p?.basico ? `: ${p.basico} al mes` : ''}. Reservas, agenda, clientas y WhatsApp.\n` +
+        `• Citora Pro${p ? `: ${p.solo} al mes` : ''}. Todo para quien atiende sola.\n`
+      : `• Citora Solo${p ? `: ${p.solo} al mes` : ''}. Para quien atiende sola.\n`) +
     `• Citora Equipo${p ? `: ${p.equipo} al mes` : ''}. Para salones con varias personas.\n` +
     (p?.discount ? 'Si pagas 3 o 6 meses de una vez, te sale más barato.\n' : '') +
     `\nLo activas en tu panel > Más > Mensualidad${link ? `: ${link}` : '.'}\n\n` +

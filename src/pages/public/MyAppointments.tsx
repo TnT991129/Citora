@@ -7,7 +7,8 @@ import { supabase } from '../../lib/supabase'
 import { clientPath } from '../../lib/url'
 import type { PublicBooking } from '../../lib/types'
 import NotFound from '../NotFound'
-import { Centered, PoweredBy, PublicHeader, usePublicBusiness } from './shared'
+import { Centered, PoweredBy, PublicHeader, usePublicBusiness } from './shared'
+
 import { serverNow } from '../../lib/clockSkew'
 
 import { t } from '../../lib/i18n'
@@ -101,7 +102,7 @@ export default function MyAppointments() {
             <p className="text-center text-xs text-slate-400">{t('Aquí aparecen las citas reservadas o abiertas desde este móvil.')}</p>
           </>
         )}
-        <PoweredBy />
+        <PoweredBy hideBrand={business.hide_brand} />
       </main>
     </div>
   )

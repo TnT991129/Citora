@@ -247,7 +247,7 @@ export default function BusinessHome() {
         <button onClick={tour.relaunch} className="mx-auto flex items-center gap-1.5 text-sm font-semibold text-brand">
           <Ico name="help" className="h-4 w-4" /> {t('¿Cómo reservar? Ver guía rápida')}
         </button>
-        <PoweredBy />
+        <PoweredBy hideBrand={business.hide_brand} />
       </main>
 
       {main.length > 0 && (
