@@ -611,7 +611,7 @@ export default function Create() {
             <p className="text-sm text-slate-700">
               <b>{businessType(draft.type).emoji} {draft.name}</b> · {draft.services.filter((s) => s.name.trim()).length} {tx('servicios · desde')}{' '}{money(Math.min(...draft.services.filter((s) => s.name.trim()).map((s) => s.price)), main)}
             </p>
-            <p className="mt-1 text-sm text-slate-600">{prices.trial_days ? tx('Tendrás {trial_days} días gratis con todo incluido.', { trial_days: prices.trial_days }) : tx('Empiezas con una prueba gratis con todo incluido.')} {tx('Después eliges: Solo (')}{IS_INT ? money(prices.int_basico ?? 12.5, 'USD') : money(prices.basico, 'CUP')}{tx('/mes) o Equipo, si trabajas con más personas (')}{IS_INT ? money(prices.int_ultra ?? 23.5, 'USD') : money(prices.ultra, 'CUP')}{tx('/mes).')}</p>
+            <p className="mt-1 text-sm text-slate-600">{prices.trial_days ? tx('Tendrás {trial_days} días gratis con todo incluido.', { trial_days: prices.trial_days }) : tx('Empiezas con una prueba gratis con todo incluido.')} {tx('Después eliges: Solo (')}{IS_INT ? money(prices.int_basico ?? 12.99, 'USD') : money(prices.basico, 'CUP')}{tx('/mes) o Equipo, si trabajas con más personas (')}{IS_INT ? money(prices.int_ultra ?? 23.5, 'USD') : money(prices.ultra, 'CUP')}{tx('/mes).')}</p>
           </div>
           <p className="text-sm text-slate-500">
             {tx('¿Ya tienes cuenta?')}{' '}<Link to="/entrar" className="font-semibold text-brand">{tx('Entra')}</Link> {tx('y tu app se creará con estos datos.')}

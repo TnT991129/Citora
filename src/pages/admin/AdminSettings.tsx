@@ -127,7 +127,7 @@ export default function AdminSettings({ market }: { market: Market }) {
             <SettingsGroup title="Mensualidades internacionales" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los negocios de fuera de Cuba al pagar y en la portada internacional.">
               <div className="card grid gap-4 sm:grid-cols-2">
                 <Field label="Citora Solo, al mes">
-                  <SuffixInput value={s.price_int_basico ?? 12.5} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_basico: v })} />
+                  <SuffixInput value={s.price_int_basico ?? 12.99} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_basico: v })} />
                 </Field>
                 <Field label="Citora Equipo, al mes">
                   <SuffixInput value={s.price_int_ultra ?? 23.5} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_ultra: v })} />

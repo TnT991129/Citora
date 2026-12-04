@@ -77,7 +77,7 @@ export default function Landing() {
 
   const trial = prices.trial_days ?? 5
   // Versión internacional: precios en USD (ver market.ts)
-  const price = IS_INT ? prices.int_basico ?? 12.5 : prices.basico
+  const price = IS_INT ? prices.int_basico ?? 12.99 : prices.basico
   const freeLine = tx('{trial} días gratis · Sin tarjeta · Lista en 5 minutos', { trial: trial })
 
   return (
