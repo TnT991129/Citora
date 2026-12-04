@@ -680,6 +680,14 @@ alter table public.payments drop constraint if exists payments_plan_check;
 alter table public.payments add constraint payments_plan_check check (plan in ('inicio', 'basico', 'plus', 'ultra'));
 -- Pro y Equipo de la versión internacional pueden quitar «Reservas con Citora» de su web
 alter table public.businesses add column if not exists hide_brand boolean not null default false;
+-- Correo del cliente (opcional) para mandarle la confirmación y el recordatorio de su cita. Solo se
+-- guarda en negocios de la versión internacional con Pro o Equipo (ver _email_allowed y _notify_email)
+alter table public.appointments add column if not exists customer_email text;
+-- Dirección de la función que envía los correos (supabase/functions/send-email). Vacía = no se envían.
+-- La primera vez se deduce de la de los avisos push (las dos funciones están en el mismo proyecto)
+alter table public.platform_settings add column if not exists email_function_url text;
+update public.platform_settings set email_function_url = replace(push_function_url, '/notify-push', '/send-email')
+  where id = 1 and email_function_url is null and push_function_url like '%/notify-push';
 alter table public.online_orders enable row level security;
 
 -- Horario propio de un profesional (si no tiene ninguna fila aquí, usa el horario del negocio:
@@ -1037,6 +1045,47 @@ exception when others then
 end;
 $$;
 
+-- ¿Este negocio manda correos a sus clientes? Solo la versión internacional, con Pro o Equipo
+create or replace function public._email_allowed(b businesses)
+returns boolean language sql stable set search_path = public as $$
+  select b.market = 'int' and plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'correo');
+$$;
+
+-- Un correo con forma válida (sin espacios ni caracteres raros), o null si viene vacío
+create or replace function public._clean_email(p text)
+returns text language plpgsql immutable as $$
+declare
+  v text := lower(btrim(coalesce(p, '')));
+begin
+  if v = '' then return null; end if;
+  if char_length(v) > 120 or v !~ '^[a-z0-9._%+''-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$' then
+    raise exception 'CORREO_INVALIDO';
+  end if;
+  return v;
+end;
+$$;
+
+-- Pide a la función send-email que mande al cliente el correo de su cita: 'confirmacion' (al
+-- reservar) o 'recordatorio' (la víspera). Igual que _notify_push: nunca lanza error.
+create or replace function public._notify_email(p_appointment uuid, p_kind text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_url text;
+  v_secret text;
+begin
+  select email_function_url, push_shared_secret into v_url, v_secret from platform_settings where id = 1;
+  if v_url is null or btrim(v_url) = '' then return; end if;
+  perform net.http_post(
+    url := v_url,
+    body := jsonb_build_object('appointment_id', p_appointment, 'kind', p_kind),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', coalesce(v_secret, '')),
+    timeout_milliseconds := 5000
+  );
+exception when others then
+  null;
+end;
+$$;
+
 -- Avisa a la función de moderación de fotos (ver moderate-photo) de que hay una foto nueva que
 -- revisar. Igual que _notify_push: si no está configurada, no pasa nada (la foto queda pendiente;
 -- ver _approve_unmoderated_photos para el respaldo si la función nunca llega a avisar).
@@ -1134,6 +1183,17 @@ begin
   loop
     perform _notify_push(a.business_id, 'customer', a.id, _l(a.lang, 'Recuerda tu cita mañana', 'Reminder: your appointment is tomorrow'),
       _l(a.lang, a.name || ' te espera a las ' || a.hora, a.name || ' is expecting you at ' || a.hora));
+  end loop;
+  -- Y por correo, a los que lo dejaron al reservar (Pro y Equipo de la versión internacional)
+  for a in
+    select ap.id
+    from appointments ap join businesses b on b.id = ap.business_id
+    where ap.status in ('pendiente', 'confirmada') and ap.customer_email is not null
+      and extract(hour from now() at time zone b.timezone) = 18
+      and (ap.starts_at at time zone b.timezone)::date = ((now() at time zone b.timezone)::date + 1)
+      and _email_allowed(b)
+  loop
+    perform _notify_email(a.id, 'recordatorio');
   end loop;
 end;
 $$;
@@ -2012,6 +2072,7 @@ begin
     'deposit_instructions', case when b.deposit_enabled then b.deposit_instructions end,
     'plan', v_plan,
     'hide_brand', b.hide_brand and b.market = 'int' and plan_has(v_plan, 'marca'),
+    'email_reminders', b.market = 'int' and plan_has(v_plan, 'correo'),
     'accepting', true,
     'today', (now() at time zone b.timezone)::date,
     'services', coalesce((
@@ -2482,10 +2543,11 @@ $$;
 drop function if exists public.create_booking(text, uuid[], date, text, text, text, text);
 drop function if exists public.create_booking(text, uuid[], date, text, text, text, text, text);
 drop function if exists public.create_booking(text, uuid[], date, text, text, text, text, text, uuid);
+drop function if exists public.create_booking(text, uuid[], date, text, text, text, text, text, uuid, jsonb);
 create or replace function public.create_booking(
   p_slug text, p_service_ids uuid[], p_date date, p_time text,
   p_name text, p_phone text, p_note text default null, p_code text default null, p_staff uuid default null,
-  p_options jsonb default null)
+  p_options jsonb default null, p_email text default null)
 returns text language plpgsql volatile security definer set search_path = public as $$
 declare
   b businesses;
@@ -2503,6 +2565,7 @@ declare
   v_id uuid;
   v_token text;
   v_services text;
+  v_email text;
 begin
   select * into b from businesses where slug = lower(p_slug);
   if not found then raise exception 'NEGOCIO_NO_EXISTE'; end if;
@@ -2516,6 +2579,8 @@ begin
   if char_length(regexp_replace(v_phone, '\D', '', 'g')) not between 8 and 15 then
     raise exception 'TELEFONO_INVALIDO';
   end if;
+  -- El correo solo se guarda si el negocio manda correos (si no, ni se pide en la web)
+  v_email := case when _email_allowed(b) then _clean_email(p_email) end;
 
   if p_service_ids is null or cardinality(p_service_ids) = 0 or cardinality(p_service_ids) > 10 then
     raise exception 'SERVICIOS_INVALIDOS';
@@ -2559,10 +2624,11 @@ begin
   if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
   begin
     insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone,
-                              customer_note, total, status, source, discount_code, discount, staff_id, usd_rate, lane)
+                              customer_note, total, status, source, discount_code, discount, staff_id, usd_rate, lane,
+                              customer_email)
     values (b.id, v_token, v_start, v_start + make_interval(mins => v_dur), v_name, v_phone,
             nullif(left(btrim(coalesce(p_note, '')), 500), ''), v_total - v_disc, 'pendiente', 'web',
-            v_code, v_disc, v_staff, case when b.usd_prices then b.usd_rate end, v_lane)
+            v_code, v_disc, v_staff, case when b.usd_prices then b.usd_rate end, v_lane, v_email)
     returning id into v_id;
   exception when exclusion_violation then
     raise exception 'TURNO_OCUPADO';
@@ -2579,6 +2645,7 @@ begin
     to_char(v_start at time zone b.timezone, _l(b.lang, 'DD/MM HH12:MI AM', 'MM/DD HH12:MI AM')) || chr(10) ||
     v_services || ' · ' || trim(to_char(v_total - v_disc, 'FM999G999G990')) || ' ' || b.currency || chr(10) ||
     _l(b.lang, 'Tel: ', 'Phone: ') || v_phone);
+  if v_email is not null then perform _notify_email(v_id, 'confirmacion'); end if;
 
   return v_token;
 end;
@@ -4779,7 +4846,7 @@ revoke execute on all functions in schema public from public;
 grant execute on function public.get_public_prices() to anon, authenticated;
 grant execute on function public.get_public_business(text) to anon, authenticated;
 grant execute on function public.get_available_slots(text, date, int, uuid, text, uuid[]) to anon, authenticated;
-grant execute on function public.create_booking(text, uuid[], date, text, text, text, text, text, uuid, jsonb) to anon, authenticated;
+grant execute on function public.create_booking(text, uuid[], date, text, text, text, text, text, uuid, jsonb, text) to anon, authenticated;
 grant execute on function public.check_discount(text, text, uuid[], jsonb) to anon, authenticated;
 grant execute on function public.join_waitlist(text, date, text, text, text) to anon, authenticated;
 grant execute on function public.save_customer_push_subscription(text, text, text, text) to anon, authenticated;
@@ -4907,6 +4974,8 @@ revoke execute on function public._send_trial_nudges() from anon, authenticated;
 revoke execute on function public._move_business_timezone(uuid, text, boolean) from anon, authenticated;
 revoke execute on function public._notify_moderation(uuid, text) from anon, authenticated;
 revoke execute on function public._notify_admin_push(text, text) from anon, authenticated;
+revoke execute on function public._notify_email(uuid, text) from anon, authenticated;
+revoke execute on function public._email_allowed(businesses) from anon, authenticated;
 revoke execute on function public._approve_unmoderated_photos() from anon, authenticated;
 revoke execute on function public._purge_analytics() from anon, authenticated;
 revoke execute on function public._purge_expired_trials() from anon, authenticated;

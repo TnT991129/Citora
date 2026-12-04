@@ -273,7 +273,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
                   ) : k === 'inicio' ? (
                     <>{t('✓ Reservas online, agenda, clientes y WhatsApp')}<br /><span className="text-slate-400">{t('✗ Sin galería, cobros, cupones ni equipo')}</span></>
                   ) : intl ? (
-                    <>{t('✓ Todo lo de Básico')}<br />{t('✓ Galería, opiniones, cobros y estadísticas, cupones, recordatorios y tu web sin la marca de Citora')}<br /><span className="text-slate-400">{t('✗ Sin equipo (una sola agenda)')}</span></>
+                    <>{t('✓ Todo lo de Básico')}<br />{t('✓ Galería, opiniones, cobros y estadísticas, cupones, recordatorios (también por correo) y tu web sin la marca de Citora')}<br /><span className="text-slate-400">{t('✗ Sin equipo (una sola agenda)')}</span></>
                   ) : (
                     <>✓ {includedIn('basico').length} {t('funciones: reservas, agenda, clientes, WhatsApp, cupones…')}<br /><span className="text-slate-400">{t('✗ Sin equipo (una sola agenda)')}</span></>
                   )}

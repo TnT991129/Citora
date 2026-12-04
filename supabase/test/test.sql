@@ -1360,6 +1360,7 @@ do $$ begin
   assert not plan_has('inicio', 'galeria') and not plan_has('inicio', 'finanzas') and not plan_has('inicio', 'empleados')
      and not plan_has('inicio', 'descuentos') and not plan_has('inicio', 'marca'), 'Básico: sin lo de Pro';
   assert plan_has('basico', 'marca') and plan_has('ultra', 'marca'), 'Pro y Equipo: web sin marca';
+  assert not plan_has('inicio', 'correo') and plan_has('basico', 'correo') and plan_has('ultra', 'correo'), 'correos: Pro y Equipo';
   assert (select price_ultra from platform_settings) = 3000 or (select plans_v2 from platform_settings), 'Equipo empieza en 3.000';
 end $$;
 -- Spa Mar (con Ana y Bea) pasa a Solo: su equipo no se ve, las citas van a su agenda y el enlace no sirve
@@ -1619,6 +1620,14 @@ do $$ declare b uuid := (select id from businesses where slug = 'nails-miami'); 
   assert (select paid_until from businesses where id = b) > now() + interval '55 days', 'dos meses pagados';
   assert (select status from online_orders where provider_order_id = 'PEDIDO-1') = 'pagada', 'pedido pagado';
 end $$;
+-- Correos a los clientes: solo la versión internacional con Pro o Equipo, y con un correo válido
+do $$ begin
+  assert _email_allowed((select x from businesses x where slug = 'nails-miami')), 'Equipo internacional: manda correos';
+  assert not _email_allowed((select x from businesses x where slug = 'barberia-leo')), 'Cuba: sin correos';
+  assert _clean_email('  Ana.Paz@Mail.COM ') = 'ana.paz@mail.com' and _clean_email('') is null and _clean_email(null) is null, 'correo limpio';
+end $$;
+select expect_error($$select _clean_email('ana@')$$, 'CORREO_INVALIDO');
+select expect_error($$select _clean_email('ana pérez@mail.com')$$, 'CORREO_INVALIDO');
 set role authenticated;
 -- El dueño no puede pasarse a la versión de Cuba (ni cambiando su negocio a mano)
 update businesses set market = 'cu', name = 'Nails Miami Beach' where slug = 'nails-miami';

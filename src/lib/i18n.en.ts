@@ -2087,7 +2087,7 @@ export const EN: Record<string, string> = {
   "✓ Reservas online, agenda, clientes y WhatsApp": "✓ Online booking, calendar, clients and WhatsApp",
   "✗ Sin galería, cobros, cupones ni equipo": "✗ No gallery, payments, coupons or team",
   "✓ Todo lo de Básico": "✓ Everything in Basic",
-  "✓ Galería, opiniones, cobros y estadísticas, cupones, recordatorios y tu web sin la marca de Citora": "✓ Gallery, reviews, payments and statistics, coupons, reminders and your website without Citora branding",
+  "✓ Galería, opiniones, cobros y estadísticas, cupones, recordatorios (también por correo) y tu web sin la marca de Citora": "✓ Gallery, reviews, payments and statistics, coupons, reminders (also by email) and your website without Citora branding",
   "Ahora atiendes a {n} clientes a la vez. Con {plan}, solo se puede reservar 1 cliente por turno. Si vuelves a Equipo, recuperas los {n}.": "You now serve {n} clients at a time. With {plan}, only 1 client can book per time slot. If you go back to Team, you get the {n} back.",
   "Tienes {people} en tu equipo. Con {plan}, tu equipo deja de verse en tu página y no recibe citas nuevas (todas van a tu agenda). No se borra nada: si vuelves a Equipo, aparece otra vez.": "You have {people} on your team. With {plan}, your team is no longer shown on your page and doesn't get new appointments (they all go to your calendar). Nothing is deleted: if you go back to Team, it shows up again.",
   "Con Básico no tendrás galería, opiniones, cobros y estadísticas, cupones, lista de espera, recordatorios ni respaldo. No se borra nada: si pasas a Pro, vuelve todo.": "With Basic you won't have gallery, reviews, payments and statistics, coupons, waitlist, reminders or backup. Nothing is deleted: if you switch to Pro, it all comes back.",
@@ -2095,4 +2095,11 @@ export const EN: Record<string, string> = {
   "Tu web vuelve a mostrar «Reservas con Citora»": "Your website shows \"Bookings by Citora\" again",
   "Quita «Reservas con Citora» del pie de tu web, para que se vea 100 % tuya.": "Remove \"Bookings by Citora\" from the footer of your website, so it looks 100% yours.",
   "Incluido en los planes Pro y Equipo.": "Included in the Pro and Team plans.",
+  // ----- Correos a los clientes (Pro y Equipo, internacional) -----
+  "Confirmación y recordatorio por correo a tus clientes": "Email confirmation and reminder for your clients",
+  "Revisa tu correo: parece que no está bien escrito.": "Check your email: it doesn't look right.",
+  "Tu correo (opcional)": "Your email (optional)",
+  "Te mandamos la confirmación y un recordatorio el día antes.": "We'll send you a confirmation and a reminder the day before.",
+  "Correo": "Email",
+  "Recordatorios por WhatsApp y por correo": "Reminders by WhatsApp and email",
 }

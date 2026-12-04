@@ -198,7 +198,7 @@ export function Privacy() {
         <p>This page explains what data Citora stores, why, who helps us store it, how long we keep it and how you can see or delete it.</p>
 
         <H>If you book an appointment</H>
-        <p>The business receives your name, your phone number and, if you write one, a note for your appointment. It uses them to serve you, contact you (for example by WhatsApp) and keep its own client records. If the business asks for a deposit, it also receives the screenshot of the payment you upload. Your data is not sold or used to advertise other businesses. To see, correct or delete your data, contact the business; if it doesn't answer, write to us at {mail}.</p>
+        <p>The business receives your name, your phone number and, if you write one, a note for your appointment. It uses them to serve you, contact you (for example by WhatsApp) and keep its own client records. If the business asks for a deposit, it also receives the screenshot of the payment you upload.{IS_INT && ' If you leave your email when booking, we use it only to send you the confirmation and the reminder of that appointment, on behalf of the business.'} Your data is not sold or used to advertise other businesses. To see, correct or delete your data, contact the business; if it doesn't answer, write to us at {mail}.</p>
 
         <H>If you have a business on Citora</H>
         <p>We store your email and password (encrypted), the details of your business (name, phone number, address, services, prices, hours, photos), your team members, appointments, clients, income and expenses, and your payments to Citora. We use them only to make your app work, to contact you about your account and to improve Citora.</p>
@@ -220,6 +220,7 @@ export function Privacy() {
           <li><b>Supabase</b>: database, accounts and file storage.</li>
           <li><b>GitHub Pages</b>: delivers the website.</li>
           {IS_INT && <li><b>PayPal</b>: processes payments.</li>}
+          {IS_INT && <li><b>Resend</b>: sends appointment confirmation and reminder emails.</li>}
           <li><b>Sightengine</b>: automatically reviews gallery photos to block inappropriate content.</li>
           <li><b>Sentry</b>: receives technical error reports so we can fix failures.</li>
           <li><b>Google Fonts</b>: provides the fonts of the website.</li>
@@ -255,7 +256,7 @@ export function Privacy() {
       <p>Esta página explica qué datos guarda Citora, para qué, quién nos ayuda a guardarlos, cuánto tiempo los conservamos y cómo puedes verlos o borrarlos.</p>
 
       <H>Si reservas una cita</H>
-      <p>El negocio recibe tu nombre, tu teléfono y, si la escribes, una nota para tu cita. Los usa para atenderte, contactarte (por ejemplo, por WhatsApp) y llevar su propio registro de clientes. Si el negocio pide un depósito, también recibe la captura del pago que subas. Tus datos no se venden ni se usan para anunciarte otros negocios. Para ver, corregir o borrar tus datos, habla con el negocio; si no te responde, escríbenos a {mail}.</p>
+      <p>El negocio recibe tu nombre, tu teléfono y, si la escribes, una nota para tu cita. Los usa para atenderte, contactarte (por ejemplo, por WhatsApp) y llevar su propio registro de clientes. Si el negocio pide un depósito, también recibe la captura del pago que subas.{IS_INT && ' Si dejas tu correo al reservar, lo usamos solo para mandarte la confirmación y el recordatorio de esa cita, en nombre del negocio.'} Tus datos no se venden ni se usan para anunciarte otros negocios. Para ver, corregir o borrar tus datos, habla con el negocio; si no te responde, escríbenos a {mail}.</p>
 
       <H>Si tienes un negocio en Citora</H>
       <p>Guardamos tu correo y tu contraseña (cifrada), los datos de tu negocio (nombre, teléfono, dirección, servicios, precios, horario, fotos), las personas de tu equipo, las citas, los clientes, los ingresos y gastos, y tus pagos a Citora. Los usamos solo para que tu app funcione, para escribirte sobre tu cuenta y para mejorar Citora.</p>
@@ -277,6 +278,7 @@ export function Privacy() {
         <li><b>Supabase</b>: base de datos, cuentas y archivos.</li>
         <li><b>GitHub Pages</b>: entrega la web.</li>
         {IS_INT && <li><b>PayPal</b>: procesa los pagos.</li>}
+        {IS_INT && <li><b>Resend</b>: envía los correos de confirmación y recordatorio de las citas.</li>}
         <li><b>Sightengine</b>: revisa automáticamente las fotos de la galería para bloquear contenido inapropiado.</li>
         <li><b>Sentry</b>: recibe informes técnicos de errores para poder arreglar fallos.</li>
         <li><b>Google Fonts</b>: da los tipos de letra de la web.</li>

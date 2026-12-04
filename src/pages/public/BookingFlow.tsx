@@ -30,7 +30,7 @@ export default function BookingFlow() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const { business } = usePublicBusiness(slug)
-  const saved = load<{ name: string; phone: string }>('citora:cliente', { name: '', phone: '' })
+  const saved = load<{ name: string; phone: string; email?: string }>('citora:cliente', { name: '', phone: '' })
 
   const [step, setStep] = useState(0)
   // ?s=<id>: viene de tocar un servicio en la web del negocio
@@ -42,6 +42,9 @@ export default function BookingFlow() {
   const [name, setName] = useState(saved.name)
   const [phone, setPhone] = useState(saved.phone)
   const [note, setNote] = useState('')
+  // Correo (opcional) para la confirmación y el recordatorio: solo si el negocio los manda
+  const askEmail = IS_INT && !!business?.email_reminders
+  const [email, setEmail] = useState(saved.email ?? '')
   const [accepted, setAccepted] = useState(false)
   // ?p=<id>: viene de tocar a una persona del equipo en la web del negocio
   const [staffId, setStaffId] = useState<string | null>(() => params.get('p'))
@@ -122,6 +125,9 @@ export default function BookingFlow() {
     if (cur === 'datos') {
       if (name.trim().length < 2) return setError(t('Escribe tu nombre.'))
       if (phone.replace(/\D/g, '').length < 8) return setError(t('Escribe tu teléfono (al menos 8 dígitos).'))
+      if (askEmail && email.trim() && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-zA-Z]{2,}$/.test(email.trim())) {
+        return setError(t('Revisa tu correo: parece que no está bien escrito.'))
+      }
     }
     go(step + 1)
   }
@@ -130,7 +136,7 @@ export default function BookingFlow() {
     if (!accepted) return setError(t('Acepta las condiciones para continuar.'))
     setBusy(true)
     setError(null)
-    save('citora:cliente', { name: name.trim(), phone: phone.trim() })
+    save('citora:cliente', { name: name.trim(), phone: phone.trim(), email: email.trim() })
     const { data, error } = await supabase.rpc('create_booking', {
       p_slug: business.slug,
       p_service_ids: chosen.map((s) => s.id),
@@ -142,6 +148,7 @@ export default function BookingFlow() {
       p_code: coupon?.code || null,
       p_staff: person?.id ?? null,
       p_options: optionsFor(selected, choice),
+      ...(askEmail && email.trim() ? { p_email: email.trim() } : {}),
     })
     setBusy(false)
     if (error) {
@@ -251,6 +258,11 @@ export default function BookingFlow() {
             <Field label={t('Tu teléfono (WhatsApp)')} hint={t('El negocio te escribirá aquí si hace falta.')}>
               <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={IS_INT ? '1 305 555 1234' : '53 5555 5555'} />
             </Field>
+            {askEmail && (
+              <Field label={t('Tu correo (opcional)')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')}>
+                <input className="input" type="email" inputMode="email" autoComplete="email" value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} placeholder="name@email.com" />
+              </Field>
+            )}
             <Field label={t('Nota para el negocio (opcional)')}>
               <textarea className="input min-h-[90px]" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Algo que debamos saber')} />
             </Field>
@@ -265,6 +277,7 @@ export default function BookingFlow() {
               {team.length > 0 && <Row label={t('Con')} value={withTeam ? person?.name || t('Cualquiera disponible') : ownerName} />}
               <Row label={t('Nombre')} value={name} />
               <Row label={t('Teléfono')} value={phone} />
+              {askEmail && email.trim() && <Row label={t('Correo')} value={<span className="break-all">{email.trim()}</span>} />}
               <div className="border-t border-slate-100 pt-3">
                 {chosen.map((s) => (
                   <div key={s.id} className="flex justify-between gap-3 py-1 text-slate-700">
@@ -451,7 +464,8 @@ function WaitlistForm({ slug, date, name: initialName, phone: initialPhone }: { 
     if (phone.replace(/\D/g, '').length < 8) return setError(t('Escribe tu teléfono (al menos 8 dígitos).'))
     setBusy(true)
     setError(null)
-    save('citora:cliente', { name: name.trim(), phone: phone.trim() })
+    // (sin perder el correo que dejó en otra reserva)
+    save('citora:cliente', { ...load<{ email?: string }>('citora:cliente', {}), name: name.trim(), phone: phone.trim() })
     const { error } = await supabase.rpc('join_waitlist', { p_slug: slug, p_date: date, p_name: name.trim(), p_phone: phone.trim(), p_note: note.trim() || null })
     setBusy(false)
     if (error) return setError(errorMessage(error))

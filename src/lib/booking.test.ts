@@ -136,6 +136,10 @@ describe('planes Solo y Equipo', () => {
     expect(hasModule('basico', 'marca') && hasModule('ultra', 'marca')).toBe(true)
     expect(includedIn('basico', false)).not.toContain('marca')
     expect(includedIn('basico', true)).toContain('marca')
+    // Correos a los clientes: Pro y Equipo, solo en la versión internacional
+    expect(hasModule('inicio', 'correo')).toBe(false)
+    expect(includedIn('basico', true)).toContain('correo')
+    expect(includedIn('ultra', false)).not.toContain('correo')
   })
 })
 

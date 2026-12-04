@@ -360,6 +360,8 @@ export interface PublicBusiness {
   plan?: PlanKey
   /** Pro o Equipo (internacional) con la marca de Citora quitada de su web */
   hide_brand?: boolean
+  /** Pro o Equipo (internacional): se pide el correo al reservar para mandar confirmación y recordatorio */
+  email_reminders?: boolean
   today?: string
   services?: PublicService[]
   schedule?: { weekday: number; is_open: boolean }[]

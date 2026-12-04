@@ -17,6 +17,7 @@ export const MODULES = {
   recordatorios: { name: t('Recordatorios por WhatsApp'), ready: true },
   respaldo: { name: t('Respaldo de datos (Excel)'), ready: true },
   marca: { name: t('Tu web sin la marca de Citora'), ready: true },
+  correo: { name: t('Confirmación y recordatorio por correo a tus clientes'), ready: true },
   empleados: { name: t('Varios profesionales'), ready: true },
   sucursales: { name: t('Sucursales'), ready: false },
 } as const
@@ -81,9 +82,9 @@ export function hasModule(plan: PlanKey | null | undefined, module: ModuleKey): 
   return module !== 'empleados' || plan === 'ultra'
 }
 
-/** Lo que incluye un plan concreto. La web sin marca solo existe en la versión internacional */
+/** Lo que incluye un plan concreto. La web sin marca y los correos solo existen en la versión internacional */
 export function includedIn(plan: PaidPlan, intl: boolean = IS_INT): ModuleKey[] {
-  return INCLUDED.filter((m) => hasModule(plan, m) && (intl || m !== 'marca'))
+  return INCLUDED.filter((m) => hasModule(plan, m) && (intl || (m !== 'marca' && m !== 'correo')))
 }
 
 /** El plan más barato de esta versión que incluye el módulo (para decir "está en el plan Pro") */
