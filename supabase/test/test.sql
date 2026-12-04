@@ -1957,7 +1957,7 @@ reset role;
 do $$ begin
   assert _thousands(500) = '500' and _thousands(1500) = '1.500' and _thousands(150000) = '150.000', 'miles con punto';
   assert _plans_push_line('cu', 'es') like 'Planes: Solo % CUP/mes · Equipo % CUP/mes.', 'planes en CUP: ' || _plans_push_line('cu', 'es');
-  assert _plans_push_line('int', 'en') like 'Plans: Solo $%/mo · Team $%/mo.', 'planes en USD, en inglés: ' || _plans_push_line('int', 'en');
+  assert _plans_push_line('int', 'en') like 'Plans: Basic $% · Pro $% · Team $%/mo.', 'planes en USD, en inglés: ' || _plans_push_line('int', 'en');
   assert _plans_push_line('int', 'es') like '% USD/mes%', 'planes en USD, en español';
 end $$;
 insert into auth.users (id, email) values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'empujon@test.com');
