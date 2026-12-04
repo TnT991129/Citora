@@ -10,8 +10,5 @@ export const LEGAL_UPDATED = '2026-12-04'
 /** Días para pedir la devolución del primer pago (versión internacional) */
 export const REFUND_DAYS = 7
 
-/** Meses que se guardan los datos de un negocio que pagó y dejó de pagar, antes de poder borrarlos */
-export const KEEP_DATA_MONTHS = 12
-
 /** Días tras el fin de la prueba en que se borra un negocio que nunca pagó (ver _purge_expired_trials) */
 export const TRIAL_PURGE_DAYS = 5

@@ -9,7 +9,7 @@ import { CitoraLogo } from '../components/ui'
 import { setBrandColor } from '../lib/brand'
 import { IS_EN, t } from '../lib/i18n'
 import { IS_INT } from '../lib/market'
-import { KEEP_DATA_MONTHS, LEGAL_UPDATED, REFUND_DAYS, SUPPORT_EMAIL, TRIAL_PURGE_DAYS } from '../lib/legal'
+import { LEGAL_UPDATED, REFUND_DAYS, SUPPORT_EMAIL, TRIAL_PURGE_DAYS } from '../lib/legal'
 
 const updated = new Date(`${LEGAL_UPDATED}T12:00:00`).toLocaleDateString(IS_EN ? 'en-US' : 'es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
 const mail = <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-brand underline">{SUPPORT_EMAIL}</a>
@@ -230,7 +230,7 @@ export function Privacy() {
         <H>How long we keep data</H>
         <Ul>
           <li>Free trials that end without payment: the business and all its data are deleted {TRIAL_PURGE_DAYS} days after the trial ends.</li>
-          <li>Businesses that paid and stop paying: we keep their data at least {KEEP_DATA_MONTHS} months after the last paid period, so everything is there if they come back. After that, it may be deleted.</li>
+          <li>Businesses that have paid at least once: their data is not deleted even if they stop paying, so everything is there if they come back. It is only deleted if the owner deletes the account or asks us to delete it.</li>
           <li>If you delete your account, your business and all its data are deleted at once and cannot be recovered.</li>
           <li>Payment records may be kept longer when needed for accounting or legal obligations.</li>
         </Ul>
@@ -287,7 +287,7 @@ export function Privacy() {
       <H>Cuánto tiempo guardamos los datos</H>
       <Ul>
         <li>Pruebas gratis que terminan sin pagar: el negocio y todos sus datos se borran {TRIAL_PURGE_DAYS} días después de terminar la prueba.</li>
-        <li>Negocios que pagaron y dejan de pagar: guardamos sus datos al menos {KEEP_DATA_MONTHS} meses después del último período pagado, para que lo encuentren todo si vuelven. Después pueden borrarse.</li>
+        <li>Negocios que pagaron alguna vez: sus datos no se borran aunque dejen de pagar, para que lo encuentren todo si vuelven. Solo se borran si el dueño borra su cuenta o nos pide borrarlos.</li>
         <li>Si borras tu cuenta, tu negocio y todos sus datos se borran en el momento y no se pueden recuperar.</li>
         <li>Los registros de pagos pueden guardarse más tiempo cuando lo exijan la contabilidad o la ley.</li>
       </Ul>
