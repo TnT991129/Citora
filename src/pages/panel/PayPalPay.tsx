@@ -119,9 +119,11 @@ export function PayPalPay({ clientId, plan, months, onPaid }: {
     <div className="space-y-3">
       {!ready && !error && <PageLoader />}
       {busy && <Alert kind="info">{t('Confirmando tu pago con PayPal… no cierres esta pantalla.')}</Alert>}
-      {/* PayPal pinta aquí sus botones. "color-scheme: light" evita que, en modo oscuro, el navegador
-          les ponga una franja blanca detrás (pasa con los iframes que no siguen el modo de la página) */}
-      <div ref={box} style={{ colorScheme: 'light' }} className={`mx-auto w-full max-w-md ${busy ? 'pointer-events-none opacity-50' : ''}`} />
+      {/* PayPal pinta aquí sus botones y su formulario de tarjeta, siempre pensados para fondo blanco:
+          por eso el fondo es blanco también en modo oscuro (con estilo directo, porque en modo oscuro
+          la clase bg-white se vuelve azul oscuro). Sin él, en modo oscuro no se leen «Billing address»,
+          la X de cerrar ni el aviso de edad. "color-scheme: light" mantiene el formulario en modo claro */}
+      <div ref={box} style={{ colorScheme: 'light', backgroundColor: '#ffffff' }} className={`mx-auto w-full max-w-md rounded-2xl p-3 ${busy ? 'pointer-events-none opacity-50' : ''}`} />
       {error && <Alert>{error}</Alert>}
     </div>
   )
