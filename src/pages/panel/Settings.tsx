@@ -182,6 +182,7 @@ export default function Settings() {
       <WaBusinessSetting />
 
       {IS_INT && <HideBrandSetting />}
+      {IS_INT && <RequireEmailSetting />}
 
       <section className="card">
         <h2 className="font-bold">{tx('Cuenta')}</h2>
@@ -220,6 +221,41 @@ function HideBrandSetting() {
           <p className="mt-1 text-sm text-slate-500">{tx('Quita «Reservas con Citora» del pie de tu web, para que se vea 100 % tuya.')}</p>
         </div>
         {allowed && <Toggle checked={on} onChange={toggle} label={tx('Tu web sin la marca de Citora')} />}
+      </div>
+      {!allowed && (
+        <p className="mt-2 text-sm text-slate-600">
+          {tx('Incluido en los planes Pro y Equipo.')}{' '}
+          <Link to={link('plan')} className="font-semibold text-brand underline">{tx('Ver planes')}</Link>
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** Pro y Equipo (internacional): pedir el correo como obligatorio al reservar (businesses.require_email).
+    Por defecto es opcional: cada campo obligatorio hace que alguien deje la reserva a medias */
+function RequireEmailSetting() {
+  const { business, status, reloadBusiness, link } = usePanel()
+  const allowed = hasModule(status.effective_plan, 'correo')
+  const [on, setOn] = useState(Boolean(business.require_email))
+  const toggle = async (v: boolean) => {
+    setOn(v)
+    const { error } = await supabase.from('businesses').update({ require_email: v }).eq('id', business.id)
+    if (error) {
+      setOn(!v)
+      return flash(errorMessage(error))
+    }
+    await reloadBusiness()
+    flash(v ? tx('Ahora el correo es obligatorio al reservar') : tx('Ahora el correo es opcional al reservar'))
+  }
+  return (
+    <section className="card">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-bold">{tx('Pedir el correo obligatorio')}</h2>
+          <p className="mt-1 text-sm text-slate-500">{tx('Tus clientes reciben por correo la confirmación y un recordatorio el día antes. Si lo haces obligatorio, todos lo recibirán, pero algunos pueden dejar la reserva a medias: actívalo si tienes muchas ausencias.')}</p>
+        </div>
+        {allowed && <Toggle checked={on} onChange={toggle} label={tx('Pedir el correo obligatorio')} />}
       </div>
       {!allowed && (
         <p className="mt-2 text-sm text-slate-600">

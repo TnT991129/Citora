@@ -100,6 +100,7 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
 
         <div className="text-sm">
           <p><span className="text-slate-500">{t('Teléfono:')}</span> <a href={`tel:+${a.customer_phone}`} className="font-semibold">{a.customer_phone || '—'}</a></p>
+          {a.customer_email && <p className="mt-1"><span className="text-slate-500">{t('Correo:')}</span> <a href={`mailto:${a.customer_email}`} className="break-all font-semibold">{a.customer_email}</a></p>}
           {a.customer_note && <p className="mt-1"><span className="text-slate-500">{t('Nota del cliente:')}</span> {a.customer_note}</p>}
           <p className="mt-1 text-xs text-slate-400">{a.source === 'web' ? t('Reservó desde la web') : t('Cita añadida por ti')}{a.cancelled_by ? t(' · cancelada por {v}', { v: a.cancelled_by === 'cliente' ? t('el cliente') : 'ti' }) : ''}</p>
         </div>

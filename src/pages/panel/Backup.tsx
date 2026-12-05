@@ -65,9 +65,9 @@ async function allAppointments(): Promise<Appointment[]> {
 
 function appointmentsCsv(list: Appointment[], b: Business): string {
   return toCsv([
-    [t('Fecha'), t('Hora'), t('Cliente'), t('Teléfono'), t('Servicios'), t('Total'), t('Descuento'), t('Cupón'), t('Cobrado'), t('Forma de pago'), t('Propina'), t('Debe'), t('Estado'), t('Origen'), t('Nota del cliente'), t('Nota interna'), t('Reservada el')],
+    [t('Fecha'), t('Hora'), t('Cliente'), t('Teléfono'), t('Correo'), t('Servicios'), t('Total'), t('Descuento'), t('Cupón'), t('Cobrado'), t('Forma de pago'), t('Propina'), t('Debe'), t('Estado'), t('Origen'), t('Nota del cliente'), t('Nota interna'), t('Reservada el')],
     ...list.map((a) => [
-      dateKey(a.starts_at, b.timezone), timeOf(a.starts_at, b.timezone), a.customer_name, a.customer_phone,
+      dateKey(a.starts_at, b.timezone), timeOf(a.starts_at, b.timezone), a.customer_name, a.customer_phone, a.customer_email || '',
       (a.appointment_services || []).map((s) => s.name).join(', '), num(a.total), num(a.discount), a.discount_code,
       hasPayment(a) ? num(a.paid_amount) : '', a.pay_method ? payMethodLabel(a.pay_method) : '', num(a.tip), num(owed(a)),
       STATUS[a.status] || a.status, a.source === 'web' ? 'Web' : 'Manual', a.customer_note, a.internal_note,

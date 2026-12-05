@@ -44,6 +44,7 @@ export default function BookingFlow() {
   const [note, setNote] = useState('')
   // Correo (opcional) para la confirmación y el recordatorio: solo si el negocio los manda
   const askEmail = IS_INT && !!business?.email_reminders
+  const needEmail = askEmail && !!business?.email_required
   const [email, setEmail] = useState(saved.email ?? '')
   const [accepted, setAccepted] = useState(false)
   // ?p=<id>: viene de tocar a una persona del equipo en la web del negocio
@@ -125,6 +126,7 @@ export default function BookingFlow() {
     if (cur === 'datos') {
       if (name.trim().length < 2) return setError(t('Escribe tu nombre.'))
       if (phone.replace(/\D/g, '').length < 8) return setError(t('Escribe tu teléfono (al menos 8 dígitos).'))
+      if (needEmail && !email.trim()) return setError(t('Escribe tu correo: este negocio te manda por correo la confirmación de tu cita.'))
       if (askEmail && email.trim() && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-zA-Z]{2,}$/.test(email.trim())) {
         return setError(t('Revisa tu correo: parece que no está bien escrito.'))
       }
@@ -259,7 +261,7 @@ export default function BookingFlow() {
               <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={IS_INT ? '1 305 555 1234' : '53 5555 5555'} />
             </Field>
             {askEmail && (
-              <Field label={t('Tu correo (opcional)')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')}>
+              <Field label={needEmail ? t('Tu correo') : t('Tu correo, para recibir la confirmación')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')}>
                 <input className="input" type="email" inputMode="email" autoComplete="email" value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} placeholder="name@email.com" />
               </Field>
             )}

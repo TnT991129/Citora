@@ -40,6 +40,8 @@ export interface Business {
   deposit_enabled: boolean
   /** Quitar «Reservas con Citora» de su web (solo cuenta con Pro o Equipo, en la internacional) */
   hide_brand?: boolean
+  /** Pedir el correo como obligatorio al reservar (solo cuenta si el plan manda correos) */
+  require_email?: boolean
   deposit_amount: number | null
   deposit_instructions: string | null
   /** Horas que tiene el cliente para subir la captura del depósito; si no, la cita se cancela sola. Null: no se cancela. */
@@ -131,6 +133,8 @@ export interface Appointment {
   ends_at: string
   customer_name: string
   customer_phone: string
+  /** Correo que dejó al reservar (Pro y Equipo, internacional) */
+  customer_email?: string | null
   customer_note: string | null
   total: number
   usd_rate: number | null
@@ -362,6 +366,8 @@ export interface PublicBusiness {
   hide_brand?: boolean
   /** Pro o Equipo (internacional): se pide el correo al reservar para mandar confirmación y recordatorio */
   email_reminders?: boolean
+  /** El negocio pide el correo como obligatorio (businesses.require_email) */
+  email_required?: boolean
   today?: string
   services?: PublicService[]
   schedule?: { weekday: number; is_open: boolean }[]
@@ -406,6 +412,8 @@ export interface Review {
 export interface CustomerSummary {
   phone: string
   name: string
+  /** Último correo que dejó al reservar (Pro y Equipo, internacional) */
+  email?: string | null
   bookings: number
   visits: number
   no_shows: number

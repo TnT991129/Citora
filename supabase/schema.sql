@@ -683,6 +683,8 @@ alter table public.businesses add column if not exists hide_brand boolean not nu
 -- Correo del cliente (opcional) para mandarle la confirmación y el recordatorio de su cita. Solo se
 -- guarda en negocios de la versión internacional con Pro o Equipo (ver _email_allowed y _notify_email)
 alter table public.appointments add column if not exists customer_email text;
+-- El negocio puede pedir el correo como obligatorio al reservar (Ajustes; por defecto, opcional)
+alter table public.businesses add column if not exists require_email boolean not null default false;
 -- Dirección de la función que envía los correos (supabase/functions/send-email). Vacía = no se envían.
 -- La primera vez se deduce de la de los avisos push (las dos funciones están en el mismo proyecto)
 alter table public.platform_settings add column if not exists email_function_url text;
@@ -2073,6 +2075,7 @@ begin
     'plan', v_plan,
     'hide_brand', b.hide_brand and b.market = 'int' and plan_has(v_plan, 'marca'),
     'email_reminders', b.market = 'int' and plan_has(v_plan, 'correo'),
+    'email_required', b.market = 'int' and plan_has(v_plan, 'correo') and b.require_email,
     'accepting', true,
     'today', (now() at time zone b.timezone)::date,
     'services', coalesce((
@@ -2581,6 +2584,7 @@ begin
   end if;
   -- El correo solo se guarda si el negocio manda correos (si no, ni se pide en la web)
   v_email := case when _email_allowed(b) then _clean_email(p_email) end;
+  if v_email is null and b.require_email and _email_allowed(b) then raise exception 'FALTA_CORREO'; end if;
 
   if p_service_ids is null or cardinality(p_service_ids) = 0 or cardinality(p_service_ids) > 10 then
     raise exception 'SERVICIOS_INVALIDOS';
@@ -3613,6 +3617,7 @@ begin
         jsonb_build_object(
           'phone', a.customer_phone,
           'name', (array_agg(a.customer_name order by a.created_at desc))[1],
+          'email', (array_agg(a.customer_email order by a.created_at desc) filter (where a.customer_email is not null))[1],
           'bookings', count(*) filter (where a.status <> 'cancelada'),
           'visits', count(*) filter (where _appt_done(a.status, a.ends_at)),
           'no_shows', count(*) filter (where a.status = 'no_asistio'),

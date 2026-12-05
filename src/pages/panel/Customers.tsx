@@ -232,6 +232,7 @@ function CustomerModal({ customer: c, business, onClose, onSaved }: {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <a href={`tel:+${c.phone}`} className="font-mono text-slate-700">+{c.phone}</a>
+          {c.email && <a href={`mailto:${c.email}`} className="break-all text-sm text-slate-600 underline">{c.email}</a>}
           <LinkButton href={waLink(c.phone, tx('Hola {first}, te escribo de {name}. ', { first: first, name: business.name }))} variant="whatsapp" size="sm" newTab>
             <WhatsAppIcon className="h-4 w-4" /> WhatsApp
           </LinkButton>

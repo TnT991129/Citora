@@ -2098,8 +2098,15 @@ export const EN: Record<string, string> = {
   // ----- Correos a los clientes (Pro y Equipo, internacional) -----
   "Confirmación y recordatorio por correo a tus clientes": "Email confirmation and reminder for your clients",
   "Revisa tu correo: parece que no está bien escrito.": "Check your email: it doesn't look right.",
-  "Tu correo (opcional)": "Your email (optional)",
   "Te mandamos la confirmación y un recordatorio el día antes.": "We'll send you a confirmation and a reminder the day before.",
   "Correo": "Email",
   "Recordatorios por WhatsApp y por correo": "Reminders by WhatsApp and email",
+  "Escribe tu correo: este negocio te manda por correo la confirmación de tu cita.": "Enter your email: this business sends your appointment confirmation by email.",
+  "Tu correo": "Your email",
+  "Tu correo, para recibir la confirmación": "Your email, to get the confirmation",
+  "Correo:": "Email:",
+  "Pedir el correo obligatorio": "Make email required",
+  "Ahora el correo es obligatorio al reservar": "Email is now required when booking",
+  "Ahora el correo es opcional al reservar": "Email is now optional when booking",
+  "Tus clientes reciben por correo la confirmación y un recordatorio el día antes. Si lo haces obligatorio, todos lo recibirán, pero algunos pueden dejar la reserva a medias: actívalo si tienes muchas ausencias.": "Your clients get the confirmation and a reminder the day before by email. If you make it required, everyone will get them, but some people may abandon the booking: turn it on if you have many no-shows.",
 }
