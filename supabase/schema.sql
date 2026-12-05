@@ -56,6 +56,12 @@ alter table public.platform_settings add column if not exists price_int_ultra nu
   check (price_int_ultra >= 0);
 alter table public.platform_settings add column if not exists paypal_client_id text not null default ''
   check (paypal_client_id ~ '^[A-Za-z0-9_-]*$');
+-- Modo de pruebas de PayPal (sandbox, dinero falso) para UN negocio: el de este código usa la app de
+-- pruebas de PayPal en el depósito; todos los demás, PayPal real. Vacío = apagado. (La clave secreta de
+-- pruebas va en la función: PAYPAL_SANDBOX_SECRET.)
+alter table public.platform_settings add column if not exists paypal_sandbox_client_id text not null default ''
+  check (paypal_sandbox_client_id ~ '^[A-Za-z0-9_-]*$');
+alter table public.platform_settings add column if not exists paypal_sandbox_code text not null default '';
 
 -- Tres planes en la versión internacional (diciembre de 2026). En la base de datos:
 --   'inicio' = Básico (solo internacional): reservas, agenda, WhatsApp, clientes y complementos
@@ -1111,6 +1117,21 @@ returns boolean language sql stable set search_path = public as $$
     and plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'deposito');
 $$;
 
+-- ¿Este negocio usa PayPal de pruebas? (ver platform_settings.paypal_sandbox_code)
+create or replace function public._paypal_sandbox(b businesses)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from platform_settings
+                 where id = 1 and btrim(paypal_sandbox_code) <> '' and btrim(paypal_sandbox_client_id) <> ''
+                   and upper(btrim(paypal_sandbox_code)) = upper(b.code));
+$$;
+
+-- La app de PayPal con la que se pagan los depósitos de este negocio (la de pruebas o la real)
+create or replace function public._paypal_client_id(b businesses)
+returns text language sql stable security definer set search_path = public as $$
+  select nullif(btrim(case when _paypal_sandbox(b) then paypal_sandbox_client_id else paypal_client_id end), '')
+  from platform_settings where id = 1;
+$$;
+
 -- Avisa a la función de moderación de fotos (ver moderate-photo) de que hay una foto nueva que
 -- revisar. Igual que _notify_push: si no está configurada, no pasa nada (la foto queda pendiente;
 -- ver _approve_unmoderated_photos para el respaldo si la función nunca llega a avisar).
@@ -2110,8 +2131,7 @@ begin
     'deposit_online', _deposit_online(b),
     -- Para los botones de PayPal al reservar: a quién va el depósito y la app de Citora en PayPal
     'deposit_paypal', case when _deposit_online(b) then b.deposit_paypal end,
-    'paypal_client_id', case when _deposit_online(b)
-                             then (select nullif(btrim(paypal_client_id), '') from platform_settings where id = 1) end,
+    'paypal_client_id', case when _deposit_online(b) then _paypal_client_id(b) end,
     'accepting', true,
     'today', (now() at time zone b.timezone)::date,
     'services', coalesce((
@@ -2720,7 +2740,7 @@ begin
     end if;
   end if;
   if a.deposit_paid_at is null and not _deposit_online(b) then raise exception 'PAGO_NO_DISPONIBLE'; end if;
-  return jsonb_build_object('appointment_id', a.id, 'paid', a.deposit_paid_at is not null,
+  return jsonb_build_object('appointment_id', a.id, 'paid', a.deposit_paid_at is not null, 'sandbox', _paypal_sandbox(b),
     'payee', b.deposit_paypal, 'amount', b.deposit_amount, 'currency', b.currency,
     'business', b.name, 'lang', b.lang,
     'day', to_char(a.starts_at at time zone b.timezone, _l(b.lang, 'DD/MM HH12:MI AM', 'MM/DD HH12:MI AM')));
@@ -2886,8 +2906,7 @@ returns jsonb language sql stable security definer set search_path = public as $
        'paid', a.deposit_paid_at is not null, 'paid_amount', a.deposit_paid_amount,
        -- Pago con tarjeta o PayPal: el correo de PayPal del negocio y la app de Citora en PayPal
        'paypal', case when _deposit_online(b) and a.deposit_paid_at is null then b.deposit_paypal end,
-       'paypal_client_id', case when _deposit_online(b) and a.deposit_paid_at is null
-                                then (select nullif(btrim(paypal_client_id), '') from platform_settings where id = 1) end,
+       'paypal_client_id', case when _deposit_online(b) and a.deposit_paid_at is null then _paypal_client_id(b) end,
        'deadline', case when b.deposit_hours is not null and a.status = 'pendiente' and a.source = 'web'
                           and a.deposit_proof_path is null and a.deposit_paid_at is null
                         then a.created_at + make_interval(hours => b.deposit_hours) end) end,
@@ -5139,6 +5158,8 @@ revoke execute on function public._email_allowed(businesses) from anon, authenti
 revoke execute on function public.deposit_order_target(text, boolean) from public, anon, authenticated;
 revoke execute on function public.deposit_paid(text, text, numeric, text) from public, anon, authenticated;
 revoke execute on function public._drop_unpaid_hold(uuid) from public, anon, authenticated;
+revoke execute on function public._paypal_sandbox(businesses) from public, anon, authenticated;
+revoke execute on function public._paypal_client_id(businesses) from public, anon, authenticated;
 revoke execute on function public._release_expired_holds() from public, anon, authenticated;
 grant execute on function public.release_booking_hold(text) to anon, authenticated;
 grant execute on function public.deposit_order_target(text, boolean) to service_role;

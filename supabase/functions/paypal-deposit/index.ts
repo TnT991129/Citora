@@ -9,13 +9,24 @@
 //   { action: 'capture', token, order_id } → cobra el pedido aprobado y, si PayPal confirma el cobro, apunta
 //                                            el depósito en la cita (deposit_paid): la cita queda confirmada
 //
-// Usa las mismas variables que paypal-checkout: PAYPAL_CLIENT_ID, PAYPAL_SECRET y PAYPAL_ENV.
+// Usa las mismas variables que paypal-checkout: PAYPAL_CLIENT_ID, PAYPAL_SECRET y PAYPAL_ENV. El negocio en
+// modo de pruebas (platform_settings.paypal_sandbox_code) usa PayPal sandbox, con dinero falso:
+// PAYPAL_SANDBOX_CLIENT_ID y PAYPAL_SANDBOX_SECRET.
 // Se despliega con --no-verify-jwt (llaman clientes sin sesión).
 
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-const PAYPAL_API = Deno.env.get('PAYPAL_ENV') === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'
+const LIVE = Deno.env.get('PAYPAL_ENV') === 'live'
+const SANDBOX_API = 'https://api-m.sandbox.paypal.com'
+
+/** La app de PayPal con la que se cobra: la real o la de pruebas (solo el negocio en modo de pruebas) */
+function paypalEnv(sandbox: boolean) {
+  if (sandbox) {
+    return { api: SANDBOX_API, id: Deno.env.get('PAYPAL_SANDBOX_CLIENT_ID'), secret: Deno.env.get('PAYPAL_SANDBOX_SECRET') }
+  }
+  return { api: LIVE ? 'https://api-m.paypal.com' : SANDBOX_API, id: Deno.env.get('PAYPAL_CLIENT_ID'), secret: Deno.env.get('PAYPAL_SECRET') }
+}
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -28,24 +39,26 @@ const json = (body: unknown, status = 200) =>
 const fail = (code: string, status = 400) => json({ error: code }, status)
 const code = (e: { message?: string } | null, fallback: string) => e?.message?.match(/[A-Z_]{5,}/)?.[0] || fallback
 
-async function paypalToken(): Promise<string> {
-  const id = Deno.env.get('PAYPAL_CLIENT_ID')
-  const secret = Deno.env.get('PAYPAL_SECRET')
+/** Sesión con PayPal: su dirección (real o de pruebas) y el permiso para llamarla */
+interface PayPalSession { api: string; token: string }
+
+async function paypalSession(sandbox: boolean): Promise<PayPalSession> {
+  const { api, id, secret } = paypalEnv(sandbox)
   if (!id || !secret) throw new Error('PAGO_NO_CONFIGURADO')
-  const res = await fetch(`${PAYPAL_API}/v1/oauth2/token`, {
+  const res = await fetch(`${api}/v1/oauth2/token`, {
     method: 'POST',
     headers: { Authorization: `Basic ${btoa(`${id}:${secret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'grant_type=client_credentials',
   })
   if (!res.ok) throw new Error('PAGO_NO_CONFIGURADO')
-  return (await res.json()).access_token
+  return { api, token: (await res.json()).access_token }
 }
 
-async function paypal(path: string, token: string, body?: unknown, requestId?: string) {
-  const res = await fetch(`${PAYPAL_API}${path}`, {
+async function paypal(pp: PayPalSession, path: string, body?: unknown, requestId?: string) {
+  const res = await fetch(`${pp.api}${path}`, {
     method: body === null ? 'GET' : 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${pp.token}`,
       'Content-Type': 'application/json',
       ...(requestId ? { 'PayPal-Request-Id': requestId } : {}),
     },
@@ -58,6 +71,7 @@ async function paypal(path: string, token: string, body?: unknown, requestId?: s
 interface Target {
   appointment_id: string
   paid: boolean
+  sandbox: boolean
   payee: string
   amount: number
   currency: string
@@ -86,11 +100,11 @@ Deno.serve(async (req) => {
   if (target.paid) return json({ paid: true })
 
   try {
-    const token = await paypalToken()
+    const pp = await paypalSession(!!target.sandbox)
 
     if (input.action === 'create') {
       const en = target.lang === 'en'
-      const { ok, data } = await paypal('/v2/checkout/orders', token, {
+      const { ok, data } = await paypal(pp, '/v2/checkout/orders', {
         intent: 'CAPTURE',
         purchase_units: [{
           reference_id: apptToken.slice(0, 32),
@@ -112,9 +126,9 @@ Deno.serve(async (req) => {
     if (input.action === 'capture') {
       const orderId = String(input.order_id || '')
       if (!/^[A-Z0-9]{5,40}$/.test(orderId)) return fail('PEDIDO_NO_EXISTE', 404)
-      let { ok, data } = await paypal(`/v2/checkout/orders/${orderId}/capture`, token, undefined, `deposit-${orderId}`)
+      let { ok, data } = await paypal(pp, `/v2/checkout/orders/${orderId}/capture`, undefined, `deposit-${orderId}`)
       // Si ya se cobró antes (petición repetida) o la respuesta es dudosa: lo que diga PayPal del pedido
-      if (!ok || data?.status !== 'COMPLETED') ({ ok, data } = await paypal(`/v2/checkout/orders/${orderId}`, token, null))
+      if (!ok || data?.status !== 'COMPLETED') ({ ok, data } = await paypal(pp, `/v2/checkout/orders/${orderId}`, null))
       const unit = data?.purchase_units?.[0]
       const capture = unit?.payments?.captures?.[0]
       // Que el pedido sea de ESTA cita y esté cobrado de verdad

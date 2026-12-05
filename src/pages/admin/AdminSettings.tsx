@@ -29,6 +29,8 @@ interface Settings {
   discount_3m: number
   discount_6m: number
   paypal_client_id: string
+  paypal_sandbox_client_id: string
+  paypal_sandbox_code: string
   push_function_url: string | null
   push_shared_secret: string | null
   moderate_function_url: string | null
@@ -58,7 +60,7 @@ export default function AdminSettings({ market }: { market: Market }) {
   if (!s) return <PageLoader />
 
   const communityError = s.community_url && !/^https:\/\//.test(s.community_url) ? 'Pega el enlace completo, empezando por https://' : null
-  const paypalError = s.paypal_client_id && !/^[A-Za-z0-9_-]+$/.test(s.paypal_client_id) ? 'El Client ID solo lleva letras, números, guiones y guiones bajos (cópialo tal cual de PayPal).' : null
+  const paypalError = [s.paypal_client_id, s.paypal_sandbox_client_id].some((v) => v && !/^[A-Za-z0-9_-]+$/.test(v)) ? 'El Client ID solo lleva letras, números, guiones y guiones bajos (cópialo tal cual de PayPal).' : null
 
   const save = async () => {
     if (communityError) return setError(communityError)
@@ -122,6 +124,19 @@ export default function AdminSettings({ market }: { market: Market }) {
                 >
                   <input className="input font-mono" value={s.paypal_client_id || ''} onChange={(e) => setS({ ...s, paypal_client_id: e.target.value.trim() })} placeholder="AXxx…" autoComplete="off" />
                 </Field>
+              </div>
+              <div className="card mt-3 space-y-3">
+                <p className="text-sm text-slate-600">
+                  <b>Modo de pruebas (sandbox).</b> Para probar el depósito al reservar con dinero falso, solo en un negocio: ese negocio usa las cuentas de prueba de PayPal y todos los demás siguen cobrando de verdad. Deja el código vacío para apagarlo.
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="PayPal sandbox · Client ID" hint="De developer.paypal.com → Apps & Credentials → pestaña Sandbox. Su clave secreta va en la función (PAYPAL_SANDBOX_SECRET).">
+                    <input className="input font-mono" value={s.paypal_sandbox_client_id || ''} onChange={(e) => setS({ ...s, paypal_sandbox_client_id: e.target.value.trim() })} placeholder="AXxx…" autoComplete="off" />
+                  </Field>
+                  <Field label="Código del negocio de prueba" hint="El código del negocio (lo ves en Negocios). Vacío: modo de pruebas apagado.">
+                    <input className="input font-mono uppercase" value={s.paypal_sandbox_code || ''} onChange={(e) => setS({ ...s, paypal_sandbox_code: e.target.value.trim() })} placeholder="ABCD-1234" autoComplete="off" />
+                  </Field>
+                </div>
               </div>
             </SettingsGroup>
 

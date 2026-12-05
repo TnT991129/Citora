@@ -1637,6 +1637,15 @@ update businesses set deposit_enabled = true, deposit_amount = 10, deposit_paypa
 insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, status, source)
   select id, 'tok-deposito', now() + interval '3 days', now() + interval '3 days 1 hour', 'Eva Ruiz', '13055550000', 'pendiente', 'web'
   from businesses where slug = 'nails-miami';
+-- Modo de pruebas de PayPal: solo el negocio con ese código usa la app de pruebas
+update platform_settings set paypal_sandbox_client_id = 'SandBox-1', paypal_sandbox_code = '';
+do $$ declare b businesses := (select x from businesses x where slug = 'nails-miami'); begin
+  assert not _paypal_sandbox(b) and _paypal_client_id(b) = 'AbC-123_x', 'sin código: PayPal real';
+  update platform_settings set paypal_sandbox_code = lower(b.code);
+  assert _paypal_sandbox(b) and _paypal_client_id(b) = 'SandBox-1', 'su código: PayPal de pruebas';
+  assert not _paypal_sandbox((select x from businesses x where slug = 'barberia-leo')), 'los demás, PayPal real';
+  update platform_settings set paypal_sandbox_code = '';
+end $$;
 do $$ declare t jsonb := deposit_order_target('tok-deposito'); begin
   assert (select deposit_paypal from businesses where slug = 'nails-miami') = 'pago@nails.com', 'correo de PayPal limpio';
   assert _deposit_online((select x from businesses x where slug = 'nails-miami')), 'cobra el depósito con PayPal';
