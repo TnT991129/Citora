@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, SlotPicker } from '../../components/Calendar'
 import { Alert, Button, Field, PageLoader } from '../../components/ui'
@@ -16,6 +16,7 @@ import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../.
 import { Closed, PublicHeader, usePublicBusiness } from './shared'
 import { IS_EN, t } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
+import { DepositPayPal } from './DepositPayPal'
 
 type StepKey = 'servicio' | 'equipo' | 'fecha' | 'datos' | 'confirmar'
 const STEP_TITLES: Record<StepKey, string> = {
@@ -46,6 +47,21 @@ export default function BookingFlow() {
   const askEmail = IS_INT && !!business?.email_reminders
   const needEmail = askEmail && !!business?.email_required
   const [email, setEmail] = useState(saved.email ?? '')
+  // Versión internacional con depósito: se paga al reservar con tarjeta o PayPal; sin pagar no hay cita.
+  // Al pulsar PayPal se crea la cita guardando el hueco (deposit_hold_until) y se cobra; si el cliente
+  // vuelve atrás o se va, el hueco se suelta (y si no, se libera solo a los 20 minutos)
+  const payFirst = IS_INT && !!business?.deposit_online && !!business?.deposit_paypal && !!business?.paypal_client_id
+  const hold = useRef<{ token: string; paid: boolean } | null>(null)
+  const releaseHold = () => {
+    const h = hold.current
+    hold.current = null
+    if (h && !h.paid) void supabase.rpc('release_booking_hold', { p_token: h.token })
+  }
+  // Si se va de la página sin pagar, el hueco se suelta ya (no hace falta esperar a que caduque)
+  useEffect(() => () => {
+    const h = hold.current
+    if (h && !h.paid) void supabase.rpc('release_booking_hold', { p_token: h.token })
+  }, [])
   const [accepted, setAccepted] = useState(false)
   // ?p=<id>: viene de tocar a una persona del equipo en la web del negocio
   const [staffId, setStaffId] = useState<string | null>(() => params.get('p'))
@@ -93,6 +109,7 @@ export default function BookingFlow() {
   const person = onlyOne || (withTeam ? team.find((s) => s.id === staffId) || null : null)
 
   const go = (n: number) => {
+    releaseHold()
     setError(null)
     setStep(n)
     window.scrollTo(0, 0)
@@ -134,10 +151,8 @@ export default function BookingFlow() {
     go(step + 1)
   }
 
-  const confirm = async () => {
-    if (!accepted) return setError(t('Acepta las condiciones para continuar.'))
-    setBusy(true)
-    setError(null)
+  /** Crea la cita y devuelve su token; si falla, pone el aviso (y vuelve al paso que toque) y lanza el error */
+  const createBooking = async (): Promise<string> => {
     save('citora:cliente', { name: name.trim(), phone: phone.trim(), email: email.trim() })
     const { data, error } = await supabase.rpc('create_booking', {
       p_slug: business.slug,
@@ -152,7 +167,6 @@ export default function BookingFlow() {
       p_options: optionsFor(selected, choice),
       ...(askEmail && email.trim() ? { p_email: email.trim() } : {}),
     })
-    setBusy(false)
     if (error) {
       const msg = errorMessage(error)
       setError(msg)
@@ -162,12 +176,40 @@ export default function BookingFlow() {
         setStep(steps.indexOf('fecha'))
       }
       if (/CUPON_/.test(error.message)) setCoupon(null)
-      return
+      throw new Error(msg)
     }
-    const token = data as string
+    return data as string
+  }
+
+  const done = (token: string) => {
     track('reserva_hecha', { page: 'reservar', slug: business.slug, once: false })
     rememberBooking({ token, slug: business.slug, starts_at: zonedToIso(date!, time!, business.timezone) })
     navigate(`${clientPath(business.slug, `cita/${token}`)}?nueva=1`, { replace: true })
+  }
+
+  const confirm = async () => {
+    if (!accepted) return setError(t('Acepta las condiciones para continuar.'))
+    setBusy(true)
+    setError(null)
+    try {
+      done(await createBooking())
+    } catch {
+      /* el aviso ya está puesto */
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Con depósito al reservar: la cita se crea al pulsar PayPal (una sola vez, aunque reintente el pago)
+  const holdToken = async () => {
+    if (hold.current) return hold.current.token
+    const token = await createBooking()
+    hold.current = { token, paid: false }
+    return token
+  }
+  const paidHold = (token: string) => {
+    if (hold.current) hold.current.paid = true
+    done(token)
   }
 
   return (
@@ -309,8 +351,8 @@ export default function BookingFlow() {
                 </p>
                 {business.deposit_instructions && <p className="mt-1 whitespace-pre-line">{business.deposit_instructions}</p>}
                 <p className="mt-1 font-semibold">
-                  {business.deposit_online
-                    ? t('Después de reservar, págalo con tarjeta o PayPal desde la página de tu cita.')
+                  {payFirst
+                    ? t('Para reservar, págalo ahora con tarjeta o PayPal: va directo al negocio. Sin el pago, la cita no se guarda.')
                     : t('Después de reservar, sube la captura del pago desde la página de tu cita.')}
                 </p>
               </div>
@@ -324,6 +366,27 @@ export default function BookingFlow() {
                 )}
               </span>
             </label>
+            {payFirst && (
+              <DepositPayPal
+                getToken={holdToken}
+                canStart={() => {
+                  if (accepted) return true
+                  setError(t('Acepta las condiciones para continuar.'))
+                  return false
+                }}
+                clientId={business.paypal_client_id!}
+                currency={currency}
+                payee={business.deposit_paypal!}
+                onPaid={paidHold}
+                onFail={(e) => {
+                  // Se pasó el tiempo de pagar: el próximo intento vuelve a guardar el hueco (si sigue libre)
+                  if (e.message === 'RESERVA_CADUCADA') {
+                    hold.current = null
+                    setError(errorMessage(e))
+                  }
+                }}
+              />
+            )}
           </div>
         )}
 
@@ -338,6 +401,8 @@ export default function BookingFlow() {
             <Button block size="lg" onClick={next}>
               {cur === 'servicio' && chosen.length > 0 ? `${t('Continuar')} · ${price(coupon ? coupon.total : total, currency, rate)}` : t('Continuar')}
             </Button>
+          ) : payFirst ? (
+            <p className="flex-1 text-center text-sm font-semibold text-slate-600">{t('Paga el depósito arriba para confirmar tu reserva.')}</p>
           ) : (
             <Button block size="lg" onClick={confirm} loading={busy}>{t('Confirmar reserva')}</Button>
           )}

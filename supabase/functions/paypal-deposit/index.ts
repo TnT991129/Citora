@@ -2,8 +2,9 @@
 // Pro y Equipo). El dinero va DIRECTO a la cuenta PayPal del negocio (businesses.deposit_paypal): es el
 // "pagar a otra cuenta" de PayPal (payee en el pedido), así que Citora nunca tiene ese dinero ni puede
 // devolverlo; la devolución la hace el negocio desde su PayPal.
-// La llaman los botones de PayPal de la página de la cita (src/pages/public/DepositPayPal.tsx). El cliente
-// no tiene sesión: el token de su cita es su llave.
+// La llaman los botones de PayPal (src/pages/public/DepositPayPal.tsx): al reservar (la cita guarda el hueco
+// mientras se paga, ver deposit_hold_until) o desde la página de la cita. El cliente no tiene sesión: el token
+// de su cita es su llave. Nunca se cobra si el hueco ya se liberó: antes de cobrar se comprueba y se alarga.
 //   { action: 'create', token }            → crea el pedido en PayPal con el importe del negocio y devuelve su id
 //   { action: 'capture', token, order_id } → cobra el pedido aprobado y, si PayPal confirma el cobro, apunta
 //                                            el depósito en la cita (deposit_paid): la cita queda confirmada
@@ -78,7 +79,8 @@ Deno.serve(async (req) => {
   const apptToken = String(input.token || '')
   if (!/^[a-f0-9]{16,64}$/i.test(apptToken)) return fail('CITA_NO_EXISTE', 404)
 
-  const { data: t, error: te } = await admin.rpc('deposit_order_target', { p_token: apptToken })
+  // Al cobrar, se alarga el plazo del hueco guardado; si ya caducó, no se cobra (RESERVA_CADUCADA)
+  const { data: t, error: te } = await admin.rpc('deposit_order_target', { p_token: apptToken, p_extend: input.action === 'capture' })
   if (te) return fail(code(te, 'PAGO_NO_DISPONIBLE'))
   const target = t as Target
   if (target.paid) return json({ paid: true })

@@ -1,5 +1,5 @@
-// El cliente paga el depósito de su cita con PayPal o con tarjeta (sin cuenta de PayPal), desde la página
-// de su cita. El dinero va directo a la cuenta PayPal del negocio (ver supabase/functions/paypal-deposit):
+// El cliente paga el depósito con PayPal o con tarjeta (sin cuenta de PayPal): al reservar (versión
+// internacional: sin pagar no hay reserva) o desde la página de su cita. El dinero va directo a la cuenta PayPal del negocio (ver supabase/functions/paypal-deposit):
 // Citora solo crea el pedido y, cuando PayPal confirma el cobro, apunta el depósito en la cita.
 import { useEffect, useRef, useState } from 'react'
 import { Alert, PageLoader } from '../../components/ui'
@@ -10,6 +10,7 @@ import { t } from '../../lib/i18n'
 interface PayPalButtonsApi {
   Buttons: (opts: {
     style?: Record<string, string | number>
+    onClick?: (data: unknown, actions: { resolve: () => Promise<void>; reject: () => Promise<void> }) => Promise<void> | void
     createOrder: () => Promise<string>
     onApprove: (data: { orderID: string }) => Promise<void>
     onError: (err: unknown) => void
@@ -72,16 +73,22 @@ async function callDeposit<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-export function DepositPayPal({ token, clientId, currency, payee, onPaid }: {
-  token: string
+export function DepositPayPal({ getToken, canStart, clientId, currency, payee, onPaid, onFail }: {
+  /** El token de la cita (al reservar, la crea en ese momento guardando el hueco) */
+  getToken: () => Promise<string>
+  /** Antes de abrir PayPal: false si falta algo (ej. aceptar las condiciones) */
+  canStart?: () => boolean
   clientId: string
   currency: string
   payee: string
-  onPaid: () => void
+  onPaid: (token: string) => void
+  /** Algo falló antes de llegar a PayPal (ej. el hueco ya está ocupado): el mensaje lo pone quien llama */
+  onFail?: (e: Error) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
-  const paidRef = useRef(onPaid)
-  paidRef.current = onPaid
+  const cb = useRef({ getToken, canStart, onPaid, onFail })
+  cb.current = { getToken, canStart, onPaid, onFail }
+  const tokenRef = useRef<string | null>(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -94,22 +101,44 @@ export function DepositPayPal({ token, clientId, currency, payee, onPaid }: {
         if (!alive || !box.current) return
         const b = pp.Buttons({
           style: { layout: 'vertical', color: 'gold', shape: 'pill', label: 'pay', height: 45 },
+          onClick: (_data, actions) => (cb.current.canStart && !cb.current.canStart() ? actions.reject() : actions.resolve()),
           createOrder: async () => {
             setError(null)
-            const r = await callDeposit<{ id?: string; paid?: boolean }>({ action: 'create', token })
+            let token: string
+            try {
+              token = await cb.current.getToken()
+            } catch (e) {
+              // No llega a PayPal (ej. el hueco se ocupó): lo explica quien llama
+              cb.current.onFail?.(e instanceof Error ? e : new Error('PAGO_FALLIDO'))
+              throw new Error('SIN_PEDIDO')
+            }
+            tokenRef.current = token
+            let r: { id?: string; paid?: boolean }
+            try {
+              r = await callDeposit<{ id?: string; paid?: boolean }>({ action: 'create', token })
+            } catch (e) {
+              if (e instanceof Error && e.message === 'RESERVA_CADUCADA') {
+                cb.current.onFail?.(e)
+                throw new Error('SIN_PEDIDO')
+              }
+              throw e
+            }
             if (r.paid || !r.id) {
-              paidRef.current()
-              throw new Error('YA_PAGADO')
+              cb.current.onPaid(token)
+              throw new Error('SIN_PEDIDO')
             }
             return r.id
           },
           onApprove: async ({ orderID }) => {
+            const token = tokenRef.current
+            if (!token) return
             setBusy(true)
             try {
               await callDeposit({ action: 'capture', token, order_id: orderID })
-              paidRef.current()
+              cb.current.onPaid(token)
             } catch (e) {
-              setError(e instanceof Error && e.message === 'PAGO_NO_COMPLETADO'
+              const code = e instanceof Error ? e.message : ''
+              setError(code === 'PAGO_NO_COMPLETADO' || code === 'RESERVA_CADUCADA'
                 ? errorMessage(e)
                 : t('No pudimos confirmar tu pago. Si PayPal te cobró, no pagues otra vez: avisa al negocio por WhatsApp.'))
             } finally {
@@ -117,7 +146,7 @@ export function DepositPayPal({ token, clientId, currency, payee, onPaid }: {
             }
           },
           onError: (e) => {
-            if (e instanceof Error && e.message === 'YA_PAGADO') return
+            if (e instanceof Error && e.message === 'SIN_PEDIDO') return
             setError(errorMessage(e instanceof Error ? e : new Error('PAGO_FALLIDO')))
           },
         })
@@ -129,7 +158,7 @@ export function DepositPayPal({ token, clientId, currency, payee, onPaid }: {
       alive = false
       buttons?.close().catch(() => {})
     }
-  }, [clientId, currency, payee, token])
+  }, [clientId, currency, payee])
 
   return (
     <div className="space-y-2">

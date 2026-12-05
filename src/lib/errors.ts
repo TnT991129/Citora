@@ -5,6 +5,7 @@ const MESSAGES: Record<string, string> = {
   NEGOCIO_INACTIVO: 'Este negocio no está recibiendo reservas en este momento.',
   NOMBRE_INVALIDO: 'Escribe tu nombre (al menos 2 letras).',
   TELEFONO_INVALIDO: 'Escribe un teléfono válido (al menos 8 dígitos).',
+  RESERVA_CADUCADA: 'Se acabó el tiempo para pagar y el hueco se liberó. No se te cobró nada: vuelve a elegir la hora.',
   FALTA_CORREO: 'Escribe tu correo: este negocio te manda por correo la confirmación de tu cita.',
   CORREO_INVALIDO: 'Revisa tu correo: parece que no está bien escrito.',
   SERVICIOS_INVALIDOS: 'Algún servicio ya no está disponible. Vuelve a elegirlos.',

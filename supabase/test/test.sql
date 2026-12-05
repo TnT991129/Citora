@@ -1658,6 +1658,33 @@ set role anon;
 select expect_error($$select deposit_paid('tok-deposito', 'X', 10, 'USD')$$, 'permission denied');
 select expect_error($$select deposit_order_target('tok-deposito')$$, 'permission denied');
 reset role;
+-- Reservar con depósito obligatorio: la cita guarda el hueco mientras se paga y, si no se paga, se libera
+insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, status, source, deposit_hold_until)
+  select id, t.tok, now() + t.d, now() + t.d + interval '1 hour', 'Leo Gil', '13055550001', 'pendiente', 'web', now() + t.h
+  from businesses, (values ('tok-hold-viejo', interval '4 days', interval '-1 minute'),
+                           ('tok-hold-pagado', interval '5 days', interval '20 minutes'),
+                           ('tok-hold-suelto', interval '6 days', interval '20 minutes')) t(tok, d, h)
+  where slug = 'nails-miami';
+select expect_error($$select deposit_order_target('tok-hold-viejo', true)$$, 'RESERVA_CADUCADA');
+do $$ begin
+  assert _release_expired_holds() = 1, 'se libera el hueco que nadie pagó';
+  assert not exists (select 1 from appointments where token = 'tok-hold-viejo'), 'y la cita desaparece';
+  assert (deposit_order_target('tok-hold-pagado', true)->>'paid')::boolean = false, 'aún dentro del plazo';
+  assert (select deposit_hold_until from appointments where token = 'tok-hold-pagado') > now() + interval '9 minutes', 'plazo alargado al cobrar';
+end $$;
+select deposit_paid('tok-hold-pagado', 'CAP-HOLD-1', 10, 'USD');
+do $$ declare a appointments; begin
+  select * into a from appointments where token = 'tok-hold-pagado';
+  assert a.deposit_hold_until is null and a.status = 'confirmada' and a.deposit_paid_at is not null, 'pagada: la reserva ya existe';
+end $$;
+set role anon;
+select release_booking_hold('tok-hold-suelto');
+select release_booking_hold('tok-hold-pagado');
+reset role;
+do $$ begin
+  assert not exists (select 1 from appointments where token = 'tok-hold-suelto'), 'el cliente soltó el hueco';
+  assert exists (select 1 from appointments where token = 'tok-hold-pagado'), 'una cita pagada no se puede soltar';
+end $$;
 set role authenticated;
 -- El dueño no puede pasarse a la versión de Cuba (ni cambiando su negocio a mano)
 update businesses set market = 'cu', name = 'Nails Miami Beach' where slug = 'nails-miami';

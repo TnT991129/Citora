@@ -41,6 +41,11 @@ export default function Policies() {
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
   const save = async () => {
+    // Internacional: el depósito se cobra con PayPal, así que hacen falta el importe y el correo de PayPal
+    if (IS_INT && form.deposit_enabled && canPayPal) {
+      if (!(Number(form.deposit_amount) > 0)) return setError(t('Escribe el importe del depósito.'))
+      if (!form.deposit_paypal.trim()) return setError(t('Escribe el correo de tu cuenta PayPal para cobrar el depósito.'))
+    }
     setBusy(true)
     setError(null)
     const { error } = await supabase.from('businesses').update({
@@ -51,7 +56,7 @@ export default function Policies() {
       cancel_notice_hours: form.cancel_notice_hours,
       reschedule_notice_hours: form.reschedule_notice_hours,
       max_reschedules: form.max_reschedules,
-      deposit_enabled: form.deposit_enabled,
+      deposit_enabled: form.deposit_enabled && (!IS_INT || (canPayPal && paypalCurrency)),
       deposit_amount: form.deposit_enabled && Number(form.deposit_amount) > 0 ? Number(form.deposit_amount) : null,
       deposit_instructions: form.deposit_enabled ? (form.deposit_instructions.trim() || null) : null,
       deposit_hours: form.deposit_enabled ? form.deposit_hours : null,
@@ -177,31 +182,40 @@ export default function Policies() {
           <div>
             <h2 className="font-bold">{t('Depósito para reservar')}</h2>
             <p className="text-sm text-slate-500">
-              {t('El cliente lo paga por su cuenta y sube la captura desde el enlace de su cita. Tú la ves en la cita y la confirmas como siempre.')}
+              {IS_INT
+                ? t('Tus clientes pagan el depósito con tarjeta o PayPal al reservar: sin pagar, no pueden reservar. El dinero llega directo a tu PayPal y la cita se confirma sola.')
+                : t('El cliente lo paga por su cuenta y sube la captura desde el enlace de su cita. Tú la ves en la cita y la confirmas como siempre.')}
             </p>
           </div>
-          <Toggle checked={form.deposit_enabled} onChange={(v) => set({ deposit_enabled: v })} label={t('Pedir depósito')} />
+          {(!IS_INT || (canPayPal && paypalCurrency)) && (
+            <Toggle checked={form.deposit_enabled} onChange={(v) => set({ deposit_enabled: v })} label={t('Pedir depósito')} />
+          )}
         </div>
-        {form.deposit_enabled && (
+        {IS_INT && !canPayPal && (
+          <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+            {t('Cobrar el depósito con tarjeta o PayPal está incluido en los planes Pro y Equipo.')}{' '}
+            <Link to={link('plan')} className="font-semibold text-brand underline">{t('Ver planes')}</Link>
+          </p>
+        )}
+        {IS_INT && canPayPal && !paypalCurrency && (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            {t('PayPal no acepta pagos en {currency}: para cobrar el depósito con tarjeta, cambia tu moneda en Ajustes.', { currency: business.currency })}
+          </p>
+        )}
+        {form.deposit_enabled && (!IS_INT || (canPayPal && paypalCurrency)) && (
           <>
             <Field label={t('Importe')} hint={t('En {currency}.', { currency: business.currency })}>
               <input className="input" type="number" min={0} step="any" inputMode="decimal" value={form.deposit_amount} onChange={(e) => set({ deposit_amount: e.target.value })} placeholder={t('Ej. 500')} />
             </Field>
-            {IS_INT && (canPayPal ? (
+            {IS_INT && (
               <Field
-                label={t('Tu correo de PayPal (opcional)')}
-                hint={paypalCurrency
-                  ? t('Si lo pones, tus clientes pagan el depósito con tarjeta o PayPal desde su cita y el dinero llega directo a tu PayPal. La cita se confirma sola al pagar. PayPal te cobra su comisión.')
-                  : t('PayPal no acepta pagos en {currency}: para cobrar el depósito con tarjeta, cambia tu moneda en Ajustes.', { currency: business.currency })}
+                label={t('Tu correo de PayPal')}
+                hint={t('El de la cuenta PayPal donde quieres recibir los depósitos (mejor una cuenta Business, que es gratis). PayPal te cobra su comisión. Si un cliente cancela y hay que devolverle el dinero, lo haces desde tu PayPal.')}
               >
                 <input className="input" type="email" inputMode="email" autoComplete="email" maxLength={120} value={form.deposit_paypal} onChange={(e) => set({ deposit_paypal: e.target.value })} placeholder="tu-correo@paypal.com" />
               </Field>
-            ) : (
-              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-                {t('Cobrar el depósito con tarjeta o PayPal está incluido en los planes Pro y Equipo.')}{' '}
-                <Link to={link('plan')} className="font-semibold text-brand underline">{t('Ver planes')}</Link>
-              </p>
-            ))}
+            )}
+            {!IS_INT && (<>
             <Field label={t('Instrucciones para el cliente')}>
               <textarea
                 className="input min-h-[90px]"
@@ -217,6 +231,7 @@ export default function Policies() {
                 {[2, 6, 12, 24, 48].map((h) => <option key={h} value={h}>{t('Cancelarla a las {h} horas', { h })}</option>)}
               </select>
             </Field>
+            </>)}
           </>
         )}
       </section>

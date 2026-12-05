@@ -375,6 +375,8 @@ export interface PublicBusiness {
   email_required?: boolean
   /** El cliente paga el depósito con tarjeta o PayPal desde la página de su cita */
   deposit_online?: boolean
+  deposit_paypal?: string | null
+  paypal_client_id?: string | null
   today?: string
   services?: PublicService[]
   schedule?: { weekday: number; is_open: boolean }[]

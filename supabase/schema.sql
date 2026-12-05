@@ -694,6 +694,10 @@ alter table public.appointments add column if not exists deposit_paid_amount num
 alter table public.appointments add column if not exists deposit_capture_id text;
 create unique index if not exists appointments_deposit_capture_idx on public.appointments (deposit_capture_id)
   where deposit_capture_id is not null;
+-- Versión internacional con depósito: la reserva no existe hasta que se paga. Mientras el cliente paga,
+-- la cita guarda el hueco hasta esta hora (nadie más puede cogerlo) y el dueño no la ve. Si no paga a
+-- tiempo, se borra sola (_release_expired_holds); al pagar, se pone a null y la cita queda confirmada.
+alter table public.appointments add column if not exists deposit_hold_until timestamptz;
 -- Dirección de la función que envía los correos (supabase/functions/send-email). Vacía = no se envían.
 -- La primera vez se deduce de la de los avisos push (las dos funciones están en el mismo proyecto)
 alter table public.platform_settings add column if not exists email_function_url text;
@@ -1200,6 +1204,7 @@ begin
     where ap.status in ('pendiente', 'confirmada')
       and extract(hour from now() at time zone b.timezone) = 18
       and (ap.starts_at at time zone b.timezone)::date = ((now() at time zone b.timezone)::date + 1)
+      and ap.deposit_hold_until is null
       and exists (select 1 from push_subscriptions ps where ps.kind = 'customer' and ps.appointment_id = ap.id)
   loop
     perform _notify_push(a.business_id, 'customer', a.id, _l(a.lang, 'Recuerda tu cita mañana', 'Reminder: your appointment is tomorrow'),
@@ -1209,7 +1214,7 @@ begin
   for a in
     select ap.id
     from appointments ap join businesses b on b.id = ap.business_id
-    where ap.status in ('pendiente', 'confirmada') and ap.customer_email is not null
+    where ap.status in ('pendiente', 'confirmada') and ap.customer_email is not null and ap.deposit_hold_until is null
       and extract(hour from now() at time zone b.timezone) = 18
       and (ap.starts_at at time zone b.timezone)::date = ((now() at time zone b.timezone)::date + 1)
       and _email_allowed(b)
@@ -1632,10 +1637,10 @@ create policy closed_slots_owner_all on public.closed_slots for all to authentic
 -- appointments: el dueño solo las ve si su app está activa (prueba o pagada)
 drop policy if exists appointments_owner_select on public.appointments;
 create policy appointments_owner_select on public.appointments for select to authenticated
-  using (business_id = my_business_id() and my_business_active());
+  using (business_id = my_business_id() and my_business_active() and deposit_hold_until is null);
 drop policy if exists appointments_owner_update on public.appointments;
 create policy appointments_owner_update on public.appointments for update to authenticated
-  using (business_id = my_business_id() and my_business_active())
+  using (business_id = my_business_id() and my_business_active() and deposit_hold_until is null)
   with check (business_id = my_business_id());
 
 drop policy if exists appt_services_owner_select on public.appointment_services;
@@ -2016,6 +2021,10 @@ begin
     perform cron.unschedule('citora-limpiar-visitas');
   end if;
   perform cron.schedule('citora-limpiar-visitas', '15 8 * * *', $cron$select public._purge_analytics();$cron$);
+  if exists (select 1 from cron.job where jobname = 'citora-reservas-sin-pagar') then
+    perform cron.unschedule('citora-reservas-sin-pagar');
+  end if;
+  perform cron.schedule('citora-reservas-sin-pagar', '*/5 * * * *', $cron$select public._release_expired_holds();$cron$);
   if exists (select 1 from cron.job where jobname = 'citora-depositos') then
     perform cron.unschedule('citora-depositos');
   end if;
@@ -2090,14 +2099,19 @@ begin
     'cancel_notice_hours', b.cancel_notice_hours,
     'reschedule_notice_hours', b.reschedule_notice_hours,
     'max_reschedules', b.max_reschedules,
-    'deposit_enabled', b.deposit_enabled,
+    -- Internacional: solo hay depósito si se paga con tarjeta o PayPal al reservar (nada de capturas)
+    'deposit_enabled', case when b.market = 'int' then _deposit_online(b) else b.deposit_enabled end,
     'deposit_amount', case when b.deposit_enabled then b.deposit_amount end,
-    'deposit_instructions', case when b.deposit_enabled then b.deposit_instructions end,
+    'deposit_instructions', case when b.deposit_enabled and b.market <> 'int' then b.deposit_instructions end,
     'plan', v_plan,
     'hide_brand', b.hide_brand and b.market = 'int' and plan_has(v_plan, 'marca'),
     'email_reminders', b.market = 'int' and plan_has(v_plan, 'correo'),
     'email_required', b.market = 'int' and plan_has(v_plan, 'correo') and b.require_email,
     'deposit_online', _deposit_online(b),
+    -- Para los botones de PayPal al reservar: a quién va el depósito y la app de Citora en PayPal
+    'deposit_paypal', case when _deposit_online(b) then b.deposit_paypal end,
+    'paypal_client_id', case when _deposit_online(b)
+                             then (select nullif(btrim(paypal_client_id), '') from platform_settings where id = 1) end,
     'accepting', true,
     'today', (now() at time zone b.timezone)::date,
     'services', coalesce((
@@ -2591,6 +2605,7 @@ declare
   v_token text;
   v_services text;
   v_email text;
+  v_hold boolean;
 begin
   select * into b from businesses where slug = lower(p_slug);
   if not found then raise exception 'NEGOCIO_NO_EXISTE'; end if;
@@ -2607,6 +2622,8 @@ begin
   -- El correo solo se guarda si el negocio manda correos (si no, ni se pide en la web)
   v_email := case when _email_allowed(b) then _clean_email(p_email) end;
   if v_email is null and b.require_email and _email_allowed(b) then raise exception 'FALTA_CORREO'; end if;
+  -- Depósito obligatorio con tarjeta o PayPal: la cita solo guarda el hueco hasta que se pague
+  v_hold := _deposit_online(b);
 
   if p_service_ids is null or cardinality(p_service_ids) = 0 or cardinality(p_service_ids) > 10 then
     raise exception 'SERVICIOS_INVALIDOS';
@@ -2651,10 +2668,11 @@ begin
   begin
     insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone,
                               customer_note, total, status, source, discount_code, discount, staff_id, usd_rate, lane,
-                              customer_email)
+                              customer_email, deposit_hold_until)
     values (b.id, v_token, v_start, v_start + make_interval(mins => v_dur), v_name, v_phone,
             nullif(left(btrim(coalesce(p_note, '')), 500), ''), v_total - v_disc, 'pendiente', 'web',
-            v_code, v_disc, v_staff, case when b.usd_prices then b.usd_rate end, v_lane, v_email)
+            v_code, v_disc, v_staff, case when b.usd_prices then b.usd_rate end, v_lane, v_email,
+            case when v_hold then now() + interval '20 minutes' end)
     returning id into v_id;
   exception when exclusion_violation then
     raise exception 'TURNO_OCUPADO';
@@ -2663,6 +2681,9 @@ begin
   insert into appointment_services (appointment_id, service_id, option_id, name, price, duration_min)
   select v_id, c.service_id, c.option_id, c.name, c.price, c.duration_min
     from _chosen_services(b.id, p_service_ids, p_options) c;
+
+  -- Aún sin pagar: el aviso al dueño y el correo al cliente salen al pagar (deposit_paid)
+  if v_hold then return v_token; end if;
 
   -- Aviso al dueño con los datos de la reserva (aquí, y no en el disparador, porque aquí sí se
   -- tienen a mano los servicios y el teléfono)
@@ -2679,17 +2700,26 @@ $$;
 
 -- Datos para cobrar el depósito de una cita con PayPal (solo la función paypal-deposit, con la clave de
 -- servicio): a quién se paga, cuánto y en qué moneda. El token de la cita es la llave del cliente.
-create or replace function public.deposit_order_target(p_token text)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+drop function if exists public.deposit_order_target(text);
+-- p_extend: justo antes de cobrar, se alarga el plazo del hueco guardado, para que no se libere mientras
+-- PayPal cobra. Si ya se pasó el plazo, no se cobra nada (RESERVA_CADUCADA): nunca hay cobro sin cita.
+create or replace function public.deposit_order_target(p_token text, p_extend boolean default false)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare
   a appointments;
   b businesses;
 begin
-  select * into a from appointments where token = p_token;
-  if not found then raise exception 'CITA_NO_EXISTE'; end if;
+  select * into a from appointments where token = p_token for update;
+  if not found then raise exception 'RESERVA_CADUCADA'; end if;
   select * into b from businesses where id = a.business_id;
   if a.status not in ('pendiente', 'confirmada') then raise exception 'CITA_NO_MODIFICABLE'; end if;
-  if not _deposit_online(b) then raise exception 'PAGO_NO_DISPONIBLE'; end if;
+  if a.deposit_paid_at is null and a.deposit_hold_until is not null then
+    if a.deposit_hold_until < now() then raise exception 'RESERVA_CADUCADA'; end if;
+    if p_extend then
+      update appointments set deposit_hold_until = greatest(deposit_hold_until, now() + interval '10 minutes') where id = a.id;
+    end if;
+  end if;
+  if a.deposit_paid_at is null and not _deposit_online(b) then raise exception 'PAGO_NO_DISPONIBLE'; end if;
   return jsonb_build_object('appointment_id', a.id, 'paid', a.deposit_paid_at is not null,
     'payee', b.deposit_paypal, 'amount', b.deposit_amount, 'currency', b.currency,
     'business', b.name, 'lang', b.lang,
@@ -2713,14 +2743,60 @@ begin
     raise exception 'IMPORTE_INVALIDO';
   end if;
   update appointments set deposit_paid_at = now(), deposit_paid_amount = p_amount, deposit_capture_id = p_capture,
-    status = case when status = 'pendiente' then 'confirmada' else status end
+    deposit_hold_until = null, status = case when status = 'pendiente' then 'confirmada' else status end
   where id = a.id;
+  -- Era una reserva nueva esperando el pago: ahora sí existe. Aviso al dueño y correo al cliente
+  if a.deposit_hold_until is not null then
+    perform _notify_push(b.id, 'owner', null, _l(b.lang, 'Nueva cita pagada: ', 'New paid booking: ') || a.customer_name,
+      to_char(a.starts_at at time zone b.timezone, _l(b.lang, 'DD/MM HH12:MI AM', 'MM/DD HH12:MI AM')) || chr(10) ||
+      coalesce((select string_agg(s.name, ', ') from appointment_services s where s.appointment_id = a.id), '') || chr(10) ||
+      _l(b.lang, 'Depósito pagado: ', 'Deposit paid: ') || trim(to_char(p_amount, 'FM999G999G990D00')) || ' ' || p_currency || chr(10) ||
+      _l(b.lang, 'Tel: ', 'Phone: ') || a.customer_phone);
+    if a.customer_email is not null then perform _notify_email(a.id, 'confirmacion'); end if;
+    return;
+  end if;
   perform _notify_push(b.id, 'owner', null,
     _l(b.lang, 'Depósito pagado: ', 'Deposit paid: ') || a.customer_name,
     _l(b.lang, 'Pagó ', 'Paid ') || trim(to_char(p_amount, 'FM999G999G990D00')) || ' ' || p_currency ||
     _l(b.lang, ' con PayPal por su cita del ', ' with PayPal for the appointment on ') ||
     to_char(a.starts_at at time zone b.timezone, _l(b.lang, 'DD/MM HH12:MI AM', 'MM/DD HH12:MI AM')) ||
     _l(b.lang, '. La cita queda confirmada.', '. The appointment is confirmed.'));
+end;
+$$;
+
+-- Borra una reserva que esperaba el pago del depósito y no se pagó (devuelve el uso del cupón)
+create or replace function public._drop_unpaid_hold(p_id uuid)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  a appointments;
+begin
+  delete from appointments where id = p_id and deposit_hold_until is not null and deposit_paid_at is null returning * into a;
+  if a.id is not null and a.discount_code is not null then
+    update discounts set uses = greatest(uses - 1, 0) where business_id = a.business_id and code = a.discount_code;
+  end if;
+end;
+$$;
+
+-- El cliente vuelve atrás o cambia algo antes de pagar: suelta el hueco que tenía guardado
+create or replace function public.release_booking_hold(p_token text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+  begin
+    perform _drop_unpaid_hold(id) from appointments where token = p_token;
+  end;
+$$;
+
+-- Libera los huecos guardados que nadie pagó a tiempo. Cada 5 minutos (tarea "citora-reservas-sin-pagar")
+create or replace function public._release_expired_holds()
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  r record;
+  n int := 0;
+begin
+  for r in select id from appointments where deposit_hold_until < now() and deposit_paid_at is null loop
+    perform _drop_unpaid_hold(r.id);
+    n := n + 1;
+  end loop;
+  return n;
 end;
 $$;
 
@@ -2769,6 +2845,7 @@ begin
   for r in
     select a.id, a.business_id, a.customer_name, b.lang from appointments a join businesses b on b.id = a.business_id
     where b.deposit_enabled and b.deposit_hours is not null and a.status = 'pendiente' and a.source = 'web'
+      and b.market <> 'int'
       and a.deposit_proof_path is null and a.deposit_paid_at is null
       and a.created_at < now() - make_interval(hours => b.deposit_hours)
   loop
@@ -2802,7 +2879,9 @@ returns jsonb language sql stable security definer set search_path = public as $
     'status', a.status,
     'reschedule_count', a.reschedule_count,
     -- Depósito: si lo pide el negocio, si ya subió la captura y hasta cuándo puede subirla
-    'deposit', case when b.deposit_enabled and a.status in ('pendiente', 'confirmada') then jsonb_build_object(
+    -- (en la versión internacional no hay capturas: solo el depósito con tarjeta o PayPal)
+    'deposit', case when b.deposit_enabled and a.status in ('pendiente', 'confirmada')
+                     and (b.market <> 'int' or _deposit_online(b) or a.deposit_paid_at is not null) then jsonb_build_object(
        'amount', b.deposit_amount, 'instructions', b.deposit_instructions, 'sent', a.deposit_proof_path is not null,
        'paid', a.deposit_paid_at is not null, 'paid_amount', a.deposit_paid_amount,
        -- Pago con tarjeta o PayPal: el correo de PayPal del negocio y la app de Citora en PayPal
@@ -3707,7 +3786,7 @@ begin
         ) as j
       from appointments a
       left join customer_notes n on n.business_id = a.business_id and n.phone = a.customer_phone
-      where a.business_id = b.id and a.customer_phone <> ''
+      where a.business_id = b.id and a.customer_phone <> '' and a.deposit_hold_until is null
       group by a.customer_phone, n.note, n.tags
     ) c), '[]'::jsonb);
 end;
@@ -5057,9 +5136,12 @@ revoke execute on function public._notify_moderation(uuid, text) from anon, auth
 revoke execute on function public._notify_admin_push(text, text) from anon, authenticated;
 revoke execute on function public._notify_email(uuid, text) from anon, authenticated;
 revoke execute on function public._email_allowed(businesses) from anon, authenticated;
-revoke execute on function public.deposit_order_target(text) from public, anon, authenticated;
+revoke execute on function public.deposit_order_target(text, boolean) from public, anon, authenticated;
 revoke execute on function public.deposit_paid(text, text, numeric, text) from public, anon, authenticated;
-grant execute on function public.deposit_order_target(text) to service_role;
+revoke execute on function public._drop_unpaid_hold(uuid) from public, anon, authenticated;
+revoke execute on function public._release_expired_holds() from public, anon, authenticated;
+grant execute on function public.release_booking_hold(text) to anon, authenticated;
+grant execute on function public.deposit_order_target(text, boolean) to service_role;
 grant execute on function public.deposit_paid(text, text, numeric, text) to service_role;
 revoke execute on function public._approve_unmoderated_photos() from anon, authenticated;
 revoke execute on function public._purge_analytics() from anon, authenticated;

@@ -6,7 +6,7 @@ import { applyAppearance } from '../../lib/appearance'
 import { setBrandColor } from '../../lib/brand'
 import { setAppManifest } from '../../lib/pwa'
 import { errorMessage } from '../../lib/errors'
-import { goToMarket } from '../../lib/market'
+import { goToMarket, IS_INT } from '../../lib/market'
 import { cupRate, dateKey, duration, fullDateFromIso, longDate, money, price, timeOf, todayKey, weekdayOf, dayTitle } from '../../lib/format'
 import { buildAppointmentIcs, downloadIcs } from '../../lib/ics'
 import { hasModule } from '../../lib/plans'
@@ -554,8 +554,8 @@ function DepositBox({ token, businessId, deposit, currency, tz, onSent }: {
           {deposit.deadline && (
             <p className="font-semibold">{t('Págalo antes del {day} a las {time}; si no, la cita se cancela sola.', { day: fullDateFromIso(deposit.deadline, tz), time: timeOf(deposit.deadline, tz, true) })}</p>
           )}
-          <DepositPayPal token={token} clientId={deposit.paypal_client_id!} currency={currency} payee={deposit.paypal!} onPaid={onSent} />
-          {!showUpload && (
+          <DepositPayPal getToken={async () => token} clientId={deposit.paypal_client_id!} currency={currency} payee={deposit.paypal!} onPaid={onSent} />
+          {!showUpload && !IS_INT && (
             <button type="button" onClick={() => setShowUpload(true)} className="text-xs font-semibold underline">
               {t('¿Ya lo pagaste por otro medio? Sube la captura')}
             </button>
