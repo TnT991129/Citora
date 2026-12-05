@@ -2130,4 +2130,17 @@ export const EN: Record<string, string> = {
   "El de la cuenta PayPal donde quieres recibir los depósitos (mejor una cuenta Business, que es gratis). PayPal te cobra su comisión. Si un cliente cancela y hay que devolverle el dinero, lo haces desde tu PayPal.": "The one for the PayPal account where you want to receive deposits (a Business account is best, and it's free). PayPal charges you its fee. If a client cancels and needs a refund, you do it from your PayPal.",
   "Escribe el importe del depósito.": "Enter the deposit amount.",
   "Escribe el correo de tu cuenta PayPal para cobrar el depósito.": "Enter your PayPal account email to take the deposit.",
+  // ----- Paso de confirmar la reserva -----
+  "Cambiar día y hora": "Change day and time",
+  "Cambiar servicios": "Change services",
+  "Cambiar tus datos": "Change your details",
+  "Con {name}": "With {name}",
+  "Nota:": "Note:",
+  "Después de confirmar": "After you confirm",
+  "Te mandamos la confirmación a {email} y un recordatorio el día antes.": "We'll send the confirmation to {email} and a reminder the day before.",
+  "Tendrás un enlace para ver, cambiar o cancelar tu cita. No necesitas cuenta ni contraseña.": "You'll get a link to view, change or cancel your appointment. No account or password needed.",
+  "Puedes cancelar hasta {c} h antes y cambiarla hasta {r} h antes.": "You can cancel up to {c} h before and change it up to {r} h before.",
+  "Ver las condiciones del negocio": "See the business's conditions",
+  "Al confirmar aceptas las condiciones del negocio.": "By confirming, you accept the business's conditions.",
+  "Al pagar el depósito aceptas las condiciones del negocio.": "By paying the deposit, you accept the business's conditions.",
 }

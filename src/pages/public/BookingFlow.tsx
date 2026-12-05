@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, SlotPicker } from '../../components/Calendar'
 import { Alert, Button, Field, PageLoader } from '../../components/ui'
@@ -62,7 +62,6 @@ export default function BookingFlow() {
     const h = hold.current
     if (h && !h.paid) void supabase.rpc('release_booking_hold', { p_token: h.token })
   }, [])
-  const [accepted, setAccepted] = useState(false)
   // ?p=<id>: viene de tocar a una persona del equipo en la web del negocio
   const [staffId, setStaffId] = useState<string | null>(() => params.get('p'))
   const [coupon, setCoupon] = useState<Coupon | null>(null)
@@ -107,6 +106,11 @@ export default function BookingFlow() {
   const last = steps.length - 1
   // Con servicios del dueño la cita es con él: no se manda ningún profesional
   const person = onlyOne || (withTeam ? team.find((s) => s.id === staffId) || null : null)
+  // Para el resumen: a qué hora termina, con quién y dónde
+  const endTime = time ? addMinutes(time, minutes) : null
+  const withWhom = team.length > 0 ? (withTeam ? person?.name || t('Cualquiera disponible') : ownerName) : null
+  const mapsUrl = business.appearance?.maps_url
+    || (business.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}` : null)
 
   const go = (n: number) => {
     releaseHold()
@@ -188,7 +192,6 @@ export default function BookingFlow() {
   }
 
   const confirm = async () => {
-    if (!accepted) return setError(t('Acepta las condiciones para continuar.'))
     setBusy(true)
     setError(null)
     try {
@@ -213,7 +216,7 @@ export default function BookingFlow() {
   }
 
   return (
-    <div className="min-h-dvh pb-28">
+    <div className={`min-h-dvh ${cur === 'confirmar' ? 'pb-40' : 'pb-28'}`}>
       <PublicHeader business={business} back />
       <main className="mx-auto max-w-xl px-4 py-5">
         <div className="mb-4 flex gap-1.5">
@@ -315,33 +318,82 @@ export default function BookingFlow() {
 
         {cur === 'confirmar' && (
           <div className="mt-4 space-y-4">
-            <div className="card space-y-3">
-              <Row label={t('Día')} value={<span>{dayTitle(date!)}</span>} />
-              <Row label={t('Hora')} value={time12(time!)} />
-              {team.length > 0 && <Row label={t('Con')} value={withTeam ? person?.name || t('Cualquiera disponible') : ownerName} />}
-              <Row label={t('Nombre')} value={name} />
-              <Row label={t('Teléfono')} value={phone} />
-              {askEmail && email.trim() && <Row label={t('Correo')} value={<span className="break-all">{email.trim()}</span>} />}
-              <div className="border-t border-slate-100 pt-3">
-                {chosen.map((s) => (
-                  <div key={s.id} className="flex justify-between gap-3 py-1 text-slate-700">
-                    <span className="min-w-0 break-words">{s.is_extra ? '+ ' : ''}{s.name}</span>
-                    <span className="shrink-0 text-right">{price(s.price, currency, rate)}</span>
-                  </div>
-                ))}
-                {coupon && (
-                  <div className="flex justify-between gap-3 py-1 font-medium text-emerald-700">
-                    <span className="min-w-0 break-words">{t('Descuento')} ({coupon.code})</span>
-                    <span className="shrink-0 text-right">-{money(coupon.discount, currency)}</span>
-                  </div>
-                )}
-                <div className="mt-2 flex justify-between gap-3 border-t border-slate-100 pt-2 text-lg font-bold">
-                  <span className="shrink-0">{t('Total')}</span>
-                  <span className="min-w-0 text-right">{price(coupon ? coupon.total : total, currency, rate)}</span>
+            {/* La cita primero: qué, cuándo, con quién y dónde. Es lo que el cliente quiere comprobar */}
+            <section className="card" aria-label={t('Tu cita')}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xl font-extrabold tracking-tight text-slate-900">{dayTitle(date!)}</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-700">
+                    {time12(time!)}{endTime ? ` – ${time12(endTime)}` : ''}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{t('Se paga en el negocio. Duración aproximada: {d}.', { d: duration(minutes) })}</p>
+                <EditButton onClick={() => go(steps.indexOf('fecha'))} label={t('Cambiar día y hora')} />
               </div>
-            </div>
+
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <ul className="space-y-1.5">
+                    {chosen.map((s) => (
+                      <li key={s.id} className="flex justify-between gap-3 text-slate-800">
+                        <span className="min-w-0 break-words">{s.is_extra ? '+ ' : ''}{s.name}</span>
+                        <span className="shrink-0 text-right tabular-nums">{price(s.price, currency, rate)}</span>
+                      </li>
+                    ))}
+                    {coupon && (
+                      <li className="flex justify-between gap-3 font-medium text-emerald-700">
+                        <span className="min-w-0 break-words">{t('Descuento')} ({coupon.code})</span>
+                        <span className="shrink-0 text-right tabular-nums">-{money(coupon.discount, currency)}</span>
+                      </li>
+                    )}
+                </ul>
+                <div className="mt-3 flex justify-between gap-3 border-t border-slate-100 pt-3 text-lg font-bold">
+                  <span className="shrink-0">{t('Total')}</span>
+                  <span className="min-w-0 text-right tabular-nums">{price(coupon ? coupon.total : total, currency, rate)}</span>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  <p className="text-sm text-slate-600">{t('Se paga en el negocio. Duración aproximada: {d}.', { d: duration(minutes) })}</p>
+                  <EditButton onClick={() => go(steps.indexOf('servicio'))} label={t('Cambiar servicios')} />
+                </div>
+              </div>
+
+              {(withWhom || business.address) && (
+                <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3 text-sm text-slate-700">
+                  {withWhom && (
+                    <p className="flex items-center gap-2.5">
+                      <PersonIcon />
+                      <span>{t('Con {name}', { name: withWhom })}</span>
+                    </p>
+                  )}
+                  {business.address && (
+                    <p className="flex items-start gap-2.5">
+                      <PinIcon />
+                      <span className="min-w-0">
+                        <span className="block break-words">{business.address}</span>
+                        {mapsUrl && (
+                          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-block py-1 font-semibold text-slate-900 underline underline-offset-4">
+                            {t('Cómo llegar')}
+                          </a>
+                        )}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* Los datos del cliente, aparte: se comprueban rápido y se cambian en su paso */}
+            <section className="card">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <h2 className="font-bold text-slate-900">{t('Tus datos')}</h2>
+                  <p className="break-words text-slate-700">{name}</p>
+                  <p className="tabular-nums text-slate-700">{phone}</p>
+                  {askEmail && email.trim() && <p className="break-all text-slate-700">{email.trim()}</p>}
+                  {note.trim() && <p className="break-words text-sm text-slate-600">{t('Nota:')} {note.trim()}</p>}
+                </div>
+                <EditButton onClick={() => go(steps.indexOf('datos'))} label={t('Cambiar tus datos')} />
+              </div>
+            </section>
+
             {business.deposit_enabled && (
               <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
                 <p className="font-bold">
@@ -357,23 +409,33 @@ export default function BookingFlow() {
                 </p>
               </div>
             )}
-            <label className="flex items-start gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
-              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1 h-5 w-5 accent-[rgb(var(--brand-rgb))]" />
-              <span className="text-sm text-slate-700">
-                {t('Acepto las condiciones del negocio. Puedo cancelar mi cita hasta {c} h antes, o cambiarla hasta {r} h antes.', { c: business.cancel_notice_hours, r: business.reschedule_notice_hours })}
-                {business.policies && (
-                  <span className="mt-2 block max-h-48 overflow-y-auto whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-slate-500">{business.policies}</span>
+            {/* Qué pasa después: la duda de todo el que reserva por primera vez */}
+            <section className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200">
+              <h2 className="flex items-center gap-2 font-bold">
+                <CheckIcon />
+                {t('Después de confirmar')}
+              </h2>
+              <ul className="mt-2 space-y-1.5 pl-7">
+                {askEmail && email.trim() && (
+                  <li>{t('Te mandamos la confirmación a {email} y un recordatorio el día antes.', { email: email.trim() })}</li>
                 )}
-              </span>
-            </label>
+                <li>{t('Tendrás un enlace para ver, cambiar o cancelar tu cita. No necesitas cuenta ni contraseña.')}</li>
+                <li>{t('Puedes cancelar hasta {c} h antes y cambiarla hasta {r} h antes.', { c: business.cancel_notice_hours, r: business.reschedule_notice_hours })}</li>
+              </ul>
+            </section>
+
+            {business.policies && (
+              <details className="group rounded-2xl bg-white ring-1 ring-slate-200">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+                  {t('Ver las condiciones del negocio')}
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-500 transition group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-sm text-slate-700">{business.policies}</p>
+              </details>
+            )}
             {payFirst && (
               <DepositPayPal
                 getToken={holdToken}
-                canStart={() => {
-                  if (accepted) return true
-                  setError(t('Acepta las condiciones para continuar.'))
-                  return false
-                }}
                 clientId={business.paypal_client_id!}
                 currency={currency}
                 payee={business.deposit_paypal!}
@@ -395,6 +457,11 @@ export default function BookingFlow() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 [transform:translateZ(0)] backdrop-blur safe-bottom">
         {/* Los avisos, junto al botón: así se ven aunque la lista sea larga */}
         {error && <div className="ui-fade mx-auto mb-2 max-w-xl"><Alert>{error}</Alert></div>}
+        {cur === 'confirmar' && (
+          <p className="mx-auto mb-2 max-w-xl text-center text-xs text-slate-600">
+            {payFirst ? t('Al pagar el depósito aceptas las condiciones del negocio.') : t('Al confirmar aceptas las condiciones del negocio.')}
+          </p>
+        )}
         <div className="mx-auto flex max-w-xl items-center gap-3">
           {step > 0 && <Button variant="secondary" onClick={() => go(step - 1)} disabled={busy}>{t('Atrás')}</Button>}
           {step < last ? (
@@ -442,14 +509,27 @@ function StaffCard({ name, hint, icon, photo, selected, onClick }: { name: strin
 
 type Coupon ={ code: string; percent: number | null; discount: number; total: number }
 
-function Row({ label, value }: { label: string; value: ReactNode }) {
+/** "16:30" + 45 min → "17:15" (para mostrar a qué hora termina la cita) */
+function addMinutes(hhmm: string, min: number): string {
+  const [h, m] = hhmm.split(':').map(Number)
+  const total = (h * 60 + m + min) % (24 * 60)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** "Cambiar" en el resumen: vuelve al paso de eso. Zona táctil de 44 px aunque el texto sea pequeño */
+function EditButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <div className="flex justify-between gap-3">
-      <span className="shrink-0 text-slate-500">{label}</span>
-      <span className="min-w-0 text-right font-semibold">{value}</span>
-    </div>
+    <button type="button" onClick={onClick} aria-label={label} className="-mr-2 -mt-1 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900">
+      {t('Cambiar')}
+    </button>
   )
 }
+
+const iconProps = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const PersonIcon = () => <svg {...iconProps} className="h-5 w-5 shrink-0 text-slate-500"><path d="M20 21a8 8 0 00-16 0M12 13a5 5 0 100-10 5 5 0 000 10z" /></svg>
+const PinIcon = () => <svg {...iconProps} className="mt-0.5 h-5 w-5 shrink-0 text-slate-500"><path d="M12 21s-7-6.1-7-11.5a7 7 0 1114 0C19 14.9 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+const CheckIcon = () => <svg {...iconProps} className="h-5 w-5 shrink-0 text-emerald-700"><circle cx="12" cy="12" r="9" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></svg>
+
 
 function CouponBox({ slug, serviceIds, options, applied, onApplied }: {
   slug: string
