@@ -1,15 +1,22 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CapacityStepper } from '../../components/CapacityStepper'
 import { Alert, Button, Field, Toggle, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { usePanel } from './context'
 import { t } from '../../lib/i18n'
+import { IS_INT } from '../../lib/market'
+import { hasModule } from '../../lib/plans'
+import { PAYPAL_CURRENCIES } from '../../lib/format'
 
 const POLICIES_MAX = 5000
 
 export default function Policies() {
-  const { business, reloadBusiness } = usePanel()
+  const { business, reloadBusiness, status, link } = usePanel()
+  // Depósito con tarjeta o PayPal (Pro y Equipo, internacional): el dinero va a la cuenta PayPal del negocio
+  const canPayPal = IS_INT && hasModule(status.effective_plan, 'deposito')
+  const paypalCurrency = PAYPAL_CURRENCIES.includes(business.currency)
   const [form, setForm] = useState({
     min_notice_hours: business.min_notice_hours,
     max_days_ahead: business.max_days_ahead,
@@ -22,6 +29,7 @@ export default function Policies() {
     deposit_amount: business.deposit_amount != null ? String(business.deposit_amount) : '',
     deposit_instructions: business.deposit_instructions || '',
     deposit_hours: business.deposit_hours ?? null,
+    deposit_paypal: business.deposit_paypal || '',
     loyalty_enabled: business.loyalty_enabled,
     loyalty_every: business.loyalty_every || 5,
     loyalty_reward: business.loyalty_reward || '',
@@ -47,6 +55,7 @@ export default function Policies() {
       deposit_amount: form.deposit_enabled && Number(form.deposit_amount) > 0 ? Number(form.deposit_amount) : null,
       deposit_instructions: form.deposit_enabled ? (form.deposit_instructions.trim() || null) : null,
       deposit_hours: form.deposit_enabled ? form.deposit_hours : null,
+      ...(canPayPal ? { deposit_paypal: form.deposit_paypal.trim() || null } : {}),
       loyalty_enabled: form.loyalty_enabled,
       loyalty_every: form.loyalty_enabled ? form.loyalty_every : null,
       loyalty_reward: form.loyalty_enabled ? (form.loyalty_reward.trim() || null) : null,
@@ -178,6 +187,21 @@ export default function Policies() {
             <Field label={t('Importe')} hint={t('En {currency}.', { currency: business.currency })}>
               <input className="input" type="number" min={0} step="any" inputMode="decimal" value={form.deposit_amount} onChange={(e) => set({ deposit_amount: e.target.value })} placeholder={t('Ej. 500')} />
             </Field>
+            {IS_INT && (canPayPal ? (
+              <Field
+                label={t('Tu correo de PayPal (opcional)')}
+                hint={paypalCurrency
+                  ? t('Si lo pones, tus clientes pagan el depósito con tarjeta o PayPal desde su cita y el dinero llega directo a tu PayPal. La cita se confirma sola al pagar. PayPal te cobra su comisión.')
+                  : t('PayPal no acepta pagos en {currency}: para cobrar el depósito con tarjeta, cambia tu moneda en Ajustes.', { currency: business.currency })}
+              >
+                <input className="input" type="email" inputMode="email" autoComplete="email" maxLength={120} value={form.deposit_paypal} onChange={(e) => set({ deposit_paypal: e.target.value })} placeholder="tu-correo@paypal.com" />
+              </Field>
+            ) : (
+              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+                {t('Cobrar el depósito con tarjeta o PayPal está incluido en los planes Pro y Equipo.')}{' '}
+                <Link to={link('plan')} className="font-semibold text-brand underline">{t('Ver planes')}</Link>
+              </p>
+            ))}
             <Field label={t('Instrucciones para el cliente')}>
               <textarea
                 className="input min-h-[90px]"

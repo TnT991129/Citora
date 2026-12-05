@@ -685,6 +685,15 @@ alter table public.businesses add column if not exists hide_brand boolean not nu
 alter table public.appointments add column if not exists customer_email text;
 -- El negocio puede pedir el correo como obligatorio al reservar (Ajustes; por defecto, opcional)
 alter table public.businesses add column if not exists require_email boolean not null default false;
+-- Depósito con tarjeta o PayPal (Pro y Equipo de la versión internacional): el cliente lo paga desde la
+-- página de su cita y el dinero va directo a la cuenta PayPal del negocio (ver supabase/functions/paypal-deposit
+-- y _deposit_online). deposit_paypal = correo de esa cuenta PayPal.
+alter table public.businesses add column if not exists deposit_paypal text;
+alter table public.appointments add column if not exists deposit_paid_at timestamptz;
+alter table public.appointments add column if not exists deposit_paid_amount numeric(10, 2);
+alter table public.appointments add column if not exists deposit_capture_id text;
+create unique index if not exists appointments_deposit_capture_idx on public.appointments (deposit_capture_id)
+  where deposit_capture_id is not null;
 -- Dirección de la función que envía los correos (supabase/functions/send-email). Vacía = no se envían.
 -- La primera vez se deduce de la de los avisos push (las dos funciones están en el mismo proyecto)
 alter table public.platform_settings add column if not exists email_function_url text;
@@ -1088,6 +1097,16 @@ exception when others then
 end;
 $$;
 
+-- ¿El cliente puede pagar el depósito con tarjeta o PayPal? Versión internacional con Pro o Equipo,
+-- depósito activado con importe, el correo de PayPal del negocio puesto y una moneda que acepta PayPal
+-- (de las de la versión internacional: igual que PAYPAL_CURRENCIES en src/lib/format.ts)
+create or replace function public._deposit_online(b businesses)
+returns boolean language sql stable set search_path = public as $$
+  select b.market = 'int' and b.deposit_enabled and coalesce(b.deposit_amount, 0) > 0 and b.deposit_paypal is not null
+    and b.currency in ('USD', 'EUR', 'MXN', 'BRL', 'CAD', 'GBP')
+    and plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'deposito');
+$$;
+
 -- Avisa a la función de moderación de fotos (ver moderate-photo) de que hay una foto nueva que
 -- revisar. Igual que _notify_push: si no está configurada, no pasa nada (la foto queda pendiente;
 -- ver _approve_unmoderated_photos para el respaldo si la función nunca llega a avisar).
@@ -1403,6 +1422,8 @@ begin
   if new.cover_url is not null and new.cover_url !~ '^https://' then
     new.cover_url := null;
   end if;
+  -- Correo de PayPal para el depósito: bien escrito (o vacío)
+  new.deposit_paypal := _clean_email(new.deposit_paypal);
   -- Primeros pasos: un objeto pequeño; si no, se deja como estaba
   if new.onboarding is null or jsonb_typeof(new.onboarding) <> 'object' or pg_column_size(new.onboarding) > 4000 then
     new.onboarding := case when tg_op = 'UPDATE' then old.onboarding else '{}'::jsonb end;
@@ -2076,6 +2097,7 @@ begin
     'hide_brand', b.hide_brand and b.market = 'int' and plan_has(v_plan, 'marca'),
     'email_reminders', b.market = 'int' and plan_has(v_plan, 'correo'),
     'email_required', b.market = 'int' and plan_has(v_plan, 'correo') and b.require_email,
+    'deposit_online', _deposit_online(b),
     'accepting', true,
     'today', (now() at time zone b.timezone)::date,
     'services', coalesce((
@@ -2655,6 +2677,53 @@ begin
 end;
 $$;
 
+-- Datos para cobrar el depósito de una cita con PayPal (solo la función paypal-deposit, con la clave de
+-- servicio): a quién se paga, cuánto y en qué moneda. El token de la cita es la llave del cliente.
+create or replace function public.deposit_order_target(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  a appointments;
+  b businesses;
+begin
+  select * into a from appointments where token = p_token;
+  if not found then raise exception 'CITA_NO_EXISTE'; end if;
+  select * into b from businesses where id = a.business_id;
+  if a.status not in ('pendiente', 'confirmada') then raise exception 'CITA_NO_MODIFICABLE'; end if;
+  if not _deposit_online(b) then raise exception 'PAGO_NO_DISPONIBLE'; end if;
+  return jsonb_build_object('appointment_id', a.id, 'paid', a.deposit_paid_at is not null,
+    'payee', b.deposit_paypal, 'amount', b.deposit_amount, 'currency', b.currency,
+    'business', b.name, 'lang', b.lang,
+    'day', to_char(a.starts_at at time zone b.timezone, _l(b.lang, 'DD/MM HH12:MI AM', 'MM/DD HH12:MI AM')));
+end;
+$$;
+
+-- PayPal confirmó el cobro del depósito (solo la función paypal-deposit): se apunta en la cita una sola
+-- vez, la cita queda confirmada (el pago ya está hecho) y se avisa al dueño
+create or replace function public.deposit_paid(p_token text, p_capture text, p_amount numeric, p_currency text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  a appointments;
+  b businesses;
+begin
+  select * into a from appointments where token = p_token for update;
+  if not found then raise exception 'CITA_NO_EXISTE'; end if;
+  if a.deposit_paid_at is not null then return; end if;
+  select * into b from businesses where id = a.business_id;
+  if p_currency is distinct from b.currency or p_amount is null or p_amount < coalesce(b.deposit_amount, 0) then
+    raise exception 'IMPORTE_INVALIDO';
+  end if;
+  update appointments set deposit_paid_at = now(), deposit_paid_amount = p_amount, deposit_capture_id = p_capture,
+    status = case when status = 'pendiente' then 'confirmada' else status end
+  where id = a.id;
+  perform _notify_push(b.id, 'owner', null,
+    _l(b.lang, 'Depósito pagado: ', 'Deposit paid: ') || a.customer_name,
+    _l(b.lang, 'Pagó ', 'Paid ') || trim(to_char(p_amount, 'FM999G999G990D00')) || ' ' || p_currency ||
+    _l(b.lang, ' con PayPal por su cita del ', ' with PayPal for the appointment on ') ||
+    to_char(a.starts_at at time zone b.timezone, _l(b.lang, 'DD/MM HH12:MI AM', 'MM/DD HH12:MI AM')) ||
+    _l(b.lang, '. La cita queda confirmada.', '. The appointment is confirmed.'));
+end;
+$$;
+
 -- ¿Puede subirse una captura de depósito a esta carpeta? "<negocio>/<token de la cita>/...": la cita
 -- existe, es de ese negocio, sigue activa y el negocio pide depósito. Lo usa la regla del almacén
 -- "deposit-proofs" (quien sube no tiene sesión: el token de su cita es su llave).
@@ -2700,7 +2769,8 @@ begin
   for r in
     select a.id, a.business_id, a.customer_name, b.lang from appointments a join businesses b on b.id = a.business_id
     where b.deposit_enabled and b.deposit_hours is not null and a.status = 'pendiente' and a.source = 'web'
-      and a.deposit_proof_path is null and a.created_at < now() - make_interval(hours => b.deposit_hours)
+      and a.deposit_proof_path is null and a.deposit_paid_at is null
+      and a.created_at < now() - make_interval(hours => b.deposit_hours)
   loop
     update appointments set status = 'cancelada', cancelled_by = 'negocio' where id = r.id;
     perform _notify_push(r.business_id, 'owner', null,
@@ -2734,7 +2804,13 @@ returns jsonb language sql stable security definer set search_path = public as $
     -- Depósito: si lo pide el negocio, si ya subió la captura y hasta cuándo puede subirla
     'deposit', case when b.deposit_enabled and a.status in ('pendiente', 'confirmada') then jsonb_build_object(
        'amount', b.deposit_amount, 'instructions', b.deposit_instructions, 'sent', a.deposit_proof_path is not null,
-       'deadline', case when b.deposit_hours is not null and a.status = 'pendiente' and a.source = 'web' and a.deposit_proof_path is null
+       'paid', a.deposit_paid_at is not null, 'paid_amount', a.deposit_paid_amount,
+       -- Pago con tarjeta o PayPal: el correo de PayPal del negocio y la app de Citora en PayPal
+       'paypal', case when _deposit_online(b) and a.deposit_paid_at is null then b.deposit_paypal end,
+       'paypal_client_id', case when _deposit_online(b) and a.deposit_paid_at is null
+                                then (select nullif(btrim(paypal_client_id), '') from platform_settings where id = 1) end,
+       'deadline', case when b.deposit_hours is not null and a.status = 'pendiente' and a.source = 'web'
+                          and a.deposit_proof_path is null and a.deposit_paid_at is null
                         then a.created_at + make_interval(hours => b.deposit_hours) end) end,
     'can_cancel', a.status in ('pendiente', 'confirmada')
        and a.starts_at > now() + make_interval(hours => b.cancel_notice_hours),
@@ -4981,6 +5057,10 @@ revoke execute on function public._notify_moderation(uuid, text) from anon, auth
 revoke execute on function public._notify_admin_push(text, text) from anon, authenticated;
 revoke execute on function public._notify_email(uuid, text) from anon, authenticated;
 revoke execute on function public._email_allowed(businesses) from anon, authenticated;
+revoke execute on function public.deposit_order_target(text) from public, anon, authenticated;
+revoke execute on function public.deposit_paid(text, text, numeric, text) from public, anon, authenticated;
+grant execute on function public.deposit_order_target(text) to service_role;
+grant execute on function public.deposit_paid(text, text, numeric, text) to service_role;
 revoke execute on function public._approve_unmoderated_photos() from anon, authenticated;
 revoke execute on function public._purge_analytics() from anon, authenticated;
 revoke execute on function public._purge_expired_trials() from anon, authenticated;

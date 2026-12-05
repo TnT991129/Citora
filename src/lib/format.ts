@@ -10,6 +10,8 @@ export const DEFAULT_TZ = 'Etc/GMT+4'
 /** Monedas de los negocios de la versión internacional (igual que en businesses_guard, schema.sql) */
 export const INT_CURRENCIES = ['USD', 'EUR', 'MXN', 'COP', 'ARS', 'CLP', 'PEN', 'UYU', 'DOP', 'BRL', 'CAD', 'GBP'] as const
 export type IntCurrency = (typeof INT_CURRENCIES)[number]
+/** Monedas de la versión internacional que acepta PayPal (para el depósito: igual que _deposit_online en schema.sql) */
+export const PAYPAL_CURRENCIES: readonly string[] = ['USD', 'EUR', 'MXN', 'BRL', 'CAD', 'GBP']
 
 export type CurrencyMode = 'CUP' | 'AMBAS' | IntCurrency
 

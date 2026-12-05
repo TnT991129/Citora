@@ -60,6 +60,7 @@ export function Terms() {
 
         <H>2. Bookings</H>
         <p>When you book an appointment, the agreement for that service (a haircut, a massage, a manicure…) is between you and the business, not with Citora. Prices, deposits, cancellations, changes and refunds of the service are set by each business on its own Policies page. If you have a problem with a service, contact the business first.</p>
+        {IS_INT && <p>Some businesses let you pay the deposit with PayPal or a card from your appointment page. That money goes directly to the business's PayPal account, not to Citora: if you cancel and are owed a refund, the business refunds it from its PayPal, according to its policies.</p>}
 
         <H>3. Your account</H>
         <Ul>
@@ -128,6 +129,7 @@ export function Terms() {
 
       <H>2. Reservas</H>
       <p>Al reservar una cita, el acuerdo de ese servicio (un corte de pelo, un masaje, una manicura…) es entre tú y el negocio, no con Citora. Los precios, depósitos, cancelaciones, cambios y devoluciones del servicio los decide cada negocio en su propia página de Políticas. Si tienes un problema con un servicio, habla primero con el negocio.</p>
+      {IS_INT && <p>Algunos negocios te dejan pagar el depósito con PayPal o con tarjeta desde la página de tu cita. Ese dinero va directo a la cuenta PayPal del negocio, no a Citora: si cancelas y te corresponde una devolución, la hace el negocio desde su PayPal, según sus políticas.</p>}
 
       <H>3. Tu cuenta</H>
       <Ul>
@@ -339,7 +341,7 @@ export function Refunds() {
         <p>Please write to us first: we solve most issues the same day. If you open a dispute in PayPal, we will reply there with the details of your payment.</p>
 
         <H>Services you book with a business</H>
-        <p>This policy only covers payments to Citora. Payments and deposits for the services of each business (a haircut, a massage…) are refunded according to the policies of that business.</p>
+        <p>This policy only covers payments to Citora. Payments and deposits for the services of each business (a haircut, a massage…) are refunded according to the policies of that business. Deposits paid with PayPal or a card from your appointment page go directly to the business's PayPal account, so only the business can refund them.</p>
       </LegalPage>
     )
   }
@@ -368,7 +370,7 @@ export function Refunds() {
       <p>Escríbenos primero, por favor: resolvemos casi todo el mismo día. Si abres una disputa en PayPal, responderemos allí con los datos de tu pago.</p>
 
       <H>Servicios que reservas con un negocio</H>
-      <p>Esta política solo cubre los pagos a Citora. Los pagos y depósitos por los servicios de cada negocio (un corte, un masaje…) se devuelven según las políticas de ese negocio.</p>
+      <p>Esta política solo cubre los pagos a Citora. Los pagos y depósitos por los servicios de cada negocio (un corte, un masaje…) se devuelven según las políticas de ese negocio. Los depósitos pagados con PayPal o con tarjeta desde la página de tu cita van directo a la cuenta PayPal del negocio, así que solo el negocio puede devolverlos.</p>
     </LegalPage>
   )
 }

@@ -21,6 +21,7 @@ import { waLink } from '../../lib/whatsapp'
 import { hasMainService, ServicePicker } from './ServicePicker'
 import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../../lib/serviceOptions'
 import { Centered, PoweredBy, PublicHeader, Stars } from './shared'
+import { DepositPayPal } from './DepositPayPal'
 import { t } from '../../lib/i18n'
 
 export default function BookingPage() {
@@ -505,6 +506,19 @@ function DepositBox({ token, businessId, deposit, currency, tz, onSent }: {
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Con PayPal disponible, la captura queda como plan B (pagó por otro medio)
+  const online = !!(deposit.paypal && deposit.paypal_client_id)
+  const [showUpload, setShowUpload] = useState(false)
+
+  if (deposit.paid) {
+    return (
+      <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">
+        ✓ {deposit.paid_amount
+          ? t('Depósito de {amount} pagado. Tu cita está confirmada.', { amount: money(deposit.paid_amount, currency) })
+          : t('Depósito pagado. Tu cita está confirmada.')}
+      </div>
+    )
+  }
 
   if (deposit.sent) {
     return <div className="rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">✓ {t('Captura del depósito enviada. El negocio la revisará y confirmará tu cita.')}</div>
@@ -534,8 +548,23 @@ function DepositBox({ token, businessId, deposit, currency, tz, onSent }: {
       <p className="font-bold">
         {deposit.amount ? t('Este negocio pide un depósito de {amount} para asegurar la cita.', { amount: money(deposit.amount, currency) }) : t('Este negocio pide un depósito para asegurar la cita.')}
       </p>
+      {online && (
+        <>
+          <p>{t('Págalo aquí con tarjeta o PayPal: tu cita quedará confirmada al momento.')}</p>
+          {deposit.deadline && (
+            <p className="font-semibold">{t('Págalo antes del {day} a las {time}; si no, la cita se cancela sola.', { day: fullDateFromIso(deposit.deadline, tz), time: timeOf(deposit.deadline, tz, true) })}</p>
+          )}
+          <DepositPayPal token={token} clientId={deposit.paypal_client_id!} currency={currency} payee={deposit.paypal!} onPaid={onSent} />
+          {!showUpload && (
+            <button type="button" onClick={() => setShowUpload(true)} className="text-xs font-semibold underline">
+              {t('¿Ya lo pagaste por otro medio? Sube la captura')}
+            </button>
+          )}
+        </>
+      )}
+      {(!online || showUpload) && (<>
       {deposit.instructions && <p className="whitespace-pre-line">{deposit.instructions}</p>}
-      {deposit.deadline && (
+      {!online && deposit.deadline && (
         <p className="font-semibold">{t('Sube la captura antes del {day} a las {time}; si no, la cita se cancela sola.', { day: fullDateFromIso(deposit.deadline, tz), time: timeOf(deposit.deadline, tz, true) })}</p>
       )}
       <label className={`flex w-full cursor-pointer items-center justify-center rounded-btn bg-amber-500 px-4 py-3 font-bold text-white ${busy ? 'opacity-60' : ''}`}>
@@ -552,6 +581,7 @@ function DepositBox({ token, businessId, deposit, currency, tz, onSent }: {
           }}
         />
       </label>
+      </>)}
       {error && <Alert>{error}</Alert>}
     </div>
   )

@@ -1628,6 +1628,36 @@ do $$ begin
 end $$;
 select expect_error($$select _clean_email('ana@')$$, 'CORREO_INVALIDO');
 select expect_error($$select _clean_email('ana pérez@mail.com')$$, 'CORREO_INVALIDO');
+-- Depósito con tarjeta o PayPal: el dinero va a la cuenta PayPal del negocio
+do $$ begin
+  assert not plan_has('inicio', 'deposito') and plan_has('basico', 'deposito'), 'depósito con PayPal: Pro y Equipo';
+end $$;
+select expect_error($$update businesses set deposit_paypal = 'no-es-correo' where slug = 'nails-miami'$$, 'CORREO_INVALIDO');
+update businesses set deposit_enabled = true, deposit_amount = 10, deposit_paypal = ' Pago@Nails.COM ', currency = 'USD' where slug = 'nails-miami';
+insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, status, source)
+  select id, 'tok-deposito', now() + interval '3 days', now() + interval '3 days 1 hour', 'Eva Ruiz', '13055550000', 'pendiente', 'web'
+  from businesses where slug = 'nails-miami';
+do $$ declare t jsonb := deposit_order_target('tok-deposito'); begin
+  assert (select deposit_paypal from businesses where slug = 'nails-miami') = 'pago@nails.com', 'correo de PayPal limpio';
+  assert _deposit_online((select x from businesses x where slug = 'nails-miami')), 'cobra el depósito con PayPal';
+  assert t->>'payee' = 'pago@nails.com' and (t->>'amount')::numeric = 10 and t->>'currency' = 'USD', 'a quién y cuánto';
+  assert (get_booking('tok-deposito')->'deposit'->>'paypal') = 'pago@nails.com', 'el cliente ve los botones';
+  perform deposit_paid('tok-deposito', 'CAP-DEP-1', 9, 'USD');
+  assert false, 'no debería aceptar menos del depósito';
+exception when others then
+  assert sqlerrm like '%IMPORTE_INVALIDO%', 'importe menor: ' || sqlerrm;
+end $$;
+select deposit_paid('tok-deposito', 'CAP-DEP-1', 10, 'USD');
+select deposit_paid('tok-deposito', 'CAP-DEP-1', 10, 'USD');
+do $$ declare a appointments; begin
+  select * into a from appointments where token = 'tok-deposito';
+  assert a.deposit_paid_at is not null and a.deposit_paid_amount = 10 and a.status = 'confirmada', 'depósito pagado y cita confirmada';
+  assert (get_booking('tok-deposito')->'deposit'->>'paid')::boolean and (get_booking('tok-deposito')->'deposit'->>'paypal') is null, 'ya no se cobra otra vez';
+end $$;
+set role anon;
+select expect_error($$select deposit_paid('tok-deposito', 'X', 10, 'USD')$$, 'permission denied');
+select expect_error($$select deposit_order_target('tok-deposito')$$, 'permission denied');
+reset role;
 set role authenticated;
 -- El dueño no puede pasarse a la versión de Cuba (ni cambiando su negocio a mano)
 update businesses set market = 'cu', name = 'Nails Miami Beach' where slug = 'nails-miami';

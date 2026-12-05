@@ -163,7 +163,12 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
           </div>
         )}
 
-        {business.deposit_enabled && a.source === 'web' && <DepositProof path={a.deposit_proof_path || null} />}
+        {a.deposit_paid_at ? (
+          <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+            <b>✓ {t('Depósito pagado con PayPal')}{a.deposit_paid_amount ? `: ${money(a.deposit_paid_amount, business.currency)}` : ''}</b>
+            <span className="block text-xs">{t('El dinero ya está en tu cuenta PayPal. Si hay que devolverlo, hazlo desde tu PayPal.')}</span>
+          </div>
+        ) : business.deposit_enabled && a.source === 'web' && <DepositProof path={a.deposit_proof_path || null} />}
 
         <Field label={t('Nota interna (solo la ves tú)')}>
           <textarea className="input min-h-[70px]" value={note} onChange={(e) => setNote(e.target.value)} />

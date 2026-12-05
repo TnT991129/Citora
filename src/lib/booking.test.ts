@@ -140,6 +140,9 @@ describe('planes Solo y Equipo', () => {
     expect(hasModule('inicio', 'correo')).toBe(false)
     expect(includedIn('basico', true)).toContain('correo')
     expect(includedIn('ultra', false)).not.toContain('correo')
+    expect(hasModule('inicio', 'deposito')).toBe(false)
+    expect(includedIn('basico', true)).toContain('deposito')
+    expect(includedIn('basico', false)).not.toContain('deposito')
   })
 })
 

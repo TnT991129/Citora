@@ -18,6 +18,7 @@ export const MODULES = {
   respaldo: { name: t('Respaldo de datos (Excel)'), ready: true },
   marca: { name: t('Tu web sin la marca de Citora'), ready: true },
   correo: { name: t('Confirmación y recordatorio por correo a tus clientes'), ready: true },
+  deposito: { name: t('Depósito con tarjeta o PayPal al reservar'), ready: true },
   empleados: { name: t('Varios profesionales'), ready: true },
   sucursales: { name: t('Sucursales'), ready: false },
 } as const
@@ -82,9 +83,12 @@ export function hasModule(plan: PlanKey | null | undefined, module: ModuleKey): 
   return module !== 'empleados' || plan === 'ultra'
 }
 
+/** Módulos que solo existen en la versión internacional */
+const INT_ONLY: ModuleKey[] = ['marca', 'correo', 'deposito']
+
 /** Lo que incluye un plan concreto. La web sin marca y los correos solo existen en la versión internacional */
 export function includedIn(plan: PaidPlan, intl: boolean = IS_INT): ModuleKey[] {
-  return INCLUDED.filter((m) => hasModule(plan, m) && (intl || (m !== 'marca' && m !== 'correo')))
+  return INCLUDED.filter((m) => hasModule(plan, m) && (intl || !INT_ONLY.includes(m)))
 }
 
 /** El plan más barato de esta versión que incluye el módulo (para decir "está en el plan Pro") */

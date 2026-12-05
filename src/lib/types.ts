@@ -42,6 +42,8 @@ export interface Business {
   hide_brand?: boolean
   /** Pedir el correo como obligatorio al reservar (solo cuenta si el plan manda correos) */
   require_email?: boolean
+  /** Correo de la cuenta PayPal del negocio: ahí va el depósito pagado con tarjeta o PayPal */
+  deposit_paypal?: string | null
   deposit_amount: number | null
   deposit_instructions: string | null
   /** Horas que tiene el cliente para subir la captura del depósito; si no, la cita se cancela sola. Null: no se cancela. */
@@ -129,6 +131,9 @@ export interface Appointment {
   token: string
   /** Captura del depósito que subió el cliente (almacén "deposit-proofs") */
   deposit_proof_path?: string | null
+  /** Depósito pagado con PayPal o tarjeta (va directo a la cuenta PayPal del negocio) */
+  deposit_paid_at?: string | null
+  deposit_paid_amount?: number | null
   starts_at: string
   ends_at: string
   customer_name: string
@@ -368,6 +373,8 @@ export interface PublicBusiness {
   email_reminders?: boolean
   /** El negocio pide el correo como obligatorio (businesses.require_email) */
   email_required?: boolean
+  /** El cliente paga el depósito con tarjeta o PayPal desde la página de su cita */
+  deposit_online?: boolean
   today?: string
   services?: PublicService[]
   schedule?: { weekday: number; is_open: boolean }[]
@@ -459,7 +466,18 @@ export interface OwnerStats {
 export interface PublicBooking {
   token: string
   /** Si el negocio pide depósito: importe, instrucciones, si ya subió la captura y hasta cuándo puede */
-  deposit?: { amount: number | null; instructions: string | null; sent: boolean; deadline: string | null } | null
+  deposit?: {
+    amount: number | null
+    instructions: string | null
+    sent: boolean
+    deadline: string | null
+    /** Ya pagado con PayPal o tarjeta */
+    paid?: boolean
+    paid_amount?: number | null
+    /** Correo PayPal del negocio y app de Citora en PayPal: si están, se paga aquí con tarjeta o PayPal */
+    paypal?: string | null
+    paypal_client_id?: string | null
+  } | null
   starts_at: string
   ends_at: string
   customer_name: string
