@@ -58,10 +58,11 @@ export function Tour({ steps, open, onClose }: { steps: TourStep[]; open: boolea
   )
 }
 
-/** Abre el recorrido solo (una vez) la primera vez que se usa esta clave en este dispositivo */
-export function useTour(storageKey: string): { open: boolean; close: () => void; relaunch: () => void } {
+/** Recorrido de ayuda. Con auto (por defecto), se abre solo la primera vez que se usa esta clave en
+    este dispositivo; sin auto, solo cuando se pide (relaunch) */
+export function useTour(storageKey: string, { auto = true }: { auto?: boolean } = {}): { open: boolean; close: () => void; relaunch: () => void } {
   const key = `citora:tour:${storageKey}`
-  const [open, setOpen] = useState(() => !load(key, false))
+  const [open, setOpen] = useState(() => auto && !load(key, false))
 
   const close = () => {
     save(key, true)

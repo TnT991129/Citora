@@ -50,7 +50,7 @@ export const EN: Record<string, string> = {
   "Reserva online": "Book online",
   "Sin cuenta ni contraseña. Puedes cambiar o cancelar tu cita desde el enlace que recibes al reservar.": "No account or password needed. You can change or cancel your appointment from the link you get when you book.",
   "¡Bienvenido!": "Welcome!",
-  "Así reservas una cita con {name} (y con cualquier negocio que use Citora): elige el servicio, el día y la hora, pones tus datos y listo.": "Here's how to book with {name} (and any business that uses Citora): pick the service, the day and the time, enter your details and you're done.",
+  "Así reservas una cita con {name}: eliges el servicio, el día y la hora, pones tus datos y listo.": "Here's how to book with {name}: pick the service, the day and the time, enter your details and you're done.",
   "Elige tu servicio": "Choose your service",
   "Toca \"Reservar cita\" y marca lo que quieras — puedes elegir varios servicios a la vez.": "Tap \"Book now\" and pick what you want — you can choose several services at once.",
   "Día y hora": "Day and time",

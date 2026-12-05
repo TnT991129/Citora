@@ -25,7 +25,8 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0]
 export default function BusinessHome() {
   const { slug } = useParams()
   const { business, error } = usePublicBusiness(slug)
-  const tour = useTour('client')
+  // La guía no se abre sola: quien llega desde Instagram tiene que ver el negocio, no un tutorial
+  const tour = useTour('client', { auto: false })
   // Servicio abierto en el panel de detalle (fotos y descripción)
   const [shown, setShown] = useState<PublicService | null>(null)
 
@@ -244,9 +245,16 @@ export default function BusinessHome() {
             </LinkButton>
           )}
         </section>
-        <button onClick={tour.relaunch} className="mx-auto flex items-center gap-1.5 text-sm font-semibold text-brand">
-          <Ico name="help" className="h-4 w-4" /> {t('¿Cómo reservar? Ver guía rápida')}
-        </button>
+        <div className="space-y-1 text-center">
+          {/* Lo mismo que el panel lateral del ordenador, para que en el móvil también se sepa */}
+          <p className="mx-auto flex max-w-sm items-start justify-center gap-2 text-sm text-slate-600 lg:hidden">
+            <Ico name="check" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            {t('Sin cuenta ni contraseña. Puedes cambiar o cancelar tu cita desde el enlace que recibes al reservar.')}
+          </p>
+          <button onClick={tour.relaunch} className="mx-auto flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900">
+            <Ico name="help" className="h-4 w-4" /> {t('¿Cómo reservar? Ver guía rápida')}
+          </button>
+        </div>
         <PoweredBy hideBrand={business.hide_brand} />
       </main>
 
@@ -328,7 +336,7 @@ export default function BusinessHome() {
 }
 
 const CLIENT_TOUR = (name: string) => [
-  { emoji: '👋', title: t('¡Bienvenido!'), text: t('Así reservas una cita con {name} (y con cualquier negocio que use Citora): elige el servicio, el día y la hora, pones tus datos y listo.', { name }) },
+  { emoji: '👋', title: t('¡Bienvenido!'), text: t('Así reservas una cita con {name}: eliges el servicio, el día y la hora, pones tus datos y listo.', { name }) },
   { emoji: '✂️', title: t('Elige tu servicio'), text: t('Toca "Reservar cita" y marca lo que quieras — puedes elegir varios servicios a la vez.') },
   { emoji: '🗓️', title: t('Día y hora'), text: t('Solo vas a ver los horarios realmente libres. Si el negocio tiene varias personas, puedes elegir con quién prefieres tu cita.') },
   { emoji: '🔗', title: t('Guarda tu enlace'), text: t('Al reservar te damos un enlace único para VER, CAMBIAR o CANCELAR tu cita cuando quieras — sin necesidad de cuenta ni contraseña.') },
