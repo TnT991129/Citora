@@ -200,12 +200,12 @@ export function Announcement({ text }: { text?: string }) {
  * Citora" (hide_brand, ver get_public_business); los enlaces legales se quedan siempre. */
 export function PoweredBy({ hideBrand = false }: { hideBrand?: boolean }) {
   return (
-    <p className="space-x-2 py-8 text-center text-xs text-slate-400">
-      {!hideBrand && <><span>{t('Reservas con')} <Link to="/" className="font-semibold text-slate-500">Citora</Link></span>
-      <span>·</span></>}
-      <Link to="/terminos" className="underline hover:text-slate-600">{t('Términos')}</Link>
-      <span>·</span>
-      <Link to="/privacidad" className="underline hover:text-slate-600">{t('Privacidad')}</Link>
+    <p className="space-x-2 py-6 text-center text-xs text-slate-500">
+      {!hideBrand && <><span>{t('Reservas con')} <Link to="/" className="inline-block py-3 font-semibold text-slate-600">Citora</Link></span>
+      <span aria-hidden>·</span></>}
+      <Link to="/terminos" className="inline-block py-3 underline hover:text-slate-700">{t('Términos')}</Link>
+      <span aria-hidden>·</span>
+      <Link to="/privacidad" className="inline-block py-3 underline hover:text-slate-700">{t('Privacidad')}</Link>
     </p>
   )
 }

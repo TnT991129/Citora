@@ -212,7 +212,7 @@ export default function Today() {
               <span className="block font-semibold">{tx('Mañana tienes')}{' '}{tomorrows.length === 1 ? tx('1 cita') : tx('{length} citas', { length: tomorrows.length })}</span>
               <span className="block truncate text-sm text-slate-500">{tx('Recuérdaselas por WhatsApp, una detrás de otra')}</span>
             </span>
-            <span className="shrink-0 rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white">{tx('Avisar')}</span>
+            <span className="shrink-0 rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-[#05301a]">{tx('Avisar')}</span>
           </button>
         )
       )}
@@ -321,7 +321,7 @@ function TomorrowReminders({ list, onClose }: { list: Appointment[]; onClose: ()
               target="_blank"
               rel="noreferrer"
               onClick={() => markSent(next)}
-              className="inline-flex basis-full items-center justify-center gap-2 rounded-btn bg-[#25D366] px-4 py-3 font-semibold text-white shadow-sm active:scale-[0.98]"
+              className="inline-flex basis-full items-center justify-center gap-2 rounded-btn bg-[#25D366] px-4 py-3 font-semibold text-[#05301a] shadow-sm active:scale-[0.98]"
             >
               <WhatsAppIcon className="h-4 w-4" /> {tx('Enviar a')}{' '}{next.customer_name.split(' ')[0]}
             </a>
@@ -349,7 +349,7 @@ function TomorrowReminders({ list, onClose }: { list: Appointment[]; onClose: ()
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => markSent(a)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-btn bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-btn bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-[#05301a]"
                 >
                   <WhatsAppIcon className="h-4 w-4" /> {isSent ? tx('Otra vez') : tx('Recordar')}
                 </a>

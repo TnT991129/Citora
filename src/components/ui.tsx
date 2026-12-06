@@ -1,4 +1,4 @@
-import { useEffect, useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../lib/i18n'
 import { lockScroll } from '../lib/scrollLock'
@@ -10,7 +10,8 @@ const VARIANTS: Record<Variant, string> = {
   secondary: 'bg-white text-slate-800 border border-slate-200 shadow-sm hover:border-slate-300 hover:bg-slate-50',
   ghost: 'text-slate-700 hover:bg-slate-100',
   danger: 'bg-white text-red-600 border border-red-200 hover:bg-red-50',
-  whatsapp: 'bg-[#25D366] text-white hover:brightness-105 shadow-sm',
+  // Texto oscuro: el blanco sobre el verde de WhatsApp no se lee (2:1)
+  whatsapp: 'bg-[#25D366] text-[#05301a] hover:brightness-105 shadow-sm',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -115,6 +116,35 @@ export function Modal({ open, onClose, title, children, footer }: {
   children: ReactNode
   footer?: ReactNode
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Teclado: al abrir, el foco entra en la ventana y no se escapa con Tab; al cerrar, vuelve a donde estaba.
+  // Solo depende de "open" (onClose cambia en cada render y si no el foco saltaría mientras se escribe)
+  useEffect(() => {
+    if (!open) return
+    const before = document.activeElement as HTMLElement | null
+    const focusables = () =>
+      Array.from(box.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') || [])
+    const first = focusables().find((el) => !el.closest('[aria-hidden="true"]'))
+    ;(first || box.current)?.focus({ preventScroll: true })
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const list = focusables()
+      if (list.length === 0) return
+      const [a, z] = [list[0], list[list.length - 1]]
+      if (e.shiftKey && document.activeElement === a) {
+        e.preventDefault()
+        z.focus()
+      } else if (!e.shiftKey && document.activeElement === z) {
+        e.preventDefault()
+        a.focus()
+      }
+    }
+    document.addEventListener('keydown', trap)
+    return () => {
+      document.removeEventListener('keydown', trap)
+      before?.focus?.({ preventScroll: true })
+    }
+  }, [open])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -132,7 +162,9 @@ export function Modal({ open, onClose, title, children, footer }: {
   return createPortal(
     <div className="ui-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="ui-sheet flex max-h-[92dvh] w-full min-w-0 flex-col rounded-t-3xl bg-white shadow-2xl shadow-slate-900/20 sm:max-w-lg sm:rounded-3xl"
+        ref={box}
+        tabIndex={-1}
+        className="ui-sheet flex max-h-[92dvh] w-full min-w-0 flex-col rounded-t-3xl bg-white shadow-2xl shadow-slate-900/20 outline-none sm:max-w-lg sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -142,7 +174,7 @@ export function Modal({ open, onClose, title, children, footer }: {
         <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden><span className="h-1.5 w-10 rounded-full bg-slate-200" /></div>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 sm:py-4">
           <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
-          <button onClick={onClose} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" aria-label={t('Cerrar')}>
+          <button onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" aria-label={t('Cerrar')}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>

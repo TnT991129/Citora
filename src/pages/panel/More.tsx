@@ -170,7 +170,7 @@ function ReferralCard({ code }: { code: string }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <CopyButton text={url} />
-        <a href={shareLink(text)} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-btn bg-[#25D366] px-4 py-2 text-sm font-bold text-white">
+        <a href={shareLink(text)} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-btn bg-[#25D366] px-4 py-2 text-sm font-bold text-[#05301a]">
           {tx('Mandar por WhatsApp')}
         </a>
       </div>

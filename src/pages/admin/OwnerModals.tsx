@@ -240,7 +240,7 @@ export function TempPasswordModal({ owner, onClose }: { owner: AdminOwner; onClo
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onClose}>Cerrar</Button>
             {owner.whatsapp && (
-              <a href={waLink(owner.whatsapp, message)} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center rounded-btn bg-[#25D366] px-4 py-3 font-bold text-white">
+              <a href={waLink(owner.whatsapp, message)} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center rounded-btn bg-[#25D366] px-4 py-3 font-bold text-[#05301a]">
                 Mandársela por WhatsApp
               </a>
             )}

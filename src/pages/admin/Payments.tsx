@@ -169,7 +169,7 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
                       <Button size="sm" variant="secondary" onClick={() => setRejecting(c)} disabled={busy === c.id}>Rechazar</Button>
                       {c.businesses?.whatsapp ? (
                         <a href={waLink(c.businesses.whatsapp, 'Hola, te escribo de Citora sobre el comprobante que enviaste.')} target="_blank" rel="noreferrer"
-                          className="flex items-center justify-center rounded-btn bg-[#25D366] text-white" aria-label="Escribir por WhatsApp">
+                          className="flex items-center justify-center rounded-btn bg-[#25D366] text-[#05301a]" aria-label="Escribir por WhatsApp">
                           <WhatsAppIcon className="h-4 w-4" />
                         </a>
                       ) : <span />}

@@ -135,7 +135,7 @@ export function StaffAgenda({ token, tz, currency, businessName, services }: Ctx
                       href={waLink(a.customer_phone, tx('Hola {v}, te escribo de {businessName} por tu cita del {toLowerCase} a las {timeOf}.', { v: a.customer_name.split(' ')[0], businessName: businessName, toLowerCase: dayTitle(dateKey(a.starts_at, tz)).toLowerCase(), timeOf: timeOf(a.starts_at, tz, true) }))}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-btn bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-btn bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-[#05301a]"
                     >
                       <WhatsAppIcon className="h-4 w-4" /> {tx('Escribir')}
                     </a>

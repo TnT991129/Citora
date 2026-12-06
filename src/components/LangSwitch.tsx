@@ -11,7 +11,7 @@ export function LangSwitch({ onImage, className = '' }: { onImage?: boolean; cla
       onClick={() => setLang(next)}
       aria-label={next === 'en' ? 'Switch to English' : 'Cambiar a español'}
       title={next === 'en' ? 'English' : 'Español'}
-      className={`flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-xs font-extrabold tracking-wide transition ${
+      className={`flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-xs font-extrabold tracking-wide transition ${
         onImage ? 'bg-white/15 text-white backdrop-blur hover:bg-white/25' : 'text-slate-600 hover:bg-slate-100'
       } ${className}`}
     >

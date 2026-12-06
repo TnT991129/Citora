@@ -90,7 +90,7 @@ export default function Reminders() {
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => markSent(a)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-sm font-semibold text-white"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-sm font-semibold text-[#05301a]"
                 >
                   <WhatsAppIcon className="h-4 w-4" /> {a.reminded_at ? t('Otra vez') : t('Enviar')}
                 </a>

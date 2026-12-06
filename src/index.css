@@ -125,7 +125,7 @@ html.dark { color-scheme: dark; }
 .dark .text-slate-700, .dark .hover\:text-slate-700:hover { color: #e2e8f0; }
 .dark .text-slate-600 { color: #cbd5e1; }
 .dark .text-slate-500 { color: #94a3b8; }
-.dark .text-slate-400, .dark .placeholder\:text-slate-400::placeholder { color: #64748b; }
+.dark .text-slate-400, .dark .placeholder\:text-slate-400::placeholder { color: #8494a9; }
 .dark .text-slate-300 { color: #475569; }
 .dark .decoration-slate-300 { text-decoration-color: #475569; }
 
@@ -190,3 +190,18 @@ html.dark { color-scheme: dark; }
 .dark .bg-sky-100 { background-color: rgb(14 165 233 / 0.2); }
 .dark .text-sky-600, .dark .text-sky-800, .dark .text-sky-900 { color: #7dd3fc; }
 .dark .border-sky-200 { border-color: rgb(14 165 233 / 0.35); }
+
+/* ---------------------------------------------------------------------
+   Contraste (auditoría): letra de color y botones con texto blanco usan el color del negocio
+   oscurecido lo justo (--brand-ink-rgb, ver lib/brand.ts); los tonos suaves (brand/10...) no cambian.
+   El gris más claro no se usa para leer: pasa a uno con 4,5:1 sobre blanco.
+   --------------------------------------------------------------------- */
+.text-brand { color: rgb(var(--brand-ink-rgb, var(--brand-rgb))); }
+.bg-brand { background-color: rgb(var(--brand-ink-rgb, var(--brand-rgb))); }
+html:not(.dark) .text-slate-400 { color: #64748b; }
+
+/* Foco de teclado visible en todo, con el color del negocio (los campos ya tienen su anillo) */
+:focus-visible { outline: 2px solid rgb(var(--brand-ink-rgb, var(--brand-rgb))); outline-offset: 2px; }
+.dark :focus-visible { outline-color: color-mix(in srgb, rgb(var(--brand-rgb)) 50%, #fff); }
+.input:focus-visible, h1[tabindex="-1"]:focus { outline: none; }
+

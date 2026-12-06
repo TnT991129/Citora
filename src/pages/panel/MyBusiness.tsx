@@ -66,7 +66,7 @@ export default function MyBusiness() {
               if (tutorial.active) e.preventDefault()
               else markStep('compartir')
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-btn bg-[#25D366] px-4 py-2.5 font-semibold text-white shadow-sm transition active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 rounded-btn bg-[#25D366] px-4 py-2.5 font-semibold text-[#05301a] shadow-sm transition active:scale-[0.98]"
           >
             <WhatsAppIcon className="h-4 w-4" /> {t('Compartir')}
           </a>

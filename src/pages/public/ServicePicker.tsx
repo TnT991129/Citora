@@ -34,7 +34,7 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
           type="button"
           onClick={() => onChange(on ? selected.filter((x) => x !== s.id) : [...selected, s.id])}
           aria-pressed={on}
-          className="flex w-full items-center gap-3.5 text-left transition active:scale-[0.99]"
+          className="flex w-full items-center gap-3.5 rounded-xl text-left transition active:scale-[0.99] focus-visible:outline-offset-[6px]"
         >
           {/* La foto del servicio (o su inicial sobre el color del negocio), como en una carta: se elige
               mirando el trabajo, no marcando una casilla. Elegido = marca encima */}

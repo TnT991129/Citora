@@ -50,6 +50,16 @@ export default function BookingFlow() {
   // Errores de cada campo de "Tus datos", junto al campo (y el foco va al primero que falla)
   const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string; email?: string }>({})
   const slotsRef = useRef<HTMLDivElement>(null)
+  // Al cambiar de paso, el foco va al título: quien usa lector de pantalla oye en qué paso está
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    titleRef.current?.focus({ preventScroll: true })
+  }, [step])
   // Correo (opcional) para la confirmación y el recordatorio: solo si el negocio los manda
   const askEmail = IS_INT && !!business?.email_reminders
   const needEmail = askEmail && !!business?.email_required
@@ -265,7 +275,7 @@ export default function BookingFlow() {
             {business.cover_url && <img src={business.cover_url} alt="" className="h-full w-full object-cover" />}
           </div>
         )}
-        <h1 className="text-2xl font-extrabold tracking-tight" aria-describedby="paso-actual">{STEP_TITLES[cur]}</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-extrabold tracking-tight" aria-describedby="paso-actual">{STEP_TITLES[cur]}</h1>
         <span id="paso-actual" className="sr-only">{t('Paso {a} de {b}', { a: steps.indexOf(cur) + 1, b: steps.length })}</span>
 
         {cur === 'servicio' && (

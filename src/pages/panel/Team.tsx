@@ -560,7 +560,7 @@ function StaffLink({ staff, canEditServices, autoCreate }: { staff: Staff; canEd
               href={shareLink(`Hola ${first}, este es tu enlace de ${business.name} para cambiar tus servicios y tu horario. Es solo para ti, no lo compartas: ${url}`)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-btn bg-[#25D366] px-4 py-2.5 font-semibold text-white shadow-sm"
+              className="inline-flex items-center justify-center gap-2 rounded-btn bg-[#25D366] px-4 py-2.5 font-semibold text-[#05301a] shadow-sm"
             >
               <WhatsAppIcon className="h-4 w-4" /> {tx('Mandárselo por WhatsApp')}
             </a>

@@ -7,11 +7,32 @@ export function setBrandColor(hex: string | null | undefined): void {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '')
   const rgb = m ? `${parseInt(m[1], 16)} ${parseInt(m[2], 16)} ${parseInt(m[3], 16)}` : '240 83 46'
   document.documentElement.style.setProperty('--brand-rgb', rgb)
+  // Para letra de color y botones con texto blanco: el mismo color, oscurecido lo justo para leerse bien
+  document.documentElement.style.setProperty('--brand-ink-rgb', inkRgb(rgb.split(' ').map(Number) as [number, number, number]).join(' '))
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', m ? `#${m[1]}${m[2]}${m[3]}` : '#f0532e')
 }
 
 export const CITORA_COLOR = '#f0532e'
+
+/** Luminancia relativa (WCAG) de un color en 0-255 */
+function luminance([r, g, b]: [number, number, number]): number {
+  const [R, G, B] = [r, g, b].map((x) => {
+    const c = x / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * R + 0.7152 * G + 0.0722 * B
+}
+
+/** El color oscurecido poco a poco hasta tener al menos 4,5:1 con el blanco (texto normal, WCAG AA).
+    Un color que ya llega se queda igual. Así el color de cada negocio sirve para letra y botones */
+export function inkRgb(rgb: [number, number, number]): [number, number, number] {
+  let c = rgb
+  for (let i = 0; i < 20 && 1.05 / (luminance(c) + 0.05) < 4.5; i++) {
+    c = c.map((x) => Math.round(x * 0.92)) as [number, number, number]
+  }
+  return c
+}
 
 // Colores listos para elegir, por familias (todos se leen bien con texto blanco)
 export const COLOR_GROUPS: { name: string; colors: string[] }[] = [

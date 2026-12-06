@@ -212,7 +212,7 @@ function ToWrite({ title, empty, rows, detail, message }: {
                   href={waLink(r.whatsapp, message(r))}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-bold text-[#05301a]"
                 >
                   <Icon name="whatsapp" className="h-4 w-4" /> Escribir
                 </a>

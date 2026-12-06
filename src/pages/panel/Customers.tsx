@@ -159,7 +159,7 @@ export default function Customers() {
                 href={waLink(c.phone, missYouMessage(c.name, business.name, publicUrl(business.slug)))}
                 target="_blank"
                 rel="noreferrer"
-                className="absolute bottom-3 left-4 inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white shadow-sm sm:bottom-auto sm:left-auto sm:right-4 sm:top-1/2 sm:-translate-y-1/2"
+                className="absolute bottom-3 left-4 inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-[#05301a] shadow-sm sm:bottom-auto sm:left-auto sm:right-4 sm:top-1/2 sm:-translate-y-1/2"
               >
                 <WhatsAppIcon className="h-4 w-4" /> {tx('Escribirle')}
               </a>

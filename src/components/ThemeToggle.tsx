@@ -11,7 +11,7 @@ export function ThemeToggle({ onImage, className = '' }: { onImage?: boolean; cl
       onClick={toggle}
       aria-label={dark ? t('Cambiar a modo claro') : t('Cambiar a modo oscuro')}
       title={dark ? t('Modo claro') : t('Modo oscuro')}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${
         onImage ? 'bg-white/15 text-white hover:bg-white/25' : 'text-slate-600 hover:bg-slate-100'
       } ${className}`}
     >
