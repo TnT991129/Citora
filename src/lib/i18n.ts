@@ -4,35 +4,34 @@
 // Cada texto se escribe en español y se pasa por t(): t('Reservar') → "Book" en inglés. Si a un texto
 // le falta la traducción (EN en i18n.en.ts), sale en español: nunca queda un hueco.
 // Con datos: t('Hola, {name}', { name }) → "Hi, Ana".
-import { EN } from './i18n.en'
+//
+// El diccionario de inglés (i18n.en.ts, unos 160 KB) no va en la carga de la app: main.tsx lo descarga
+// antes de arrancar solo si la visita es en inglés y lo deja en window.__citoraEN. En español (y en
+// Cuba, siempre) no se descarga nada.
+import { detectLang, LANG_KEY, type Lang } from './langDetect'
 import { IS_INT } from './market'
 
-export type Lang = 'es' | 'en'
+export type { Lang }
 
-const KEY = 'citora:lang'
-
-function detect(): Lang {
-  if (!IS_INT || typeof window === 'undefined') return 'es'
-  try {
-    const saved = localStorage.getItem(KEY)
-    if (saved === 'es' || saved === 'en') return saved
-  } catch {
-    /* sin almacenamiento: el del móvil */
+declare global {
+  interface Window {
+    /** Lo pone main.tsx: el diccionario de inglés, solo en las visitas en inglés */
+    __citoraEN?: Record<string, string>
   }
-  const langs = navigator.languages?.length ? navigator.languages : [navigator.language || 'es']
-  return langs.some((l) => /^es\b/i.test(l)) && !/^en\b/i.test(langs[0]) ? 'es' : 'en'
 }
 
 /** Idioma de esta visita (cambiarlo recarga la página: ver setLang) */
-export const LANG: Lang = detect()
+export const LANG: Lang = detectLang(IS_INT)
 export const IS_EN = LANG === 'en'
+
+const EN: Record<string, string> = (typeof window !== 'undefined' && window.__citoraEN) || {}
 
 if (typeof document !== 'undefined') document.documentElement.lang = LANG
 
 /** Cambia el idioma y recarga, para que toda la app (y PayPal, las fechas…) salga en el nuevo */
 export function setLang(l: Lang): void {
   try {
-    localStorage.setItem(KEY, l)
+    localStorage.setItem(LANG_KEY, l)
   } catch {
     /* sin almacenamiento: solo esta vez */
   }

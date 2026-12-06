@@ -3,6 +3,7 @@
 // para una dirección de negocio en la raíz hay que preguntar antes de qué versión es ese negocio.
 // No importa nada de la app: solo lo justo para decidir.
 import { startRoute } from './lib/start'
+import { detectLang } from './lib/langDetect'
 
 const SITE_BASE = import.meta.env.BASE_URL || '/'
 const cacheKey = (slug: string) => `citora:version:${slug}` // = marketCacheKey en market.ts
@@ -80,6 +81,20 @@ async function decide(): Promise<boolean> {
   return true
 }
 
-decide().then((go) => {
-  if (go) import('./boot')
+/** El diccionario de inglés solo se descarga si esta visita va en inglés (ver lib/i18n.ts) */
+async function loadDictionary(): Promise<void> {
+  const path = window.location.pathname
+  const cuPath = path === `${SITE_BASE}cu` || path.startsWith(`${SITE_BASE}cu/`)
+  if (detectLang(!cuPath && window.__citoraLegacyCu !== true) !== 'en') return
+  try {
+    window.__citoraEN = (await import('./lib/i18n.en')).EN
+  } catch {
+    /* sin conexión: la app sale en español, mejor que no salir */
+  }
+}
+
+decide().then(async (go) => {
+  if (!go) return
+  await loadDictionary()
+  import('./boot')
 })
