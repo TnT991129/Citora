@@ -189,23 +189,22 @@ export function HeroPhone() {
 export function ScreenCreate() {
   return (
     <div className="h-full bg-slate-50 px-4 pt-10">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-rose-500">{tx('Crea tu app')}</p>
-      <p className="mt-1 text-lg font-extrabold leading-tight">{tx('¿Qué tipo de negocio tienes?')}</p>
+      <p className="text-lg font-extrabold leading-tight">{tx('¿Qué tipo de negocio tienes?')}</p>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-semibold">
         {[tx('Barbería'), tx('Uñas'), tx('Peluquería'), tx('Spa'), tx('Cejas'), tx('Tatuajes')].map((t, i) => (
-          <span key={t} className={`rounded-xl px-3 py-2.5 ${i === 0 ? 'bg-rose-500 text-white shadow-md shadow-rose-500/30' : 'bg-white ring-1 ring-slate-200'}`}>{t}</span>
+          <span key={t} className={`rounded-xl px-3 py-2.5 ${i === 0 ? 'bg-[#14161f] text-white' : 'bg-white ring-1 ring-slate-200'}`}>{t}</span>
         ))}
       </div>
       <div className="mt-4 space-y-2">
         <div className="rounded-xl bg-white px-3 py-2.5 text-xs ring-1 ring-slate-200"><span className="block text-[10px] text-slate-400">{tx('Nombre')}</span><b>{tx('Barbería Leo')}</b></div>
         <div className="rounded-xl bg-white px-3 py-2.5 text-xs ring-1 ring-slate-200"><span className="block text-[10px] text-slate-400">{tx('Tu enlace')}</span><b>{tx('…/barberia-leo')}</b></div>
         <div className="flex gap-2 pt-1">
-          {['bg-rose-500', 'bg-sky-500', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500'].map((c, i) => (
+          {['bg-[#f0532e]', 'bg-sky-500', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500'].map((c, i) => (
             <span key={c} className={`h-7 w-7 rounded-full ${c} ${i === 1 ? 'ring-2 ring-slate-900 ring-offset-2' : ''}`} />
           ))}
         </div>
       </div>
-      <div className="absolute inset-x-4 bottom-5 rounded-2xl bg-gradient-to-r from-rose-400 to-orange-400 py-3 text-center text-sm font-bold text-white">{tx('Crear mi app')}</div>
+      <div className="absolute inset-x-4 bottom-5 rounded-2xl bg-[#f0532e] py-3 text-center text-sm font-bold text-[#14161f]">{tx('Crear mi app')}</div>
     </div>
   )
 }
@@ -220,7 +219,7 @@ export function ScreenShare() {
       <div className="flex-1 space-y-2 p-3">
         <div className="ml-auto max-w-[85%] rounded-xl rounded-tr-sm bg-[#d9fdd3] p-2 text-xs shadow-sm">
           <div className="overflow-hidden rounded-lg bg-white">
-            <div className="flex h-16 items-center justify-center bg-gradient-to-br from-sky-500 to-indigo-500 text-xl font-extrabold text-white">B</div>
+            <div className="flex h-16 items-center justify-center bg-sky-600 text-xl font-extrabold text-white">B</div>
             <p className="px-2 pt-1.5 font-bold">{tx('Barbería Leo')}</p>
             <p className="px-2 pb-2 text-[10px] text-slate-500">{tx('Reserva tu cita en segundos')}</p>
           </div>
@@ -239,27 +238,45 @@ export function ScreenShare() {
 
 const AGENDA = [
   ['9:00', tx('Carlos R.'), tx('Corte'), 'confirmada'],
-  ['10:00', tx('Miguel A.'), tx('Corte y barba'), 'confirmada'],
+  ['10:00', tx('Miguel A.'), tx('Corte y barba'), 'recordada'],
   ['11:30', tx('Yoan P.'), tx('Barba'), 'nueva'],
   ['1:00', tx('Raúl D.'), tx('Corte'), 'confirmada'],
   ['3:00', tx('Ernesto L.'), tx('Corte'), 'nueva'],
 ]
-export function ScreenAgenda() {
+const BADGE: Record<string, string> = {
+  nueva: 'bg-[#ffe0d6] text-[#74210c]',
+  recordada: 'bg-[#dfe6ff] text-[#22378f]',
+  confirmada: 'bg-[#d4f2e1] text-[#0b5531]',
+}
+
+/** Número de una nota de Funciones: señala en la agenda lo que explica esa nota (ver .dy-mark) */
+export function Mark({ n, big = false }: { n: number; big?: boolean }) {
+  return <span aria-hidden className={`dy-mark ${big ? 'h-7 w-7 text-sm' : 'h-5 w-5 text-[11px]'}`}>{n}</span>
+}
+
+/** Agenda de hoy. Con "marks", lleva los números de las notas de Funciones junto a lo que explican */
+export function ScreenAgenda({ marks = false }: { marks?: boolean }) {
   return (
-    <div className="h-full bg-slate-50 px-4 pt-10">
-      <div className="flex items-baseline justify-between">
+    <div className="h-full bg-[#faf9f7] px-4 pt-10">
+      <div className="flex items-baseline justify-between gap-2">
         <p className="text-lg font-extrabold">{tx('Hoy')}</p>
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">{IS_INT ? tx('5 citas · 130 USD') : tx('5 citas · 3.900 CUP')}</span>
+        <span className="flex items-center gap-1.5">
+          {marks && <Mark n={1} />}
+          <span className="rounded-full bg-[#d4f2e1] px-2 py-0.5 text-[10px] font-bold text-[#0b5531]">{IS_INT ? tx('5 citas · 130 USD') : tx('5 citas · 3.900 CUP')}</span>
+        </span>
       </div>
       <div className="mt-3 space-y-2">
-        {AGENDA.map(([h, n, s, st]) => (
-          <div key={h} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
-            <span className="w-10 text-xs font-bold text-slate-500">{h}</span>
+        {AGENDA.map(([h, n, s, st], i) => (
+          <div key={h} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-[#ecebe7]">
+            <span className="w-10 text-xs font-bold tabular-nums text-[#62657a]">{h}</span>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block text-sm font-semibold">{n}</span>
-              <span className="block text-[11px] text-slate-500">{s}</span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold">{n}{marks && i === 0 && <Mark n={2} />}</span>
+              <span className="block text-[11px] text-[#62657a]">{s}</span>
             </span>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${st === 'nueva' ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-700'}`}>{st === 'nueva' ? tx('Nueva') : '✓'}</span>
+            {marks && ((i === 1 && <Mark n={3} />) || (i === 2 && <Mark n={4} />))}
+            <span className={`flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${BADGE[st]}`}>
+              {st === 'nueva' ? tx('Nueva') : st === 'recordada' ? tx('Recordada') : <><Ico name="check" className="h-3 w-3" /><span className="sr-only">{tx('Confirmada')}</span></>}
+            </span>
           </div>
         ))}
       </div>
