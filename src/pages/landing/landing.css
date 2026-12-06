@@ -204,6 +204,67 @@
 .cr-draw { stroke-dasharray: 44; stroke-dashoffset: 44; animation: cr-draw 0.6s 0.35s var(--lp-ease) forwards; }
 @keyframes cr-draw { to { stroke-dashoffset: 0; } }
 
+/* ================= Animaciones de juego (portada y crear mi app) ================= */
+
+/* Barra fina de lectura bajo la cabecera */
+.lp-read { transform-origin: left; transform: scaleX(var(--read, 0)); }
+
+/* El dedo que toca en la demo del móvil */
+.lp-tap { position: absolute; right: 14px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border-radius: 9999px; background: rgb(17 24 39 / 0.2); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9); animation: lp-tap 0.9s var(--lp-ease) both; pointer-events: none; }
+@keyframes lp-tap { 0% { transform: scale(1.7); opacity: 0; } 35% { transform: scale(0.85); opacity: 1; } 60% { transform: scale(1); opacity: 1; } 100% { transform: scale(2.3); opacity: 0; } }
+
+/* Un número que salta al cambiar */
+.lp-bump { display: inline-block; animation: lp-bump 0.55s var(--lp-ease); }
+@keyframes lp-bump { 30% { transform: scale(1.12); } 100% { transform: none; } }
+
+/* Mensajes y filas que van entrando uno tras otro */
+.lp-bubble { animation: lp-pop 0.55s var(--lp-ease) both; animation-delay: calc(0.1s + var(--i, 0) * 0.32s); }
+.lp-typing span { display: inline-block; width: 6px; height: 6px; border-radius: 9999px; background: #94a3b8; animation: lp-dot 1.2s ease-in-out infinite; }
+.lp-typing span:nth-child(2) { animation-delay: 0.15s; }
+.lp-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes lp-dot { 0%, 60%, 100% { transform: none; opacity: 0.45; } 30% { transform: translate3d(0, -4px, 0); opacity: 1; } }
+
+/* Piezas del mosaico que se inclinan hacia el ratón */
+.lp-tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--ty, 0px), 0); transition: transform 0.45s var(--lp-ease), box-shadow 0.3s; }
+
+/* Aviso que baja, se queda y se va, en bucle */
+.lp-notif { animation: lp-notif 6s var(--lp-ease) infinite 1s; opacity: 0; }
+@keyframes lp-notif { 0% { transform: translate3d(0, -120%, 0); opacity: 0; } 10%, 58% { transform: none; opacity: 1; } 68%, 100% { transform: translate3d(0, -120%, 0); opacity: 0; } }
+
+/* Iconos que se menean al pasar por encima */
+.group:hover .lp-wig { animation: lp-wiggle 0.6s ease; }
+@keyframes lp-wiggle { 25% { transform: rotate(-14deg); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-6deg); } }
+
+/* Botón que late (llamada final) */
+.lp-pulse { animation: lp-pulse 2.6s ease-out infinite 1.2s; }
+@keyframes lp-pulse { 0% { box-shadow: 0 0 0 0 rgb(240 83 46 / 0.55), 0 14px 30px -12px rgb(217 70 31 / 0.65); } 70%, 100% { box-shadow: 0 0 0 18px rgb(240 83 46 / 0), 0 14px 30px -12px rgb(217 70 31 / 0.65); } }
+
+/* Flecha de los botones que empuja al pasar el ratón */
+.lp-nudge { transition: transform 0.3s var(--lp-ease); }
+:hover > .lp-nudge { transform: translate3d(4px, 0, 0); }
+
+/* ---- Crear mi app ---- */
+.cr-in-right { animation: cr-in-r 0.5s var(--lp-ease) both; }
+.cr-in-left { animation: cr-in-l 0.5s var(--lp-ease) both; }
+@keyframes cr-in-r { from { opacity: 0; transform: translate3d(32px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes cr-in-l { from { opacity: 0; transform: translate3d(-32px, 0, 0); } to { opacity: 1; transform: none; } }
+.cr-stagger { animation: lp-pop 0.5s var(--lp-ease) both; animation-delay: calc(0.1s + var(--i, 0) * 45ms); }
+.cr-picked { animation: cr-picked 0.4s var(--lp-ease); }
+@keyframes cr-picked { 35% { transform: scale(0.94); } 100% { transform: none; } }
+.cr-picked .cr-icon { animation: cr-hop 0.45s var(--lp-ease); }
+@keyframes cr-hop { 40% { transform: translate3d(0, -6px, 0) rotate(-8deg); } 100% { transform: none; } }
+.cr-row-in { animation: cr-row 0.45s var(--lp-ease) both; }
+@keyframes cr-row { from { opacity: 0; transform: translate3d(0, -8px, 0); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+/* Al cambiar de color, el nuevo inunda la cabecera desde el icono */
+.cr-flood { position: absolute; inset: 0; animation: cr-flood 0.75s var(--lp-ease) both; }
+@keyframes cr-flood { from { clip-path: circle(0% at 14% 24%); } to { clip-path: circle(150% at 14% 24%); } }
+.cr-float { animation: cr-float 6s ease-in-out infinite; }
+@keyframes cr-float { 0%, 100% { transform: none; } 50% { transform: translate3d(0, -8px, 0); } }
+/* Confeti de la bienvenida */
+.cr-confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+.cr-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: cr-fall var(--t, 2.6s) cubic-bezier(0.3, 0.6, 0.5, 1) var(--d, 0s) both; }
+@keyframes cr-fall { from { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } to { transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 540deg)); opacity: 0; } }
+
 /* Movimiento reducido: fuera lo decorativo (luces que flotan, entradas, parallax); la respuesta al tocar
    (cambios de color, botones) se queda, breve y sin desplazamientos */
 @media (prefers-reduced-motion: reduce) {
@@ -214,5 +275,7 @@
   }
   .lp-line > span, .lp-fade-in, .lp-word, .lp-mask > span, .lp-swap, .lp-toast { transform: none; opacity: 1; filter: none; }
   .cr-draw { stroke-dashoffset: 0; }
+  .cr-confetti, .lp-tap { display: none; }
+  .lp-notif { opacity: 1; }
   .lp-par { transform: none; }
 }

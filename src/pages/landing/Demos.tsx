@@ -1,7 +1,7 @@
 // Pantallas de ejemplo de la portada, hechas con código (sin imágenes que descargar): el móvil que
 // se reserva solo, las tres pantallas de "Cómo funciona" y los dibujos del mosaico de funciones.
 import { useEffect, useState, type ReactNode } from 'react'
-import { prefersReducedMotion, useInView } from './motion'
+import { prefersReducedMotion, useCountUp, useInView } from './motion'
 import { t as tx } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
@@ -74,6 +74,12 @@ export function HeroPhone() {
   const { ref, inView } = useInView<HTMLDivElement>()
   const reduced = prefersReducedMotion()
   const [step, setStep] = useState(reduced ? 2 : 0)
+  // Ingresos de hoy: suben con cada reserva de la demostración
+  const [income, setIncome] = useState(IS_INT ? 375 : 11200)
+  const shownIncome = useCountUp(income, inView)
+  useEffect(() => {
+    if (step === 4) setIncome((v) => v + (IS_INT ? 35 : 1500))
+  }, [step])
 
   useEffect(() => {
     if (!inView || reduced) return
@@ -93,7 +99,7 @@ export function HeroPhone() {
               DEMO_SERVICES.map(([n, p, d], i) => {
                 const on = step === 1 && i === 0
                 return (
-                  <div key={n} className={`flex items-center gap-3 rounded-2xl border px-3 py-3 transition duration-300 ${on ? 'lp-press border-[#f0532e] bg-[#fff1ec] shadow-md shadow-[#f0532e]/10' : 'border-slate-200 bg-white'}`}>
+                  <div key={n} className={`relative flex items-center gap-3 rounded-2xl border px-3 py-3 transition duration-300 ${on ? 'lp-press border-[#f0532e] bg-[#fff1ec] shadow-md shadow-[#f0532e]/10' : 'border-slate-200 bg-white'}`}>
                     <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition ${on ? 'border-[#d4431d] bg-[#d4431d] text-white' : 'border-slate-300'}`}>
                       {on && <Ico name="check" className="h-3.5 w-3.5" />}
                     </span>
@@ -102,6 +108,7 @@ export function HeroPhone() {
                       <span className="block text-[11px] text-slate-500">{d}</span>
                     </span>
                     <span className={`text-sm font-bold ${on ? 'text-[#c23a17]' : ''}`}>{p}</span>
+                    {on && <span className="lp-tap" aria-hidden />}
                   </div>
                 )
               })
@@ -120,8 +127,9 @@ export function HeroPhone() {
                   {DEMO_TIMES.map((t, i) => {
                     const on = step >= 2 && t === '3:00 p.m.'
                     return (
-                      <span key={t} className={`rounded-xl py-2.5 text-center text-xs font-semibold transition duration-300 ${on ? 'lp-press bg-[#d4431d] text-white shadow-md shadow-[#f0532e]/30' : i === 1 ? 'bg-slate-100 text-slate-400' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+                      <span key={t} className={`relative rounded-xl py-2.5 text-center text-xs font-semibold transition duration-300 ${on ? 'lp-press bg-[#d4431d] text-white shadow-md shadow-[#f0532e]/30' : i === 1 ? 'bg-slate-100 text-slate-400' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
                         {t}
+                        {on && step === 2 && <span className="lp-tap" style={{ right: '50%', marginRight: -13 }} aria-hidden />}
                       </span>
                     )
                   })}
@@ -130,6 +138,7 @@ export function HeroPhone() {
             )}
             <div className={`absolute inset-x-4 bottom-5 rounded-2xl py-3.5 text-center text-sm font-bold text-white shadow-lg shadow-[#f0532e]/30 transition ${step === 3 ? 'lp-press bg-[#b8360f]' : 'bg-[#d4431d]'}`}>
               {step === 3 ? tx('Confirmando…') : step < 2 ? (IS_INT ? tx('Continuar · 35 USD') : tx('Continuar · 1.500 CUP')) : tx('Confirmar reserva')}
+              {step === 3 && <span className="lp-tap" style={{ right: '50%', marginRight: -13 }} aria-hidden />}
             </div>
           </div>
         ) : (
@@ -164,7 +173,7 @@ export function HeroPhone() {
         <div className="lp-float absolute -right-3 top-12 hidden sm:-right-24 sm:block" style={{ ['--d' as string]: '-2s', ['--r' as string]: '3deg' }}>
           <div className="rounded-2xl bg-white/95 px-4 py-3 text-slate-900 shadow-2xl ring-1 ring-black/5">
             <p className="text-[11px] font-semibold text-slate-500">{tx('Ingresos de hoy')}</p>
-            <p className="flex items-center gap-1 text-lg font-extrabold">{IS_INT ? '410 USD' : tx('12.400 CUP')}{' '}<Ico name="up" className="h-4 w-4 text-emerald-500" /></p>
+            <p className="flex items-center gap-1 text-lg font-extrabold tabular-nums"><span key={income} className="lp-bump">{IS_INT ? `${shownIncome} USD` : `${shownIncome.toLocaleString('es-ES')} CUP`}</span>{' '}<Ico name="up" className="h-4 w-4 text-emerald-500" /></p>
           </div>
         </div>
         <div className="lp-float absolute -right-2 bottom-24 sm:-right-20" style={{ ['--d' as string]: '-4s', ['--r' as string]: '-3deg' }}>
@@ -296,12 +305,15 @@ export function ChatChaos() {
   return (
     <div className="space-y-2">
       {CHAOS.map(([t, h], i) => (
-        <div key={t} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200" style={{ marginLeft: `${(i % 2) * 18}px` }}>
+        <div key={t} className="lp-bubble max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2 text-sm text-slate-800 shadow-sm ring-1 ring-slate-200" style={{ marginLeft: `${(i % 2) * 18}px`, ['--i' as string]: i }}>
           {t}
           <span className="ml-2 text-[10px] text-slate-400">{h}</span>
         </div>
       ))}
-      <p className="flex items-center gap-2 pt-1 text-xs font-semibold text-rose-600">
+      <div className="lp-bubble flex w-fit items-center gap-1 rounded-2xl rounded-tl-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200" style={{ ['--i' as string]: CHAOS.length }} aria-label={tx('Escribiendo…')}>
+        <span className="lp-typing flex gap-1" aria-hidden><span /><span /><span /></span>
+      </div>
+      <p className="lp-bubble flex items-center gap-2 pt-1 text-xs font-semibold text-rose-700" style={{ ['--i' as string]: CHAOS.length + 1 }}>
         <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] text-white">27</span>
         {tx('mensajes sin contestar')}
       </p>
@@ -312,14 +324,14 @@ export function ChatChaos() {
 export function AgendaClean() {
   return (
     <div className="space-y-2">
-      {AGENDA.slice(0, 4).map(([h, n, s]) => (
-        <div key={h} className="flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm ring-1 ring-slate-200">
+      {AGENDA.slice(0, 4).map(([h, n, s], i) => (
+        <div key={h} className="lp-bubble flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm ring-1 ring-slate-200" style={{ ['--i' as string]: i }}>
           <span className="w-10 text-xs font-bold text-slate-500">{h}</span>
           <span className="min-w-0 flex-1 text-sm"><b>{n}</b> <span className="text-slate-500">· {s}</span></span>
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white"><Ico name="check" className="h-3 w-3" /></span>
         </div>
       ))}
-      <p className="flex items-center gap-2 pt-1 text-xs font-semibold text-emerald-700">
+      <p className="lp-bubble flex items-center gap-2 pt-1 text-xs font-semibold text-emerald-700" style={{ ['--i' as string]: 4 }}>
         <Ico name="moon" className="h-4 w-4" /> {tx('3 citas se reservaron mientras dormías')}
       </p>
     </div>

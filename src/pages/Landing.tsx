@@ -2,7 +2,7 @@
 // (ver .impeccable/surfaces/src-pages-landing-tsx.md). Blanca y limpia, el coral de Citora para lo que importa,
 // y animaciones que enseñan el producto: el móvil que reserva solo, los pasos que cambian al bajar, el mosaico
 // de funciones que se mueve y los avisos de reservas que entran. Sin imágenes que descargar.
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { track } from '../lib/analytics'
 import { setBrandColor } from '../lib/brand'
@@ -14,7 +14,7 @@ import { SUPPORT_EMAIL } from '../lib/legal'
 import { isAndroid, isStandalone } from '../lib/pwa'
 import type { Prices } from '../lib/types'
 import { AgendaClean, BarsArt, ChatChaos, HeroPhone, Ico, NightArt, Phone, ScreenAgenda, ScreenCreate, ScreenShare, StarsArt } from './landing/Demos'
-import { prefersReducedMotion, spotlight, useCountUp, useInView, useReveal, useScrollProgress } from './landing/motion'
+import { magnet, prefersReducedMotion, spotlight, tilt, unmagnet, untilt, useCountUp, useInView, useReveal, useScrollProgress } from './landing/motion'
 import { SHOWCASE, TESTIMONIALS } from './landing/proof'
 import { TypeIcon } from '../components/TypeIcon'
 import './landing/landing.css'
@@ -164,6 +164,25 @@ function SectionHead({ id, title, sub, center, dark }: { id?: string; title: Rea
 
 function Header({ scrolled, active }: { scrolled: boolean; active: string | null }) {
   const [open, setOpen] = useState(false)
+  // Barra fina de lectura: cuánto de la portada llevas visto
+  const bar = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const h = document.documentElement.scrollHeight - window.innerHeight
+      bar.current?.style.setProperty('--read', String(h > 0 ? Math.min(1, window.scrollY / h) : 0))
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-[background,box-shadow] duration-300 ${scrolled || open ? 'bg-white/90 shadow-[0_1px_0_rgb(17_24_39/0.06),0_10px_30px_-20px_rgb(17_24_39/0.4)] backdrop-blur' : 'bg-transparent'}`}>
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
@@ -192,6 +211,7 @@ function Header({ scrolled, active }: { scrolled: boolean; active: string | null
           </button>
         </div>
       </div>
+      <span ref={bar} aria-hidden className={`lp-read absolute inset-x-0 bottom-0 h-0.5 bg-[#f0532e] transition-opacity duration-300 ${scrolled ? 'opacity-100' : 'opacity-0'}`} />
       {open && (
         <nav className="border-t border-slate-200 px-4 pb-4 pt-2 lg:hidden" aria-label={tx('Secciones')}>
           <div className="flex flex-col">
@@ -237,8 +257,8 @@ function Hero({ trial }: { trial: number }) {
             {tx('Tu negocio tiene su propia app de reservas: tus clientes eligen servicio, día y hora desde un enlace, y a ti se te enciende el móvil con cada cita.')}
           </p>
           <div className="lp-fade-in mt-9 flex flex-col gap-3 sm:flex-row" style={{ ['--i' as string]: 2 }}>
-            <Link to="/crear" className="lp-cta inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-8 text-[1.2rem] font-bold">
-              {tx('Crear mi app gratis')}<Ico name="arrow" />
+            <Link to="/crear" onPointerMove={magnet} onPointerLeave={unmagnet} className="lp-cta inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-8 text-[1.2rem] font-bold">
+              {tx('Crear mi app gratis')}<span className="lp-nudge"><Ico name="arrow" /></span>
             </Link>
             <a href="#como-funciona" className="inline-flex min-h-14 items-center justify-center rounded-2xl bg-slate-100 px-7 font-semibold text-slate-900 transition hover:bg-slate-200">{tx('Ver cómo funciona')}</a>
           </div>
@@ -271,8 +291,8 @@ function Kinds() {
   const row = (hidden: boolean) => (
     <ul className="flex shrink-0 gap-3 pr-3" aria-hidden={hidden || undefined}>
       {KINDS.map(([k, label]) => (
-        <li key={k} className="flex items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-[0_0_0_1px_rgb(17_24_39/0.07),0_8px_20px_-14px_rgb(17_24_39/0.4)]">
-          <TypeIcon kind={k} className="h-5 w-5 text-[#c93c19]" />{label}
+        <li key={k} className="group flex items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-[0_0_0_1px_rgb(17_24_39/0.07),0_8px_20px_-14px_rgb(17_24_39/0.4)] transition hover:-translate-y-0.5">
+          <span className="lp-wig inline-flex"><TypeIcon kind={k} className="h-5 w-5 text-[#c93c19]" /></span>{label}
         </li>
       ))}
     </ul>
@@ -408,7 +428,7 @@ function HowItWorks() {
             <span aria-hidden className="lp-progress absolute left-[1.2rem] top-10 hidden h-[calc(100%-5rem)] w-0.5 rounded-full bg-[#f0532e] lg:block" style={{ ['--fill' as string]: step / (STEPS.length - 1) }} />
             {STEPS.map((s, i) => (
               <li key={s.title} data-step={i} className="relative flex gap-5 py-6 lg:min-h-[62vh] lg:items-center">
-                <span className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition duration-500 ${step >= i ? 'bg-[#d9461f] text-white shadow-[0_8px_20px_-8px_rgb(217_70_31/0.8)]' : 'bg-slate-100 text-slate-600'}`}>{i + 1}</span>
+                <span key={step === i ? 'now' : 'idle'} className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition duration-500 ${step === i ? 'lp-bump' : ''} ${step >= i ? 'bg-[#d9461f] text-white shadow-[0_8px_20px_-8px_rgb(217_70_31/0.8)]' : 'bg-slate-100 text-slate-600'}`}>{i + 1}</span>
                 <div className={`min-w-0 flex-1 transition duration-500 lg:max-w-md ${step === i ? 'lg:opacity-100' : 'lg:opacity-45'}`}>
                   <h3 className="lp-h text-2xl sm:text-3xl">{s.title}</h3>
                   <p className="mt-3 text-lg leading-relaxed text-slate-600">{s.text}</p>
@@ -442,14 +462,16 @@ function HowItWorks() {
 const SWATCHES = ['#d4431d', '#0e7490', '#7c3aed', '#047857', '#be185d']
 
 function Tile({ className = '', dark, children, i = 0 }: { className?: string; dark?: boolean; children: ReactNode; i?: number }) {
+  // Fuera, la entrada al aparecer; dentro, la inclinación hacia el ratón (las dos mueven transform)
   return (
-    <div
-      data-reveal
-      style={{ ['--i' as string]: i }}
-      onPointerMove={spotlight}
-      className={`lp-spot overflow-hidden rounded-[28px] p-6 transition duration-300 hover:-translate-y-1 sm:p-7 ${dark ? 'bg-slate-900 text-white' : 'bg-[#fafafa] shadow-[0_0_0_1px_rgb(17_24_39/0.05)] hover:shadow-[0_0_0_1px_rgb(17_24_39/0.06),0_24px_44px_-28px_rgb(17_24_39/0.45)]'} ${className}`}
-    >
-      {children}
+    <div data-reveal style={{ ['--i' as string]: i }} className={className}>
+      <div
+        onPointerMove={(e: PointerEvent<HTMLDivElement>) => { spotlight(e); tilt(e) }}
+        onPointerLeave={untilt}
+        className={`lp-spot lp-tilt relative h-full overflow-hidden rounded-[28px] p-6 sm:p-7 ${dark ? 'bg-slate-900 text-white' : 'bg-[#fafafa] shadow-[0_0_0_1px_rgb(17_24_39/0.05)] hover:shadow-[0_0_0_1px_rgb(17_24_39/0.06),0_24px_44px_-28px_rgb(17_24_39/0.45)]'}`}
+      >
+        {children}
+      </div>
     </div>
   )
 }
@@ -471,7 +493,17 @@ function Features() {
           <Tile className="md:col-span-4 md:row-span-2">
             <h3 className="lp-h text-2xl">{tx('Tu agenda, siempre al día')}</h3>
             <p className="mt-2 max-w-md text-slate-600">{tx('Las reservas entran solas en tu calendario. Confirmas con un toque y ves tu día de un vistazo.')}</p>
-            <div className="relative mt-6 h-[21rem] overflow-hidden rounded-2xl shadow-[0_0_0_1px_rgb(17_24_39/0.06)]"><ScreenAgenda /></div>
+            <div className="relative mt-6 h-[21rem] overflow-hidden rounded-2xl shadow-[0_0_0_1px_rgb(17_24_39/0.06)]">
+              <ScreenAgenda />
+              <div className="lp-notif absolute inset-x-3 top-3 z-10 flex items-center gap-3 rounded-2xl bg-white/95 p-3 shadow-[0_16px_30px_-14px_rgb(17_24_39/0.5),0_0_0_1px_rgb(17_24_39/0.06)] backdrop-blur" aria-hidden>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#d9461f] text-white"><Ico name="bell" className="h-4 w-4" /></span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-sm font-bold">{tx('Nueva cita: Yoan P.')}</span>
+                  <span className="block truncate text-xs text-slate-600">{tx('Barba · Hoy · 11:30 a.m.')}</span>
+                </span>
+                <span className="ml-auto text-[11px] text-slate-500">{tx('ahora')}</span>
+              </div>
+            </div>
           </Tile>
           <Tile className="md:col-span-2" i={1}>
             <span className="lp-ring inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fff1ec] text-[#c93c19]"><Ico name="bell" /></span>
@@ -578,7 +610,7 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
           </div>
           <div data-reveal style={{ ['--i' as string]: 1 }} className="flex flex-col justify-center rounded-[28px] bg-[#fff1ec] p-7 sm:p-9">
             <p className="font-semibold text-[#8a2a10]">{tx('Pierdes cada mes, más o menos')}</p>
-            <p className="lp-h lp-num mt-1 text-6xl text-[#b8360f] sm:text-7xl" aria-live="polite">{money(shownLoss, PAY)}</p>
+            <p className="lp-h lp-num mt-1 text-6xl text-[#b8360f] sm:text-7xl" aria-live="polite"><span key={`${lost}-${avg}`} className="lp-bump">{money(shownLoss, PAY)}</span></p>
             <p className="mt-5 text-lg text-[#5c1d0b]">
               {tx('Citora cuesta')} <b>{money(price, PAY)} {tx('al mes')}</b>{tx(': se paga sola con')}{' '}
               <b>{paysWith === 1 ? tx('una sola cita') : tx('{paysWith} citas', { paysWith })}</b> {tx('que antes se te escapaban.')}
@@ -702,35 +734,46 @@ function Faq() {
   )
 }
 
-/* ---- 11. Cierre: los avisos de reservas van entrando mientras decides ---- */
+/* ---- 11. Cierre: los avisos de reservas van llegando, uno tras otro, mientras decides ---- */
 const TOASTS = [
-  [tx('Nueva cita: Ana M.'), tx('Manicura · Mañana · 9:00 a.m.')],
-  [tx('Nueva cita: Lucía R.'), tx('Corte y color · Mañana · 10:30 a.m.')],
-  [tx('Recordatorio enviado'), tx('Sofía L. · Pedicura · 1:00 p.m.')],
+  [tx('Nueva cita: Ana M.'), tx('Manicura · Mañana · 9:00 a.m.'), 'bell'],
+  [tx('Nueva cita: Lucía R.'), tx('Corte y color · Mañana · 10:30 a.m.'), 'bell'],
+  [tx('Recordatorio enviado'), tx('Sofía L. · Pedicura · 1:00 p.m.'), 'check'],
+  [tx('Nueva opinión: 5 estrellas'), tx('«¡Me encantó, vuelvo seguro!»'), 'star'],
+  [tx('Nueva cita: Marta G.'), tx('Cejas · Viernes · 4:00 p.m.'), 'bell'],
 ]
 function FinalCta({ trial }: { trial: number }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [n, setN] = useState(3)
+  useEffect(() => {
+    if (!inView || prefersReducedMotion()) return
+    const id = setInterval(() => setN((v) => v + 1), 2600)
+    return () => clearInterval(id)
+  }, [inView])
+  // Los tres últimos avisos, el más nuevo arriba
+  const shown = [n - 1, n - 2, n - 3].map((k) => ({ k, t: TOASTS[k % TOASTS.length] }))
   return (
     <section className="px-4 pb-20 sm:pb-28">
-      <div data-reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-slate-900 px-6 py-16 sm:px-14 sm:py-20">
+      <div ref={ref} data-reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-slate-900 px-6 py-16 sm:px-14 sm:py-20">
         <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-24 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(240_83_46/0.4),transparent)]" />
         <div className="relative grid items-center gap-12 lg:grid-cols-[1.2fr_0.8fr]">
           <div>
             <h2 className="lp-h text-4xl text-white sm:text-6xl">{tx('Tu próxima cita puede reservarse sola esta noche')}</h2>
             <p className="mt-5 max-w-xl text-lg text-slate-300">{tx('En 5 minutos tienes tu app lista para compartir con tus clientes.')}</p>
-            <Link to="/crear" className="lp-cta mt-9 inline-flex min-h-14 items-center gap-2 rounded-2xl px-9 text-[1.2rem] font-bold">
-              {tx('Crear mi app gratis')}<Ico name="arrow" />
+            <Link to="/crear" onPointerMove={magnet} onPointerLeave={unmagnet} className="lp-cta lp-pulse mt-9 inline-flex min-h-14 items-center gap-2 rounded-2xl px-9 text-[1.2rem] font-bold">
+              {tx('Crear mi app gratis')}<span className="lp-nudge"><Ico name="arrow" /></span>
             </Link>
             <p className="mt-4 text-sm text-slate-300">{tx('{trial} días gratis · Sin tarjeta · Lista en 5 minutos', { trial })}</p>
           </div>
           <ul className="space-y-3" aria-label={tx('Avisos de ejemplo')}>
-            {TOASTS.map(([t, d], i) => (
-              <li key={t} className="lp-toast flex items-center gap-3 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15" style={{ ['--i' as string]: i }}>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f0532e] text-slate-900"><Ico name={i === 2 ? 'check' : 'bell'} /></span>
+            {shown.map(({ k, t: [title, detail, icon] }, i) => (
+              <li key={k} className={`flex items-center gap-3 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 transition-opacity duration-500 ${i === 0 ? 'lp-pop' : ''} ${i === 2 ? 'opacity-75' : ''}`}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f0532e] text-slate-900"><Ico name={icon} fill={icon === 'star'} /></span>
                 <span className="min-w-0 leading-tight">
-                  <span className="block font-bold text-white">{t}</span>
-                  <span className="block truncate text-sm text-slate-300">{d}</span>
+                  <span className="block font-bold text-white">{title}</span>
+                  <span className="block truncate text-sm text-slate-300">{detail}</span>
                 </span>
-                <span className="ml-auto shrink-0 text-xs text-slate-400">{tx('ahora')}</span>
+                <span className="ml-auto shrink-0 text-xs text-slate-400">{i === 0 ? tx('ahora') : tx('hace {m} min', { m: i * 2 })}</span>
               </li>
             ))}
           </ul>

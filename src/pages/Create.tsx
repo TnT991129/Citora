@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TimeChips } from '../components/TimeChips'
 import { CapacityStepper } from '../components/CapacityStepper'
@@ -21,6 +21,7 @@ import { panelPath, publicUrl, siteUrl } from '../lib/url'
 import { t as tx } from '../lib/i18n'
 import { LangSwitch } from '../components/LangSwitch'
 import './landing/landing.css'
+import { prefersReducedMotion } from './landing/motion'
 
 const STEPS = [tx('Tipo'), tx('Negocio'), tx('Moneda'), tx('Servicios'), tx('Horario'), tx('Cuenta')]
 /** Cuánto le falta, según el paso */
@@ -52,6 +53,14 @@ export default function Create() {
     return d
   })
   const [step, setStep] = useState(0)
+  // Hacia dónde se va (para que el paso nuevo entre por la derecha o por la izquierda)
+  const prevStep = useRef(0)
+  const dir = step >= prevStep.current ? 1 : -1
+  useEffect(() => {
+    prevStep.current = step
+  }, [step])
+  // Tipo recién elegido: da un saltito antes de pasar al siguiente paso
+  const [picked, setPicked] = useState<string | null>(null)
   const [slugState, setSlugState] = useState<'idle' | 'checking' | 'ok' | 'taken'>('idle')
   const [slugTouched, setSlugTouched] = useState(false)
   const [email, setEmail] = useState('')
@@ -290,6 +299,7 @@ export default function Create() {
     <Shell preview={<LivePreview draft={draft} slots={slots} main={main} step={step} />}>
       <Progress step={step} total={totalSteps} />
 
+      <div key={step} className={dir > 0 ? 'cr-in-right' : 'cr-in-left'}>
       {step === 0 && draft.ref && (
         <div className="mb-6 flex items-center gap-3 rounded-2xl bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">
           <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10.5 3 8 4s0 3 4 3zM12 7s1.5-4 4-3 0 3-4 3z" /></svg>
@@ -301,19 +311,24 @@ export default function Create() {
           <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('¿Qué tipo de negocio tienes?')}</h1>
           <p className="mt-3 text-lg leading-relaxed text-slate-600">{tx('Te preparamos servicios, precios y horario típicos para empezar. Podrás cambiarlo todo.')}</p>
           <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {BUSINESS_TYPES.map((t) => (
+            {BUSINESS_TYPES.map((t, i) => (
               <button
                 key={t.key}
                 type="button"
+                style={{ ['--i' as string]: i }}
                 onClick={() => {
                   // El código de invitación (ref) se conserva: si no, el que invita no gana su mes
                   setDraft((d) => ({ ...newDraft(t.key, d.currency), name: d.name, slug: d.slug, whatsapp: d.whatsapp, address: d.address, color: d.color, ref: d.ref }))
-                  setStep(1)
+                  setPicked(t.key)
+                  setTimeout(() => {
+                    setPicked(null)
+                    setStep(1)
+                  }, prefersReducedMotion() ? 0 : 380)
                 }}
                 aria-pressed={draft.type === t.key}
-                className={`group flex flex-col items-start gap-4 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_rgb(17_24_39/0.09)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_0_0_1.5px_#d9461f,0_18px_34px_-20px_rgb(217_70_31/0.55)] active:scale-[0.98] ${draft.type === t.key ? 'shadow-[0_0_0_2px_#d9461f] bg-[#fff6f2]' : ''}`}
+                className={`cr-stagger group flex flex-col items-start gap-4 rounded-2xl bg-white p-4 text-left ${picked === t.key ? 'cr-picked' : ''} shadow-[0_0_0_1px_rgb(17_24_39/0.09)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_0_0_1.5px_#d9461f,0_18px_34px_-20px_rgb(217_70_31/0.55)] active:scale-[0.98] ${draft.type === t.key ? 'shadow-[0_0_0_2px_#d9461f] bg-[#fff6f2]' : ''}`}
               >
-                <span className={`flex h-12 w-12 items-center justify-center rounded-xl transition duration-300 ${draft.type === t.key ? 'bg-[#d9461f] text-white' : 'bg-[#fff1ec] text-[#c93c19] group-hover:bg-[#d9461f] group-hover:text-white'}`}><TypeIcon kind={t.key} className="h-6 w-6" /></span>
+                <span className={`cr-icon flex h-12 w-12 items-center justify-center rounded-xl transition duration-300 ${draft.type === t.key ? 'bg-[#d9461f] text-white' : 'bg-[#fff1ec] text-[#c93c19] group-hover:bg-[#d9461f] group-hover:text-white'}`}><TypeIcon kind={t.key} className="h-6 w-6" /></span>
                 <span className="font-bold">{t.name}</span>
               </button>
             ))}
@@ -343,7 +358,7 @@ export default function Create() {
             label={tx('Enlace de tu app')}
             error={slugState === 'taken' ? tx('Ese enlace ya está en uso o no es válido.') : null}
             hint={
-              slugState === 'ok' ? <span className="font-medium text-emerald-700">{tx('✓ Disponible')}</span>
+              slugState === 'ok' ? <span key={draft.slug} className="lp-bump font-medium text-emerald-700">{tx('✓ Disponible')}</span>
                 : slugState === 'checking' ? tx('Comprobando…')
                   : tx('Solo letras, números y guiones.')
             }
@@ -447,7 +462,7 @@ export default function Create() {
           </p>
           <div className="mt-5 space-y-3">
             {draft.services.map((s, i) => (
-              <div key={i} className="card space-y-2">
+              <div key={i} className="card cr-row-in space-y-2">
                 <div className="flex gap-2">
                   <input
                     className="input"
@@ -617,6 +632,8 @@ export default function Create() {
         </section>
       )}
 
+      </div>
+
       {error && <div className="mt-5"><Alert>{error}</Alert></div>}
 
       {step > 0 && (
@@ -709,7 +726,7 @@ function Progress({ step, total }: { step: number; total: number }) {
             <li key={name} className={`flex items-center ${i < total - 1 ? 'flex-1' : ''}`} aria-current={now ? 'step' : undefined}>
               <span className="flex items-center gap-2">
                 <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition duration-500 ${done ? 'bg-[#d9461f] text-white' : now ? 'bg-slate-900 text-white shadow-[0_0_0_4px_rgb(17_24_39/0.1)]' : 'bg-slate-100 text-slate-500'}`}>
-                  {done ? <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg> : i + 1}
+                  {done ? <svg viewBox="0 0 24 24" className="lp-bump h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg> : i + 1}
                 </span>
                 <span className={`text-sm font-semibold ${now ? 'text-slate-900' : 'hidden text-slate-500 lg:inline'}`}>{name}</span>
               </span>
@@ -743,7 +760,7 @@ function Primary({ children, loading, disabled, onClick }: { children: ReactNode
     <button type="button" onClick={onClick} disabled={disabled || loading} className="lp-cta inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-[1.05rem] font-bold disabled:cursor-not-allowed disabled:opacity-60">
       {loading && <Spinner small />}
       {children}
-      {!loading && <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
+      {!loading && <svg viewBox="0 0 24 24" className="lp-nudge h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
     </button>
   )
 }
@@ -764,6 +781,12 @@ function daysLabel(days: number[]): string {
  */
 function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: string[]; main: string; step: number; url?: string }) {
   const services = draft.services.filter((s) => s.name.trim()).slice(0, 3)
+  // El color anterior queda debajo mientras el nuevo inunda la cabecera
+  const prevColor = useRef(draft.color)
+  const under = prevColor.current
+  useEffect(() => {
+    prevColor.current = draft.color
+  }, [draft.color])
   const focus = (on: boolean) => `rounded-2xl transition duration-500 ${on ? 'shadow-[0_0_0_2px_#f0532e,0_0_0_6px_rgb(240_83_46/0.15)]' : ''}`
   return (
     <div style={brandVars(draft.color)}>
@@ -774,16 +797,17 @@ function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: s
         </span>
         {url ? tx('Tu web ya está publicada') : tx('Vista previa en vivo')}
       </p>
-      <div className="mx-auto w-[19.5rem] rounded-[2.8rem] bg-slate-900 p-2.5 shadow-[0_50px_90px_-40px_rgb(17_24_39/0.7)]">
+      <div className="cr-float mx-auto w-[19.5rem] rounded-[2.8rem] bg-slate-900 p-2.5 shadow-[0_50px_90px_-40px_rgb(17_24_39/0.7)]">
         <div className="relative h-[37rem] overflow-hidden rounded-[2.2rem] bg-[#fafafa] text-slate-900">
           <div className="absolute left-1/2 top-2.5 z-20 h-[22px] w-[88px] -translate-x-1/2 rounded-full bg-slate-900" aria-hidden />
           <p className="truncate bg-white px-6 pb-2 pt-10 text-center text-[11px] text-slate-500">{(url || `${siteUrl()}${draft.slug || tx('tu-negocio')}`).replace(/^https?:\/\//, '')}</p>
           <div className="p-3">
             <div className={focus(step === 1)}>
-              <div className="rounded-2xl bg-brand px-4 py-5 text-white transition-colors duration-500">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><TypeIcon kind={draft.type} className="h-6 w-6" /></span>
-                <p className="mt-3 truncate text-xl font-extrabold leading-tight">{draft.name.trim() || tx('Tu negocio')}</p>
-                <p className="mt-0.5 truncate text-xs text-white/85">{businessType(draft.type).name}{draft.address.trim() ? ` · ${draft.address.trim()}` : ''}</p>
+              <div className="relative overflow-hidden rounded-2xl bg-brand px-4 py-5 text-white" style={brandVars(under)}>
+                <span key={draft.color} className="cr-flood bg-brand" style={brandVars(draft.color)} aria-hidden />
+                <span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><TypeIcon kind={draft.type} className="h-6 w-6" /></span>
+                <p className="relative mt-3 truncate text-xl font-extrabold leading-tight">{draft.name.trim() || tx('Tu negocio')}</p>
+                <p className="relative mt-0.5 truncate text-xs text-white/85">{businessType(draft.type).name}{draft.address.trim() ? ` · ${draft.address.trim()}` : ''}</p>
               </div>
             </div>
             <div className={`mt-3 bg-white p-3 ring-1 ring-slate-200/70 ${focus(step === 3)}`}>
@@ -791,7 +815,7 @@ function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: s
               <ul className="mt-1 divide-y divide-slate-100">
                 {services.length === 0 && <li className="py-2 text-xs text-slate-500">{tx('Aquí saldrán tus servicios')}</li>}
                 {services.map((sv, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2 py-2">
+                  <li key={i} className="cr-row-in flex items-center justify-between gap-2 py-2">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{sv.name}</span>
                       <span className="block text-[11px] text-slate-500">{duration(sv.duration_min)}</span>
@@ -804,7 +828,7 @@ function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: s
             <div className={`mt-3 bg-white p-3 ring-1 ring-slate-200/70 ${focus(step === 4)}`}>
               <p className="flex items-center justify-between text-xs font-bold text-slate-500"><span>{tx('Horas libres')}</span><span className="font-semibold">{daysLabel(draft.days)}</span></p>
               <div className="mt-2 grid grid-cols-3 gap-1.5">
-                {slots.slice(0, 6).map((h) => <span key={h} className="rounded-lg bg-slate-100 py-1.5 text-center text-[11px] font-semibold tabular-nums">{h}</span>)}
+                {slots.slice(0, 3).map((h, i) => <span key={h} style={{ ['--i' as string]: i }} className="cr-stagger rounded-lg bg-slate-100 py-1.5 text-center text-[11px] font-semibold tabular-nums">{h}</span>)}
                 {slots.length === 0 && <span className="col-span-3 text-xs text-slate-500">{tx('Elige tus días y horas')}</span>}
               </div>
             </div>
@@ -859,6 +883,7 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
 
   return (
     <div className="lp relative min-h-dvh">
+      <Confetti />
       <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.6),transparent)]" />
       <header className="relative border-b border-slate-100">
         <div className="mx-auto flex max-w-6xl items-center px-4 py-2.5"><span className="flex min-h-11 items-center"><Logo /></span></div>
@@ -902,6 +927,30 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
           <LivePreview draft={draft} slots={slots} main={main} step={-1} url={url} />
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Confeti al terminar: cae una vez, en los colores de Citora (no se ve con «reducir movimiento») */
+const CONFETTI_COLORS = ['#f0532e', '#ffb199', '#111827', '#ffd166', '#0e7490', '#d9461f']
+function Confetti() {
+  const pieces = useMemo(
+    () => Array.from({ length: 42 }, (_, i) => ({
+      left: `${(i * 37) % 100}%`,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      d: `${((i * 53) % 90) / 100}s`,
+      t: `${2.2 + ((i * 29) % 15) / 10}s`,
+      dx: `${((i * 71) % 160) - 80}px`,
+      rot: `${360 + ((i * 97) % 540)}deg`,
+      round: i % 3 === 0,
+    })),
+    [],
+  )
+  return (
+    <div className="cr-confetti" aria-hidden>
+      {pieces.map((p, i) => (
+        <i key={i} style={{ left: p.left, background: p.color, borderRadius: p.round ? 9999 : 2, ['--d' as string]: p.d, ['--t' as string]: p.t, ['--dx' as string]: p.dx, ['--rot' as string]: p.rot } as CSSProperties} />
+      ))}
     </div>
   )
 }

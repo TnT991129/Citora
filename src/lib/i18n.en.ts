@@ -2283,4 +2283,12 @@ export const EN: Record<string, string> = {
   "Elige tus días y horas": "Pick your days and hours",
   "Así verán tus clientes tu app. Todo se puede cambiar después desde tu panel.": "This is how your clients will see your app. You can change everything later from your dashboard.",
   "Tu web ya está publicada: comparte tu enlace y empieza a recibir reservas.": "Your website is live: share your link and start getting bookings.",
+  "Escribiendo…": "Typing…",
+  "hace {m} min": "{m} min ago",
+  "Nueva opinión: 5 estrellas": "New review: 5 stars",
+  "«¡Me encantó, vuelvo seguro!»": "“Loved it, I'll definitely be back!”",
+  "Cejas · Viernes · 4:00 p.m.": "Brows · Friday · 4:00 PM",
+  "Nueva cita: Marta G.": "New appointment: Marta G.",
+  "Nueva cita: Yoan P.": "New appointment: Yoan P.",
+  "Barba · Hoy · 11:30 a.m.": "Beard · Today · 11:30 AM",
 }

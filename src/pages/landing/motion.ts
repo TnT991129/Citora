@@ -125,3 +125,32 @@ export function spotlight(e: PointerEvent<HTMLElement>): void {
   el.style.setProperty('--mx', `${e.clientX - r.left}px`)
   el.style.setProperty('--my', `${e.clientY - r.top}px`)
 }
+
+/** Botón «imán»: se acerca un poco al ratón (solo con ratón y sin «reducir movimiento») */
+export function magnet(e: PointerEvent<HTMLElement>): void {
+  if (e.pointerType !== 'mouse' || prefersReducedMotion()) return
+  const el = e.currentTarget
+  const r = el.getBoundingClientRect()
+  el.style.transform = `translate3d(${((e.clientX - r.left - r.width / 2) * 0.18).toFixed(1)}px, ${((e.clientY - r.top - r.height / 2) * 0.3).toFixed(1)}px, 0)`
+}
+export function unmagnet(e: PointerEvent<HTMLElement>): void {
+  e.currentTarget.style.transform = ''
+}
+
+/** Pieza que se inclina hacia el ratón (variables --rx/--ry de .lp-tilt) */
+export function tilt(e: PointerEvent<HTMLElement>): void {
+  if (e.pointerType !== 'mouse' || prefersReducedMotion()) return
+  const el = e.currentTarget
+  const r = el.getBoundingClientRect()
+  const x = (e.clientX - r.left) / r.width - 0.5
+  const y = (e.clientY - r.top) / r.height - 0.5
+  el.style.setProperty('--ry', `${(x * 5).toFixed(2)}deg`)
+  el.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`)
+  el.style.setProperty('--ty', '-4px')
+}
+export function untilt(e: PointerEvent<HTMLElement>): void {
+  const el = e.currentTarget
+  el.style.setProperty('--rx', '0deg')
+  el.style.setProperty('--ry', '0deg')
+  el.style.setProperty('--ty', '0px')
+}
