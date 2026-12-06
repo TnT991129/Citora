@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TimeChips } from '../components/TimeChips'
-import { ThemeToggle } from '../components/ThemeToggle'
 import { CapacityStepper } from '../components/CapacityStepper'
-import { Alert, Button, BusinessAvatar, CitoraLogo, Field } from '../components/ui'
+import { Alert, Button, Field, Spinner } from '../components/ui'
+import { TypeIcon } from '../components/TypeIcon'
 import { useSession } from '../lib/auth'
-import { setBrandColor } from '../lib/brand'
+import { inkRgb, setBrandColor } from '../lib/brand'
 import { ColorPicker } from '../components/ColorPicker'
 import { track } from '../lib/analytics'
 import { changeCurrency, createBusinessFromDraft, draftSlots, loadDraft, newDraft, saveDraft, type Draft } from '../lib/draft'
@@ -20,6 +20,7 @@ import { IS_INT, isCubanPhone, marketBase } from '../lib/market'
 import { panelPath, publicUrl, siteUrl } from '../lib/url'
 import { t as tx } from '../lib/i18n'
 import { LangSwitch } from '../components/LangSwitch'
+import './landing/landing.css'
 
 const STEPS = [tx('Tipo'), tx('Negocio'), tx('Moneda'), tx('Servicios'), tx('Horario'), tx('Cuenta')]
 /** Cuánto le falta, según el paso */
@@ -73,6 +74,13 @@ export default function Create() {
 
   useEffect(() => {
     document.title = tx('Crear mi app · Citora')
+    // Como la portada: siempre en claro mientras se crea la app
+    const root = document.documentElement
+    const wasDark = root.classList.contains('dark')
+    root.classList.remove('dark')
+    return () => {
+      if (wasDark) root.classList.add('dark')
+    }
   }, [])
 
   // Vista previa del color elegido
@@ -247,7 +255,7 @@ export default function Create() {
     return (
       <Shell>
         <div className="card space-y-4 text-center">
-          <h1 className="text-2xl font-bold">{tx('Ya tienes la sesión abierta')}</h1>
+          <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('Ya tienes la sesión abierta')}</h1>
           <p className="text-slate-600">
             {tx('Estás conectado como')}{' '}<b>{session.user.email}</b>
             {existing.name ? <>{tx(', que ya tiene la app')}{' '}<b>{existing.name}</b></> : existing.admin ? <> {tx('(administrador)')}</> : null}{tx('. Cada cuenta tiene una sola app: para crear otra, usa otro correo.')}
@@ -265,11 +273,11 @@ export default function Create() {
     return (
       <Shell>
         <div className="card text-center">
-          <h1 className="text-2xl font-bold">{tx('Revisa tu correo')}</h1>
+          <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('Revisa tu correo')}</h1>
           <p className="mt-2 text-slate-600">
             {tx('Te enviamos un enlace a')}{' '}<b>{email}</b> {tx('para confirmar tu cuenta. Al confirmarlo, entra y tu app se creará con todo lo que pusiste.')}
           </p>
-          <Link to="/entrar" className="mt-5 inline-block font-semibold text-brand">{tx('Ir a entrar')}</Link>
+          <Link to="/entrar" className="lp-cta mt-6 inline-flex min-h-12 items-center rounded-2xl px-6 font-bold">{tx('Ir a entrar')}</Link>
         </div>
       </Shell>
     )
@@ -279,30 +287,20 @@ export default function Create() {
   const skipLabel = SKIP[step]?.label
 
   return (
-    <Shell>
-      <div className="mb-5">
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-xs font-bold uppercase tracking-[0.16em] text-brand">{tx('Paso')}{' '}{step + 1} {tx('de')}{' '}{totalSteps} · {STEPS[step]}</span>
-          <span className="shrink-0 text-xs font-semibold text-slate-500">{step === totalSteps - 1 ? tx('Último paso') : TIME_LEFT[step]}</span>
-        </div>
-        {/* Un tramo por paso: se ve cuánto falta de un vistazo */}
-        <div className="mt-2.5 flex gap-1.5">
-          {Array.from({ length: totalSteps }, (_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-brand' : 'bg-slate-200'}`} />
-          ))}
-        </div>
-      </div>
+    <Shell preview={<LivePreview draft={draft} slots={slots} main={main} step={step} />}>
+      <Progress step={step} total={totalSteps} />
 
       {step === 0 && draft.ref && (
-        <div className="mb-4 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">
-          🎁 {tx('Vienes invitado por otro negocio: cuando pagues tu primer mes, te regalamos otro.')}
+        <div className="mb-6 flex items-center gap-3 rounded-2xl bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10.5 3 8 4s0 3 4 3zM12 7s1.5-4 4-3 0 3-4 3z" /></svg>
+          {tx('Vienes invitado por otro negocio: cuando pagues tu primer mes, te regalamos otro.')}
         </div>
       )}
       {step === 0 && (
         <section>
-          <h1 className="text-2xl font-bold">{tx('¿Qué tipo de negocio tienes?')}</h1>
-          <p className="mt-1 text-slate-600">{tx('Te preparamos servicios, precios y horario típicos para empezar. Podrás cambiarlo todo.')}</p>
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('¿Qué tipo de negocio tienes?')}</h1>
+          <p className="mt-3 text-lg leading-relaxed text-slate-600">{tx('Te preparamos servicios, precios y horario típicos para empezar. Podrás cambiarlo todo.')}</p>
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {BUSINESS_TYPES.map((t) => (
               <button
                 key={t.key}
@@ -312,10 +310,11 @@ export default function Create() {
                   setDraft((d) => ({ ...newDraft(t.key, d.currency), name: d.name, slug: d.slug, whatsapp: d.whatsapp, address: d.address, color: d.color, ref: d.ref }))
                   setStep(1)
                 }}
-                className={`card flex flex-col items-center gap-2 py-5 text-center transition hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-lg active:scale-[0.98] ${draft.type === t.key ? 'border-brand bg-brand/5 ring-1 ring-brand' : ''}`}
+                aria-pressed={draft.type === t.key}
+                className={`group flex flex-col items-start gap-4 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_rgb(17_24_39/0.09)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_0_0_1.5px_#d9461f,0_18px_34px_-20px_rgb(217_70_31/0.55)] active:scale-[0.98] ${draft.type === t.key ? 'shadow-[0_0_0_2px_#d9461f] bg-[#fff6f2]' : ''}`}
               >
-                <span className="text-3xl">{t.emoji}</span>
-                <span className="font-semibold">{t.name}</span>
+                <span className={`flex h-12 w-12 items-center justify-center rounded-xl transition duration-300 ${draft.type === t.key ? 'bg-[#d9461f] text-white' : 'bg-[#fff1ec] text-[#c93c19] group-hover:bg-[#d9461f] group-hover:text-white'}`}><TypeIcon kind={t.key} className="h-6 w-6" /></span>
+                <span className="font-bold">{t.name}</span>
               </button>
             ))}
           </div>
@@ -325,8 +324,8 @@ export default function Create() {
       {step === 1 && (
         <section className="space-y-4">
           <div>
-            <h1 className="text-2xl font-bold">{tx('Tu negocio')}</h1>
-            <p className="mt-1 text-slate-600">{tx('Así te verán tus clientes cuando abran tu enlace.')}</p>
+            <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('Tu negocio')}</h1>
+            <p className="mt-3 text-lg leading-relaxed text-slate-600">{tx('Así te verán tus clientes cuando abran tu enlace.')}</p>
           </div>
           <Field label={tx('Nombre del negocio')}>
             <input
@@ -349,7 +348,7 @@ export default function Create() {
                   : tx('Solo letras, números y guiones.')
             }
           >
-            <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+            <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-slate-900 focus-within:ring-[3px] focus-within:ring-slate-900/10">
               <span className="shrink-0 bg-slate-50 py-2.5 pl-3 pr-1 text-sm text-slate-500">{siteUrl().replace(/^https?:\/\//, '')}</span>
               <input
                 className="w-full min-w-0 py-2.5 pr-3 text-base outline-none"
@@ -382,21 +381,16 @@ export default function Create() {
             <ColorPicker value={draft.color} onChange={(c) => update({ color: c })} />
             <p className="mt-2 text-xs text-slate-500">{tx('Después podrás añadir degradados, foto de portada y más desde tu panel.')}</p>
           </div>
-          <div className="card flex items-center gap-3">
-            <BusinessAvatar name={draft.name || tx('Tu negocio')} size={48} />
-            <div className="min-w-0">
-              <p className="truncate font-bold">{draft.name || tx('Tu negocio')}</p>
-              <p className="text-sm text-slate-500">{tx('Vista previa')}</p>
-            </div>
-            <span className="ml-auto rounded-xl bg-brand px-3 py-2 text-sm font-semibold text-white">{tx('Reservar')}</span>
+          <div className="lg:hidden" style={brandVars(draft.color)}>
+            <MiniPreview draft={draft} />
           </div>
         </section>
       )}
 
       {step === 2 && (
         <section>
-          <h1 className="text-2xl font-bold">{tx('¿En qué moneda cobras?')}</h1>
-          <p className="mt-1 text-slate-600">{tx('Es la moneda en la que tus clientes verán tus precios.')}</p>
+          <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('¿En qué moneda cobras?')}</h1>
+          <p className="mt-3 text-lg leading-relaxed text-slate-600">{tx('Es la moneda en la que tus clientes verán tus precios.')}</p>
           <div className={IS_INT ? 'mt-5 grid gap-3 sm:grid-cols-2' : 'mt-5 space-y-3'}>
             {currencyOptions(IS_INT).map((c) => (
               <button
@@ -404,9 +398,9 @@ export default function Create() {
                 type="button"
                 onClick={() => update({ currency: c.key, services: changeCurrency(draft.services, draft.type, mode, c.key) })}
                 aria-pressed={mode === c.key}
-                className={`card flex w-full items-center justify-between gap-3 text-left transition hover:ring-2 hover:ring-brand ${mode === c.key ? 'border-brand bg-brand/5 ring-2 ring-brand' : ''}`}
+                className={`card flex w-full items-center justify-between gap-3 text-left transition hover:ring-2 hover:ring-[#d9461f]/50 ${mode === c.key ? '!border-[#d9461f] bg-[#fff6f2] ring-2 ring-[#d9461f]' : ''}`}
               >
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${mode === c.key ? 'border-brand bg-brand text-white' : 'border-slate-300'}`} aria-hidden>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${mode === c.key ? 'border-[#d9461f] bg-[#d9461f] text-white' : 'border-slate-300'}`} aria-hidden>
                   {mode === c.key && (
                     <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
                   )}
@@ -446,8 +440,8 @@ export default function Create() {
 
       {step === 3 && (
         <section>
-          <h1 className="text-2xl font-bold">{tx('Tus servicios')}</h1>
-          <p className="mt-1 text-slate-600">
+          <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('Tus servicios')}</h1>
+          <p className="mt-3 text-lg leading-relaxed text-slate-600">
             {tx('Te dejamos estos de ejemplo. Cambia lo que no sea igual que en tu negocio (precios en')}{' '}{main}).
             {rate > 0 && tx(' Tus clientes verán también el cambio en CUP (1 USD = {money}).', { money: money(rate, 'CUP') })}
           </p>
@@ -512,8 +506,8 @@ export default function Create() {
       {step === 4 && (
         <section className="space-y-5">
           <div>
-            <h1 className="text-2xl font-bold">{tx('¿Cuándo trabajas?')}</h1>
-            <p className="mt-1 text-slate-600">{tx('Tus clientes solo podrán reservar en estos días y horas.')}</p>
+            <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('¿Cuándo trabajas?')}</h1>
+            <p className="mt-3 text-lg leading-relaxed text-slate-600">{tx('Tus clientes solo podrán reservar en estos días y horas.')}</p>
           </div>
           <div>
             <span className="label">{tx('Días de trabajo')}</span>
@@ -525,7 +519,8 @@ export default function Create() {
                     key={w}
                     type="button"
                     onClick={() => update({ days: on ? draft.days.filter((d) => d !== w) : [...draft.days, w] })}
-                    className={`rounded-xl py-2.5 text-sm font-semibold ${on ? 'bg-brand text-white' : 'bg-white text-slate-500 ring-1 ring-slate-200'}`}
+                    aria-pressed={on}
+                    className={`min-h-11 rounded-xl text-sm font-bold transition ${on ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-400'}`}
                   >
                     {WEEKDAYS_SHORT[w]}
                   </button>
@@ -544,7 +539,8 @@ export default function Create() {
                   key={k}
                   type="button"
                   onClick={() => update({ mode: k })}
-                  className={`card text-left ${draft.mode === k ? 'ring-2 ring-brand' : ''}`}
+                  aria-pressed={draft.mode === k}
+                  className={`card text-left transition ${draft.mode === k ? '!border-[#d9461f] bg-[#fff6f2] ring-2 ring-[#d9461f]' : 'hover:ring-2 hover:ring-[#d9461f]/40'}`}
                 >
                   <p className="font-semibold">{t}</p>
                   <p className="text-sm text-slate-500">{d}</p>
@@ -593,8 +589,8 @@ export default function Create() {
       {step === 5 && !session && (
         <section className="space-y-4">
           <div>
-            <h1 className="text-2xl font-bold">{tx('Crea tu cuenta')}</h1>
-            <p className="mt-1 text-slate-600">{tx('Con este correo y contraseña entrarás a tu panel.')}</p>
+            <h1 className="lp-h text-3xl sm:text-[2.6rem]">{tx('Crea tu cuenta')}</h1>
+            <p className="mt-3 text-lg leading-relaxed text-slate-600">{tx('Con este correo y contraseña entrarás a tu panel.')}</p>
           </div>
           <Field label={tx('Correo electrónico')}>
             <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" />
@@ -609,14 +605,14 @@ export default function Create() {
           )}
           <div className="card bg-slate-50">
             <p className="text-sm text-slate-700">
-              <b>{businessType(draft.type).emoji} {draft.name}</b> · {draft.services.filter((s) => s.name.trim()).length} {tx('servicios · desde')}{' '}{money(Math.min(...draft.services.filter((s) => s.name.trim()).map((s) => s.price)), main)}
+              <b>{draft.name}</b> · {draft.services.filter((s) => s.name.trim()).length} {tx('servicios · desde')}{' '}{money(Math.min(...draft.services.filter((s) => s.name.trim()).map((s) => s.price)), main)}
             </p>
             <p className="mt-1 text-sm text-slate-600">{prices.trial_days ? tx('Tendrás {trial_days} días gratis con todo incluido.', { trial_days: prices.trial_days }) : tx('Empiezas con una prueba gratis con todo incluido.')} {IS_INT
                 ? tx('Después eliges: Básico ({basic}/mes), Pro ({pro}/mes) o Equipo, si trabajas con más personas ({team}/mes).', { basic: money(prices.int_inicio ?? 7.99, 'USD'), pro: money(prices.int_basico ?? 12.99, 'USD'), team: money(prices.int_ultra ?? 23.5, 'USD') })
                 : <>{tx('Después eliges: Solo (')}{money(prices.basico, 'CUP')}{tx('/mes) o Equipo, si trabajas con más personas (')}{money(prices.ultra, 'CUP')}{tx('/mes).')}</>}</p>
           </div>
           <p className="text-sm text-slate-500">
-            {tx('¿Ya tienes cuenta?')}{' '}<Link to="/entrar" className="font-semibold text-brand">{tx('Entra')}</Link> {tx('y tu app se creará con estos datos.')}
+            {tx('¿Ya tienes cuenta?')}{' '}<Link to="/entrar" className="font-bold text-slate-900 underline decoration-[#f0532e] decoration-2 underline-offset-4">{tx('Entra')}</Link> {tx('y tu app se creará con estos datos.')}
           </p>
         </section>
       )}
@@ -624,17 +620,17 @@ export default function Create() {
       {error && <div className="mt-5"><Alert>{error}</Alert></div>}
 
       {step > 0 && (
-        <div className="sticky bottom-0 -mx-4 mt-6 border-t border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur safe-bottom">
+        <div className="sticky bottom-0 -mx-4 mt-8 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur safe-bottom lg:static lg:mx-0 lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
           <div className="flex gap-3">
             <Button variant="secondary" onClick={() => { setError(null); setStep((s) => s - 1) }} disabled={busy}>
               {tx('Atrás')}
             </Button>
             {step < 5 ? (
-              <Button block onClick={next} loading={busy} disabled={step === 1 && slugState === 'checking'}>
+              <Primary onClick={next} loading={busy} disabled={step === 1 && slugState === 'checking'}>
                 {step === 4 && session ? tx('Crear mi app') : tx('Siguiente')}
-              </Button>
+              </Primary>
             ) : (
-              <Button block onClick={signUpAndCreate} loading={busy}>{tx('Crear mi app')}</Button>
+              <Primary onClick={signUpAndCreate} loading={busy}>{tx('Crear mi app')}</Primary>
             )}
           </div>
           {(step === 5 || (step === 4 && session)) && (
@@ -661,36 +657,197 @@ export default function Create() {
   )
 }
 
-function Shell({ children }: { children: ReactNode }) {
+/** Variables de color de marca para un trozo de la página (el asistente va en el coral de Citora; la vista
+ *  previa, en el color que elige el negocio) */
+function brandVars(hex: string | null | undefined): CSSProperties {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '')
+  const rgb: [number, number, number] = m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [240, 83, 46]
+  return { ['--brand-rgb' as string]: rgb.join(' '), ['--brand-ink-rgb' as string]: inkRgb(rgb).join(' ') } as CSSProperties
+}
+const CITORA_VARS = brandVars('#f0532e')
+
+function Logo() {
+  return <span className="lp-h text-2xl">Citora<span className="text-[#f0532e]">.</span></span>
+}
+
+/** Marco del asistente: en ordenador, el formulario a la izquierda y la vista previa en vivo a la derecha */
+function Shell({ children, preview }: { children: ReactNode; preview?: ReactNode }) {
   return (
-    <div className="relative min-h-dvh">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-brand/10 to-transparent" />
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3">
-          <Link to="/"><CitoraLogo className="text-lg" /></Link>
+    <div className="lp relative min-h-dvh">
+      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.6),transparent)]" />
+      <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90 backdrop-blur-lg">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+          <Link to="/" className="flex min-h-11 items-center" aria-label="Citora"><Logo /></Link>
           <div className="flex items-center gap-2">
             <LangSwitch />
-            <ThemeToggle />
-            <Link to="/entrar" className="text-sm font-semibold text-slate-600">{tx('Entrar')}</Link>
+            <span className="hidden text-sm text-slate-600 sm:inline">{tx('¿Ya tienes cuenta?')}</span>
+            <Link to="/entrar" className="flex min-h-11 items-center rounded-full px-4 text-sm font-bold text-slate-900 hover:bg-slate-100">{tx('Entrar')}</Link>
           </div>
         </div>
       </header>
-      <main className="ui-page relative mx-auto max-w-xl px-4 py-6">{children}</main>
+      <div className={`relative mx-auto max-w-6xl px-4 ${preview ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-20' : ''}`}>
+        <main className={`ui-page w-full max-w-xl py-8 sm:py-12 ${preview ? 'mx-auto lg:mx-0' : 'mx-auto'}`} style={CITORA_VARS}>{children}</main>
+        {preview && (
+          <aside className="hidden lg:block">
+            <div className="sticky top-20 py-12">{preview}</div>
+          </aside>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Los pasos: en ordenador, con su nombre; en el móvil, una barra por tramos */
+function Progress({ step, total }: { step: number; total: number }) {
+  return (
+    <div className="mb-10">
+      <ol className="hidden items-center sm:flex" aria-label={tx('Pasos')}>
+        {STEPS.slice(0, total).map((name, i) => {
+          const done = i < step
+          const now = i === step
+          return (
+            <li key={name} className={`flex items-center ${i < total - 1 ? 'flex-1' : ''}`} aria-current={now ? 'step' : undefined}>
+              <span className="flex items-center gap-2">
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition duration-500 ${done ? 'bg-[#d9461f] text-white' : now ? 'bg-slate-900 text-white shadow-[0_0_0_4px_rgb(17_24_39/0.1)]' : 'bg-slate-100 text-slate-500'}`}>
+                  {done ? <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg> : i + 1}
+                </span>
+                <span className={`text-sm font-semibold ${now ? 'text-slate-900' : 'hidden text-slate-500 lg:inline'}`}>{name}</span>
+              </span>
+              {i < total - 1 && (
+                <span className="relative mx-2.5 h-0.5 flex-1 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+                  <span className="absolute inset-0 origin-left rounded-full bg-[#d9461f] transition-transform duration-700" style={{ transform: `scaleX(${done ? 1 : 0})` }} />
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+      <div className="sm:hidden">
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="font-bold text-slate-900">{tx('Paso {n} de {t}', { n: step + 1, t: total })} · {STEPS[step]}</span>
+          <span className="shrink-0 text-xs font-semibold text-slate-500">{step === total - 1 ? tx('Último paso') : TIME_LEFT[step]}</span>
+        </div>
+        <div className="mt-2.5 flex gap-1.5">
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-[#d9461f]' : 'bg-slate-200'}`} />
+          ))}
+        </div>
+      </div>
+      <p className="mt-3 hidden text-xs font-semibold text-slate-500 sm:block">{step === total - 1 ? tx('Último paso') : TIME_LEFT[step]}</p>
+    </div>
+  )
+}
+
+function Primary({ children, loading, disabled, onClick }: { children: ReactNode; loading?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled || loading} className="lp-cta inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-[1.05rem] font-bold disabled:cursor-not-allowed disabled:opacity-60">
+      {loading && <Spinner small />}
+      {children}
+      {!loading && <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
+    </button>
+  )
+}
+
+/** Días de trabajo en corto: «Lun – Sáb» si van seguidos, si no la lista */
+function daysLabel(days: number[]): string {
+  const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d))
+  if (order.length === 0) return tx('Sin días')
+  const idx = order.map((d) => [1, 2, 3, 4, 5, 6, 0].indexOf(d))
+  const consecutive = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1)
+  if (consecutive && order.length > 2) return `${WEEKDAYS_SHORT[order[0]]} – ${WEEKDAYS_SHORT[order[order.length - 1]]}`
+  return order.map((d) => WEEKDAYS_SHORT[d]).join(' · ')
+}
+
+/**
+ * La web del negocio tal como la verán sus clientes, en un móvil, mientras la va creando. Se resalta la
+ * parte del paso en el que está (negocio, servicios u horario). Va en el color que elige el negocio.
+ */
+function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: string[]; main: string; step: number; url?: string }) {
+  const services = draft.services.filter((s) => s.name.trim()).slice(0, 3)
+  const focus = (on: boolean) => `rounded-2xl transition duration-500 ${on ? 'shadow-[0_0_0_2px_#f0532e,0_0_0_6px_rgb(240_83_46/0.15)]' : ''}`
+  return (
+    <div style={brandVars(draft.color)}>
+      <p className="mb-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600">
+        <span className="relative flex h-2 w-2" aria-hidden>
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+          <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+        </span>
+        {url ? tx('Tu web ya está publicada') : tx('Vista previa en vivo')}
+      </p>
+      <div className="mx-auto w-[19.5rem] rounded-[2.8rem] bg-slate-900 p-2.5 shadow-[0_50px_90px_-40px_rgb(17_24_39/0.7)]">
+        <div className="relative h-[37rem] overflow-hidden rounded-[2.2rem] bg-[#fafafa] text-slate-900">
+          <div className="absolute left-1/2 top-2.5 z-20 h-[22px] w-[88px] -translate-x-1/2 rounded-full bg-slate-900" aria-hidden />
+          <p className="truncate bg-white px-6 pb-2 pt-10 text-center text-[11px] text-slate-500">{(url || `${siteUrl()}${draft.slug || tx('tu-negocio')}`).replace(/^https?:\/\//, '')}</p>
+          <div className="p-3">
+            <div className={focus(step === 1)}>
+              <div className="rounded-2xl bg-brand px-4 py-5 text-white transition-colors duration-500">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><TypeIcon kind={draft.type} className="h-6 w-6" /></span>
+                <p className="mt-3 truncate text-xl font-extrabold leading-tight">{draft.name.trim() || tx('Tu negocio')}</p>
+                <p className="mt-0.5 truncate text-xs text-white/85">{businessType(draft.type).name}{draft.address.trim() ? ` · ${draft.address.trim()}` : ''}</p>
+              </div>
+            </div>
+            <div className={`mt-3 bg-white p-3 ring-1 ring-slate-200/70 ${focus(step === 3)}`}>
+              <p className="text-xs font-bold text-slate-500">{tx('Servicios')}</p>
+              <ul className="mt-1 divide-y divide-slate-100">
+                {services.length === 0 && <li className="py-2 text-xs text-slate-500">{tx('Aquí saldrán tus servicios')}</li>}
+                {services.map((sv, i) => (
+                  <li key={i} className="flex items-center justify-between gap-2 py-2">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{sv.name}</span>
+                      <span className="block text-[11px] text-slate-500">{duration(sv.duration_min)}</span>
+                    </span>
+                    {sv.price > 0 && <span className="shrink-0 text-sm font-bold tabular-nums">{money(sv.price, main)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className={`mt-3 bg-white p-3 ring-1 ring-slate-200/70 ${focus(step === 4)}`}>
+              <p className="flex items-center justify-between text-xs font-bold text-slate-500"><span>{tx('Horas libres')}</span><span className="font-semibold">{daysLabel(draft.days)}</span></p>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {slots.slice(0, 6).map((h) => <span key={h} className="rounded-lg bg-slate-100 py-1.5 text-center text-[11px] font-semibold tabular-nums">{h}</span>)}
+                {slots.length === 0 && <span className="col-span-3 text-xs text-slate-500">{tx('Elige tus días y horas')}</span>}
+              </div>
+            </div>
+          </div>
+          <div className="absolute inset-x-3 bottom-4">
+            <div className="rounded-2xl bg-brand py-3 text-center text-sm font-bold text-white shadow-lg transition-colors duration-500">{tx('Reservar cita')}</div>
+          </div>
+        </div>
+      </div>
+      <p className="mx-auto mt-4 max-w-[19rem] text-center text-xs text-slate-500">{tx('Así verán tus clientes tu app. Todo se puede cambiar después desde tu panel.')}</p>
+    </div>
+  )
+}
+
+/** En el móvil, en el paso del negocio: un trozo de la vista previa debajo del formulario */
+function MiniPreview({ draft }: { draft: Draft }) {
+  return (
+    <div className="overflow-hidden rounded-2xl ring-1 ring-slate-200">
+      <p className="flex items-center gap-2 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500">
+        <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />{tx('Vista previa en vivo')}
+      </p>
+      <div className="flex items-center gap-3 bg-brand px-4 py-4 text-white transition-colors duration-500">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20"><TypeIcon kind={draft.type} className="h-6 w-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-extrabold">{draft.name.trim() || tx('Tu negocio')}</span>
+          <span className="block truncate text-xs text-white/85">{businessType(draft.type).name}</span>
+        </span>
+        <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-900">{tx('Reservar')}</span>
+      </div>
     </div>
   )
 }
 
 /**
  * Bienvenida al terminar: su negocio ya existe. Lo principal es el botón para ir a su panel; además
- * le ofrece el tutorial (no se abre solo) y ver su página como un cliente.
+ * le ofrece el tutorial (no se abre solo) y ver su página como un cliente. A la derecha, su web ya publicada.
  */
 function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; draft: Draft; trialDays: number | null }) {
   const navigate = useNavigate()
   const url = publicUrl(slug)
-  const mode = draft.currency || 'CUP'
-  const main = currencyFields(mode).currency
-  const services = draft.services.filter((s) => s.name.trim()).slice(0, 3)
+  const main = currencyFields(draft.currency || 'CUP').currency
   const later = (draft.skipped || []).filter((k) => k !== 'moneda')
+  const slots = useMemo(() => draftSlots(draft), [draft])
   useEffect(() => {
     track('negocio_creado')
   }, [])
@@ -701,69 +858,49 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
   }
 
   return (
-    <div className="min-h-dvh bg-white">
-      <div className="relative overflow-hidden bg-brand bg-btn-grad px-6 pb-24 pt-12 text-center text-white">
-        <span aria-hidden className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
-        <span aria-hidden className="pointer-events-none absolute -right-12 top-16 h-32 w-32 rounded-full bg-white/10" />
-        <p className="ui-sheet text-5xl" aria-hidden>🎉</p>
-        <p className="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-white/75">{tx('Tu app ya está lista')}</p>
-        <h1 className="mx-auto mt-1 max-w-md text-[28px] font-extrabold leading-tight tracking-tight">{tx('Te damos la bienvenida a')}{' '}{draft.name}</h1>
-        <p className="mt-2 text-white/85">{trialDays ? tx('Tus {trialDays} días gratis con todo incluido ya empezaron.', { trialDays: trialDays }) : tx('Tu prueba gratis con todo incluido ya empezó.')}</p>
-      </div>
-
-      <div className="mx-auto -mt-16 max-w-md px-5">
-        <div className="ui-sheet overflow-hidden rounded-2xl bg-white shadow-xl shadow-slate-900/10 ring-1 ring-slate-200">
-          <div className="flex items-center gap-1.5 truncate border-b border-slate-100 bg-slate-50 px-3 py-2 text-[11px] text-slate-400">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
-            {url.replace(/^https?:\/\//, '')}
-          </div>
-          <div className="bg-brand bg-btn-grad px-4 py-4 text-white">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg">{businessType(draft.type).emoji}</span>
-              <div className="min-w-0">
-                <p className="truncate font-extrabold leading-tight">{draft.name}</p>
-                <p className="truncate text-xs text-white/80">{businessType(draft.type).name}</p>
-              </div>
+    <div className="lp relative min-h-dvh">
+      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.6),transparent)]" />
+      <header className="relative border-b border-slate-100">
+        <div className="mx-auto flex max-w-6xl items-center px-4 py-2.5"><span className="flex min-h-11 items-center"><Logo /></span></div>
+      </header>
+      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 py-12 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-20 lg:py-16">
+        <div style={CITORA_VARS}>
+          <svg viewBox="0 0 64 64" className="lp-pop h-16 w-16" aria-hidden>
+            <circle cx="32" cy="32" r="32" fill="#d9461f" />
+            <path className="cr-draw" d="M19 33l9 9 18-20" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <h1 className="lp-h mt-7 text-4xl sm:text-6xl">
+            {tx('Te damos la bienvenida a')} <span className="lp-accent">{draft.name}</span>
+          </h1>
+          <p className="mt-5 max-w-lg text-lg leading-relaxed text-slate-600">
+            {trialDays ? tx('Tus {trialDays} días gratis con todo incluido ya empezaron.', { trialDays }) : tx('Tu prueba gratis con todo incluido ya empezó.')}{' '}
+            {tx('Tu web ya está publicada: comparte tu enlace y empieza a recibir reservas.')}
+          </p>
+          {later.length > 0 && (
+            <p className="mt-6 max-w-lg rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+              {tx('Dejaste')}{' '}<b>{later.map((k) => (k === 'servicios' ? tx('los servicios') : tx('el horario'))).join(' y ')}</b> {tx('para después. Revísalo antes de compartir tu enlace: te lo recordamos en tu panel.')}
+            </p>
+          )}
+          <div className="mt-9 max-w-lg space-y-3">
+            {/* Lo principal: entrar a su panel, bien a la vista */}
+            <Link to={panelPath(slug)} className="lp-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-6 text-[1.15rem] font-bold">
+              <Icon name="panel" /> {tx('Ir a mi panel')}
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+            </Link>
+            <p className="pb-2 text-center text-xs text-slate-500">{tx('Ahí ves tus citas y cambias tus servicios, precios y horario.')}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Button block size="lg" variant="secondary" onClick={() => navigate(`${panelPath(slug)}?tutorial=1`)}>
+                <Icon name="sparkles" /> {tx('Hacer el tutorial · 2 minutos')}
+              </Button>
+              <Button block size="lg" variant="secondary" onClick={seePage}>
+                <Icon name="eye" /> {tx('Ver mi página como un cliente')}
+              </Button>
             </div>
           </div>
-          <div className="divide-y divide-slate-100 px-4">
-            {services.map((s, i) => (
-              <div key={i} className="flex justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0 font-semibold">
-                  <span className="block truncate">{s.name}</span>
-                  <span className="block text-xs font-normal text-slate-400">{duration(s.duration_min)}</span>
-                </span>
-                <span className="shrink-0 font-bold">{money(s.price, main)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="px-4 pb-4 pt-1">
-            <div className="rounded-btn bg-brand bg-btn-grad py-2.5 text-center text-sm font-bold text-white">{tx('Reservar cita')}</div>
-          </div>
         </div>
-      </div>
-
-      <div className="mx-auto max-w-md space-y-2.5 px-5 pb-10 pt-6">
-        {later.length > 0 && (
-          <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-            {tx('Dejaste')}{' '}<b>{later.map((k) => (k === 'servicios' ? tx('los servicios') : tx('el horario'))).join(' y ')}</b> {tx('para después. Revísalo antes de compartir tu enlace: te lo recordamos en tu panel.')}
-          </p>
-        )}
-        {/* Lo principal: entrar a su panel, bien a la vista */}
-        <Link
-          to={panelPath(slug)}
-          className="flex w-full items-center justify-center gap-2 rounded-btn bg-brand bg-btn-grad py-4 text-lg font-extrabold text-white shadow-lg shadow-brand/30 transition active:scale-[0.98]"
-        >
-          <Icon name="panel" /> {tx('Ir a mi panel')}
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
-        </Link>
-        <p className="pb-1 text-center text-xs text-slate-500">{tx('Ahí ves tus citas y cambias tus servicios, precios y horario.')}</p>
-        <Button block size="lg" variant="secondary" onClick={() => navigate(`${panelPath(slug)}?tutorial=1`)}>
-          <Icon name="sparkles" /> {tx('Hacer el tutorial · 2 minutos')}
-        </Button>
-        <Button block size="lg" variant="secondary" onClick={seePage}>
-          <Icon name="eye" /> {tx('Ver mi página como un cliente')}
-        </Button>
+        <div className="lp-fade-in" style={{ ['--i' as string]: 2 }}>
+          <LivePreview draft={draft} slots={slots} main={main} step={-1} url={url} />
+        </div>
       </div>
     </div>
   )

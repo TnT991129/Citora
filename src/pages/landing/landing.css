@@ -196,6 +196,14 @@
 /* Tu marca: los colores van pasando por la web de ejemplo */
 .lp-brand { transition: background-color 0.6s var(--lp-ease); }
 
+/* Formularios (crear mi app, entrar): foco neutro en tinta, que no parezca un error */
+.lp .input:focus, .lp .input:focus-visible { outline: none; border-color: #111827; box-shadow: 0 0 0 3px rgb(17 24 39 / 0.12); }
+.lp .input[aria-invalid='true']:focus { border-color: #dc2626; box-shadow: 0 0 0 3px rgb(220 38 38 / 0.15); }
+
+/* Crear mi app: la marca de «lista» se dibuja sola */
+.cr-draw { stroke-dasharray: 44; stroke-dashoffset: 44; animation: cr-draw 0.6s 0.35s var(--lp-ease) forwards; }
+@keyframes cr-draw { to { stroke-dashoffset: 0; } }
+
 /* Movimiento reducido: fuera lo decorativo (luces que flotan, entradas, parallax); la respuesta al tocar
    (cambios de color, botones) se queda, breve y sin desplazamientos */
 @media (prefers-reduced-motion: reduce) {
@@ -205,5 +213,6 @@
     transition-delay: 0s !important;
   }
   .lp-line > span, .lp-fade-in, .lp-word, .lp-mask > span, .lp-swap, .lp-toast { transform: none; opacity: 1; filter: none; }
+  .cr-draw { stroke-dashoffset: 0; }
   .lp-par { transform: none; }
 }
