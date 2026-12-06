@@ -8,15 +8,21 @@ describe('dinero', () => {
   it('agrupa miles con punto y decimales con coma', () => {
     expect(money(1500)).toBe('1.500 CUP')
     expect(money(1500.5)).toBe('1.500,50 CUP')
-    expect(money('250', 'USD')).toBe('250 USD')
+    expect(money('250', 'USD', false)).toBe('250 USD')
     expect(money(-200)).toBe('-200 CUP')
     expect(money(null)).toBe('0 CUP')
+    // Versión internacional: con símbolo
+    expect(money(45, 'USD', true)).toBe('$45')
+    expect(money(12.5, 'EUR', true)).toBe('12,50 €')
+    expect(money(300, 'MXN', true)).toBe('300 MXN')
   })
 
   it('muestra el cambio en CUP solo si hay tasa', () => {
-    expect(price(5, 'USD', 300)).toBe('5 USD · 1.500 CUP')
-    expect(price(5, 'USD', null)).toBe('5 USD')
-    expect(price(5, 'USD', 0)).toBe('5 USD')
+    expect(price(5, 'USD', 300, false)).toBe('5 USD · 1.500 CUP')
+    expect(price(5, 'USD', null, false)).toBe('5 USD')
+    expect(price(5, 'USD', 0, false)).toBe('5 USD')
+    expect(price(0, 'USD', null, true)).toBe('Gratis')
+    expect(price(0, 'USD', null, false)).toBe('0 USD')
   })
 
   it('traduce la moneda del negocio a sus columnas y al revés', () => {

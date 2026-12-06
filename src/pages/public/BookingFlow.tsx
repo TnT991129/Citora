@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, SlotPicker } from '../../components/Calendar'
 import { Alert, Button, Field, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { addDays, cupRate, duration, money, price, shortDate, time12, weekdayOf, zonedToIso, dayTitle } from '../../lib/format'
+import { addDays, cupRate, displayPhone, duration, money, price, shortDate, time12, weekdayOf, weekStartFor, zonedToIso, dayTitle } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
 import { track } from '../../lib/analytics'
@@ -316,6 +316,7 @@ export default function BookingFlow() {
               minutes={minutes}
               staff={person?.id ?? null}
               serviceIds={chosenIds}
+              weekStart={weekStartFor(business.timezone)}
               value={date}
               onChange={(d, slot) => {
                 setDate(d)
@@ -349,7 +350,7 @@ export default function BookingFlow() {
               <input id="reserva-name" className="input" autoComplete="name" value={name} maxLength={80} aria-invalid={!!fieldErr.name}
                 onChange={(e) => { setName(e.target.value); setFieldErr((f) => ({ ...f, name: undefined })) }} />
             </Field>
-            <Field label={t('Tu teléfono (WhatsApp)')} hint={t('El negocio te escribirá aquí si hace falta.')} error={fieldErr.phone}>
+            <Field label={IS_INT ? t('Tu teléfono (WhatsApp o SMS)') : t('Tu teléfono (WhatsApp)')} hint={t('El negocio te escribirá aquí si hace falta.')} error={fieldErr.phone}>
               <input id="reserva-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} aria-invalid={!!fieldErr.phone}
                 onChange={(e) => { setPhone(e.target.value); setFieldErr((f) => ({ ...f, phone: undefined })) }} placeholder={IS_INT ? '1 305 555 1234' : '53 5555 5555'} />
             </Field>
@@ -435,7 +436,7 @@ export default function BookingFlow() {
                 <div className="min-w-0 space-y-0.5">
                   <h2 className="font-bold text-slate-900">{t('Tus datos')}</h2>
                   <p className="break-words text-slate-700">{name}</p>
-                  <p className="tabular-nums text-slate-700">{phone}</p>
+                  <p className="tabular-nums text-slate-700">{displayPhone(phone)}</p>
                   {askEmail && email.trim() && <p className="break-all text-slate-700">{email.trim()}</p>}
                   {note.trim() && <p className="break-words text-sm text-slate-600">{t('Nota:')} {note.trim()}</p>}
                 </div>
@@ -597,7 +598,7 @@ function clearDraft(key: string): void {
 }
 
 /** Calendario con los días llenos marcados y el atajo "Primera hora libre" (ver get_available_days) */
-function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, value, onChange }: {
+function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, value, onChange, weekStart }: {
   slug: string
   today: string
   maxDays: number
@@ -607,6 +608,7 @@ function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, v
   serviceIds: string[]
   value: string | null
   onChange: (day: string, slot?: string) => void
+  weekStart: 0 | 1
 }) {
   const [available, setAvailable] = useState<Map<string, string> | null>(null)
   const ids = serviceIds.join(',')
@@ -650,7 +652,7 @@ function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, v
         <Alert kind="warning">{t('No quedan horas libres en los próximos días. Escribe al negocio por WhatsApp.')}</Alert>
       )}
       <div className="card">
-        <Calendar today={today} maxDays={maxDays} isOpen={isOpen} value={value} onChange={(d) => onChange(d)} available={maxDays <= 62 ? available : null} />
+        <Calendar today={today} maxDays={maxDays} isOpen={isOpen} value={value} onChange={(d) => onChange(d)} available={maxDays <= 62 ? available : null} weekStart={weekStart} />
       </div>
     </div>
   )

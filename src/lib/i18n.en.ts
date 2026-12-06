@@ -2156,4 +2156,6 @@ export const EN: Record<string, string> = {
   "Elige una hora": "Choose a time",
   "Revisa los datos marcados.": "Check the highlighted fields.",
   "Paso anterior": "Previous step",
+  "Gratis": "Free",
+  "Tu teléfono (WhatsApp o SMS)": "Your phone (WhatsApp or text)",
 }

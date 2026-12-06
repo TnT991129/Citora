@@ -1,6 +1,7 @@
 // Fechas y dinero. Las fechas "clave" son textos YYYY-MM-DD en la zona horaria del negocio.
 import { serverNow } from './clockSkew'
 import { IS_EN, t } from './i18n'
+import { IS_INT } from './market'
 
 // Cuba: UTC−4 todo el año (ver "Etc/GMT+4" en schema.sql)
 export const DEFAULT_TZ = 'Etc/GMT+4'
@@ -50,18 +51,32 @@ export function cupRate(b: { usd_prices?: boolean; usd_rate?: number | string | 
   return b.usd_prices && r > 0 ? r : null
 }
 
-export function money(n: number | string | null | undefined, currency = 'CUP'): string {
+/** Versión internacional: el símbolo como lo escribe la gente ("$45", "45 €", "£45"). Las demás monedas
+    (y toda la versión de Cuba, donde se dice "5 USD" y "1.500 CUP") llevan el código detrás */
+const SYMBOLS: Record<string, { s: string; before: boolean }> = {
+  USD: { s: '$', before: true },
+  EUR: { s: '€', before: false },
+  GBP: { s: '£', before: true },
+}
+
+export function money(n: number | string | null | undefined, currency = 'CUP', intl: boolean = IS_INT): string {
   const v = Number(n ?? 0)
   const [int, dec] = Math.abs(v).toFixed(v % 1 ? 2 : 0).split('.')
   // En inglés: 1,500.50; en español: 1.500,50
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, IS_EN ? ',' : '.')
-  return `${v < 0 ? '-' : ''}${grouped}${dec ? (IS_EN ? '.' : ',') + dec : ''} ${currency}`
+  const num = `${grouped}${dec ? (IS_EN ? '.' : ',') + dec : ''}`
+  const sign = v < 0 ? '-' : ''
+  const sym = intl ? SYMBOLS[currency] : undefined
+  if (sym) return sym.before ? `${sign}${sym.s}${num}` : `${sign}${num} ${sym.s}`
+  return `${sign}${num} ${currency}`
 }
 
-/** Precio en la moneda del negocio y, con tasa, también su cambio en CUP: "5 USD · 1.500 CUP" */
-export function price(n: number | string | null | undefined, currency: string, rate?: number | string | null): string {
+/** Precio de un servicio en la moneda del negocio y, con tasa, también su cambio en CUP: "5 USD · 1.500 CUP".
+    En la versión internacional, un servicio sin precio sale "Gratis" (y no "$0", que parece un error) */
+export function price(n: number | string | null | undefined, currency: string, rate?: number | string | null, intl: boolean = IS_INT): string {
+  if (intl && Number(n ?? 0) === 0) return t('Gratis')
   const r = Number(rate)
-  return r > 0 ? `${money(n, currency)} · ${money(Math.round(Number(n ?? 0) * r), 'CUP')}` : money(n, currency)
+  return r > 0 ? `${money(n, currency, intl)} · ${money(Math.round(Number(n ?? 0) * r), 'CUP', intl)}` : money(n, currency, intl)
 }
 
 export function duration(min: number): string {
@@ -195,4 +210,18 @@ export function generateSlots(open: string, close: string, every: number): strin
 
 export function normalizeSlot(t: string): string {
   return (t || '').slice(0, 5)
+}
+
+/** Primer día de la semana del calendario: domingo en los negocios internacionales de América (así lo
+    usa la gente en Estados Unidos o México), lunes en el resto y en Cuba */
+export function weekStartFor(timezone: string | null | undefined, intl: boolean = IS_INT): 0 | 1 {
+  return intl && (timezone || '').startsWith('America/') ? 0 : 1
+}
+
+/** Teléfono para leerlo: "+1 305 555 0123" (EE. UU. y Canadá) o "305 555 0123"; si no, tal como se escribió */
+export function displayPhone(raw: string): string {
+  const d = raw.replace(/\D/g, '')
+  if (d.length === 11 && d[0] === '1') return `+1 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7)}`
+  if (d.length === 10) return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`
+  return raw.trim()
 }

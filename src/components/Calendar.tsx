@@ -14,16 +14,18 @@ interface CalendarProps {
   /** Días con algún turno libre (día → primera hora libre). Si se pasa, los días abiertos que no
       están se ven "Lleno" (se pueden tocar igual, para la lista de espera). Sin él, no se marca nada */
   available?: Map<string, string> | null
+  /** Primer día de la semana: 1 = lunes (Cuba, España), 0 = domingo (Estados Unidos y casi toda América) */
+  weekStart?: 0 | 1
 }
 
 /** Calendario mensual. Bloquea días pasados, cerrados y fuera del rango. */
-export function Calendar({ today, maxDays, isOpen, value, onChange, available }: CalendarProps) {
+export function Calendar({ today, maxDays, isOpen, value, onChange, available, weekStart = 1 }: CalendarProps) {
   const last = addDays(today, maxDays)
   const [month, setMonth] = useState(() => (value || today).slice(0, 7))
 
   const days = useMemo(() => {
     const first = `${month}-01`
-    const offset = (weekdayOf(first) + 6) % 7 // semana empieza en lunes
+    const offset = (weekdayOf(first) - weekStart + 7) % 7
     const cells: (string | null)[] = Array.from({ length: offset }, () => null)
     let d = first
     while (d.slice(0, 7) === month) {
@@ -31,7 +33,7 @@ export function Calendar({ today, maxDays, isOpen, value, onChange, available }:
       d = addDays(d, 1)
     }
     return cells
-  }, [month])
+  }, [month, weekStart])
 
   const [y, m] = month.split('-').map(Number)
   const prevMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
@@ -63,7 +65,7 @@ export function Calendar({ today, maxDays, isOpen, value, onChange, available }:
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-500">
-        {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+        {(weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]).map((w) => (
           <div key={w} className="py-1">{WEEKDAYS_SHORT[w]}</div>
         ))}
       </div>

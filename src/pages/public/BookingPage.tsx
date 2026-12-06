@@ -7,7 +7,7 @@ import { setBrandColor } from '../../lib/brand'
 import { setAppManifest } from '../../lib/pwa'
 import { errorMessage } from '../../lib/errors'
 import { goToMarket, IS_INT } from '../../lib/market'
-import { cupRate, dateKey, duration, fullDateFromIso, longDate, money, price, timeOf, todayKey, weekdayOf, dayTitle } from '../../lib/format'
+import { cupRate, dateKey, duration, fullDateFromIso, longDate, money, price, timeOf, todayKey, weekdayOf, weekStartFor, dayTitle } from '../../lib/format'
 import { buildAppointmentIcs, downloadIcs } from '../../lib/ics'
 import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
@@ -367,6 +367,7 @@ function EditBooking({ booking, onClose, onDone }: {
               today={biz.today || todayKey(tz)}
               maxDays={biz.max_days_ahead || 60}
               isOpen={(k) => openDays.has(weekdayOf(k)) && !closed.has(k)}
+              weekStart={weekStartFor(tz)}
               value={date}
               onChange={(d) => {
                 setDate(d)
