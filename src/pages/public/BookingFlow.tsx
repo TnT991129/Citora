@@ -17,6 +17,7 @@ import { Closed, PublicHeader, usePublicBusiness } from './shared'
 import { IS_EN, t } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 import { DepositPayPal } from './DepositPayPal'
+import { gradientCss } from '../../lib/appearance'
 
 type StepKey = 'servicio' | 'equipo' | 'fecha' | 'datos' | 'confirmar'
 const STEP_TITLES: Record<StepKey, string> = {
@@ -104,6 +105,7 @@ export default function BookingFlow() {
   if (!business.accepting) return <Closed business={business} />
 
   const currency = business.currency!
+  const cover = gradientCss(business.appearance)
   const rate = cupRate(business)
   const team = hasModule(business.plan, 'empleados') ? business.staff || [] : []
   const chosenIds = chosen.map((s) => s.id)
@@ -251,13 +253,20 @@ export default function BookingFlow() {
     <div className={`min-h-dvh ${cur === 'confirmar' ? 'pb-40' : 'pb-28'}`}>
       <PublicHeader business={business} back onBack={step > 0 ? () => go(step - 1) : undefined} />
       <main className="mx-auto max-w-xl px-4 py-5">
-        <div className="mb-4 flex gap-1.5">
+        <div className="mb-4 flex items-center gap-1.5">
           {steps.map((k, i) => (
             <div key={k} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-brand' : 'bg-slate-200'}`} />
           ))}
+          <span className="ml-1.5 shrink-0 text-sm font-semibold tabular-nums text-slate-600">{steps.indexOf(cur) + 1}/{steps.length}</span>
         </div>
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">{t('Paso {a} de {b}', { a: steps.indexOf(cur) + 1, b: steps.length })}</p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{STEP_TITLES[cur]}</h1>
+        {/* La portada del salón en el primer paso: se sigue viendo dónde se reserva */}
+        {cur === 'servicio' && (business.cover_url || cover) && (
+          <div className="mb-4 h-24 overflow-hidden rounded-2xl bg-slate-100" style={business.cover_url ? undefined : { background: cover! }} aria-hidden>
+            {business.cover_url && <img src={business.cover_url} alt="" className="h-full w-full object-cover" />}
+          </div>
+        )}
+        <h1 className="text-2xl font-extrabold tracking-tight" aria-describedby="paso-actual">{STEP_TITLES[cur]}</h1>
+        <span id="paso-actual" className="sr-only">{t('Paso {a} de {b}', { a: steps.indexOf(cur) + 1, b: steps.length })}</span>
 
         {cur === 'servicio' && (
           <div className="mt-4 space-y-4">
@@ -693,9 +702,9 @@ function CouponBox({ slug, serviceIds, options, applied, onApplied }: {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2 rounded-xl border border-dashed border-brand/40 bg-brand/5 px-3 py-2.5 text-sm font-semibold text-brand"
+        className="flex min-h-11 items-center px-1 text-sm font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900"
       >
-        🎁 {t('¿Tienes un código de descuento?')}
+        {t('¿Tienes un código de descuento?')}
       </button>
     )
   }

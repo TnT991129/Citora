@@ -34,18 +34,28 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
           type="button"
           onClick={() => onChange(on ? selected.filter((x) => x !== s.id) : [...selected, s.id])}
           aria-pressed={on}
-          className="flex w-full items-center gap-3 text-left transition active:scale-[0.99]"
+          className="flex w-full items-center gap-3.5 text-left transition active:scale-[0.99]"
         >
-          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${on ? 'border-brand bg-brand text-white' : 'border-slate-300'}`}>
-            {on && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 12l5 5 9-10" /></svg>}
+          {/* La foto del servicio (o su inicial sobre el color del negocio), como en una carta: se elige
+              mirando el trabajo, no marcando una casilla. Elegido = marca encima */}
+          <span className={`relative shrink-0 ${s.is_extra ? 'h-12 w-12' : 'h-16 w-16'}`}>
+            {s.photo_url ? (
+              <img src={s.photo_url} alt="" loading="lazy" className="h-full w-full rounded-2xl bg-slate-100 object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center rounded-2xl bg-brand/10 text-xl font-extrabold text-brand" aria-hidden>
+                {s.name.trim().charAt(0).toUpperCase() || '·'}
+              </span>
+            )}
+            <span className={`absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full ring-2 ring-white transition ${on ? 'scale-100 bg-brand text-[#fff]' : 'scale-0'}`} aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+            </span>
           </span>
-          {s.photo_url && <img src={s.photo_url} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />}
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">{s.is_extra ? '+ ' : ''}{s.name}</span>
-            {s.description && <span className="line-clamp-1 text-sm text-slate-500">{s.description}</span>}
-            {s.duration_min > 0 && <span className="block text-sm text-slate-500">{s.is_extra ? `+${duration(s.duration_min)}` : duration(s.duration_min)}</span>}
+            <span className="block font-semibold leading-snug">{s.is_extra ? '+ ' : ''}{s.name}</span>
+            {s.description && <span className="line-clamp-2 text-sm text-slate-600">{s.description}</span>}
+            {s.duration_min > 0 && <span className="block text-sm text-slate-600">{s.is_extra ? `+${duration(s.duration_min)}` : duration(s.duration_min)}</span>}
           </span>
-          <span className={`shrink-0 text-right font-bold ${on ? 'text-brand' : ''}`}>
+          <span className="shrink-0 text-right font-bold tabular-nums text-slate-900">
             {picked.length ? price(pickedTotal, currency, rate) : opts ? <><span className="text-xs font-medium text-slate-500">{t('desde')} </span>{price(s.price, currency, rate)}</> : price(s.price, currency, rate)}
           </span>
         </button>
@@ -77,7 +87,7 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
   }
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-500">{t('Puedes elegir varios.')}</p>
+      <p className="text-sm text-slate-600">{t('Puedes elegir varios.')}</p>
       <GroupJump groups={groups} />
       {groups.map((g) => (
         <div key={g.key} id={`grupo-${g.key}`} className="scroll-mt-20 space-y-2">
