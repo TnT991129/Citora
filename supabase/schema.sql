@@ -2485,6 +2485,30 @@ begin
 end;
 $$;
 
+-- Días con al menos un turno libre y la primera hora libre de cada uno, entre dos fechas (como mucho
+-- 62 días). Con esto el calendario marca los días llenos y ofrece "Primera hora libre" sin que el cliente
+-- tenga que tocar día por día. Mismas reglas que get_available_slots.
+create or replace function public.get_available_days(p_slug text, p_from date, p_to date, p_duration int,
+                                                     p_staff uuid default null, p_service_ids uuid[] default null)
+returns table (day date, first_slot text)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  d date := p_from;
+  s text;
+begin
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 62 then raise exception 'RANGO_INVALIDO'; end if;
+  while d <= p_to loop
+    select min(g.slot) into s from get_available_slots(p_slug, d, p_duration, p_staff, null, p_service_ids) g where g.available;
+    if s is not null then
+      day := d;
+      first_slot := s;
+      return next;
+    end if;
+    d := d + 1;
+  end loop;
+end;
+$$;
+
 -- Normaliza un teléfono: deja solo los dígitos (así lo usa WhatsApp)
 create or replace function public._clean_phone(p text)
 returns text language sql immutable as $$
@@ -5025,6 +5049,7 @@ revoke execute on all functions in schema public from public;
 grant execute on function public.get_public_prices() to anon, authenticated;
 grant execute on function public.get_public_business(text) to anon, authenticated;
 grant execute on function public.get_available_slots(text, date, int, uuid, text, uuid[]) to anon, authenticated;
+grant execute on function public.get_available_days(text, date, date, int, uuid, uuid[]) to anon, authenticated;
 grant execute on function public.create_booking(text, uuid[], date, text, text, text, text, text, uuid, jsonb, text) to anon, authenticated;
 grant execute on function public.check_discount(text, text, uuid[], jsonb) to anon, authenticated;
 grant execute on function public.join_waitlist(text, date, text, text, text) to anon, authenticated;

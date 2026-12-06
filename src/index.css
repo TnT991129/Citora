@@ -55,6 +55,7 @@ p, li, blockquote { text-wrap: pretty; }
   }
   /* Un campo mal rellenado (correo, teléfono…) se marca en rojo solo después de usarlo, no al abrir el formulario */
   .input:not([type="range"]):user-invalid { @apply border-red-400 focus:border-red-500 focus:ring-red-500/15; }
+  .input[aria-invalid="true"] { @apply border-red-400 focus:border-red-500 focus:ring-red-500/15; }
   /* Autorrelleno del navegador: un borde con el color del negocio, sin mover nada de sitio */
   .input:is(:autofill, :-webkit-autofill) { box-shadow: inset 0 0 0 2px rgb(var(--brand-rgb) / 0.35); }
   /* Las notas largas crecen con el texto (y se pueden estirar a lo alto, nunca a lo ancho) */

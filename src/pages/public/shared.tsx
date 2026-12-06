@@ -46,15 +46,21 @@ export function usePublicBusiness(slug: string | undefined) {
   return { business, error }
 }
 
-export function PublicHeader({ business, back }: { business: Pick<PublicBusiness, 'name' | 'slug' | 'logo_url'>; back?: boolean }) {
+/** Cabecera de las páginas del cliente. "onBack": la flecha vuelve al paso anterior (en la reserva) en vez de a la web del negocio */
+export function PublicHeader({ business, back, onBack }: { business: Pick<PublicBusiness, 'name' | 'slug' | 'logo_url'>; back?: boolean; onBack?: () => void }) {
+  const arrow = <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
-        {back && (
-          <Link to={clientPath(business.slug)} className="-ml-2 rounded-full p-2 text-slate-600 hover:bg-slate-100" aria-label={t('Volver')}>
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 6l-6 6 6 6" /></svg>
+        {back && (onBack ? (
+          <button type="button" onClick={onBack} className="-ml-2.5 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100" aria-label={t('Paso anterior')}>
+            {arrow}
+          </button>
+        ) : (
+          <Link to={clientPath(business.slug)} className="-ml-2.5 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100" aria-label={t('Volver')}>
+            {arrow}
           </Link>
-        )}
+        ))}
         <Link to={clientPath(business.slug)} className="flex min-w-0 flex-1 items-center gap-2.5">
           <BusinessAvatar name={business.name} logo={business.logo_url} size={34} />
           <span className="truncate font-bold">{business.name}</span>

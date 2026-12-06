@@ -2143,4 +2143,17 @@ export const EN: Record<string, string> = {
   "Ver las condiciones del negocio": "See the business's conditions",
   "Al confirmar aceptas las condiciones del negocio.": "By confirming, you accept the business's conditions.",
   "Al pagar el depósito aceptas las condiciones del negocio.": "By paying the deposit, you accept the business's conditions.",
+  // ----- Reserva: calendario y errores -----
+  "Por la mañana": "Morning",
+  "Por la tarde": "Afternoon",
+  "Por la noche": "Evening",
+  "Lleno": "Full",
+  "lleno": "full",
+  "Primera hora libre": "First available time",
+  "No quedan horas libres en los próximos días. Escribe al negocio por WhatsApp.": "There are no free times in the coming days. Message the business on WhatsApp.",
+  "Elige un servicio": "Choose a service",
+  "Elige un día": "Choose a day",
+  "Elige una hora": "Choose a time",
+  "Revisa los datos marcados.": "Check the highlighted fields.",
+  "Paso anterior": "Previous step",
 }

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, SlotPicker } from '../../components/Calendar'
 import { Alert, Button, Field, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { cupRate, duration, money, price, time12, weekdayOf, zonedToIso, dayTitle } from '../../lib/format'
+import { addDays, cupRate, duration, money, price, shortDate, time12, weekdayOf, zonedToIso, dayTitle } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
 import { track } from '../../lib/analytics'
@@ -32,17 +32,23 @@ export default function BookingFlow() {
   const navigate = useNavigate()
   const { business } = usePublicBusiness(slug)
   const saved = load<{ name: string; phone: string; email?: string }>('citora:cliente', { name: '', phone: '' })
-
-  const [step, setStep] = useState(0)
-  // ?s=<id>: viene de tocar un servicio en la web del negocio
+  // ?s=<id>: viene de tocar un servicio en la web del negocio. Si no, se sigue donde se quedó (recargar la
+  // página o volver de otra app no borra lo elegido; ver draftKey)
   const [params] = useSearchParams()
-  const [selected, setSelected] = useState<string[]>(() => (params.get('s') ? [params.get('s')!] : []))
-  const [choice, setChoice] = useState<OptionChoice>({})
-  const [date, setDate] = useState<string | null>(null)
-  const [time, setTime] = useState<string | null>(null)
+  const draftKey = `citora:reserva:${slug}`
+  const [draft] = useState<Draft | null>(() => (params.get('s') || params.get('p') ? null : readDraft(draftKey)))
+
+  const [step, setStep] = useState(draft?.step ?? 0)
+  const [selected, setSelected] = useState<string[]>(() => draft?.selected ?? (params.get('s') ? [params.get('s')!] : []))
+  const [choice, setChoice] = useState<OptionChoice>(draft?.choice ?? {})
+  const [date, setDate] = useState<string | null>(draft?.date ?? null)
+  const [time, setTime] = useState<string | null>(draft?.time ?? null)
   const [name, setName] = useState(saved.name)
   const [phone, setPhone] = useState(saved.phone)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(draft?.note ?? '')
+  // Errores de cada campo de "Tus datos", junto al campo (y el foco va al primero que falla)
+  const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string; email?: string }>({})
+  const slotsRef = useRef<HTMLDivElement>(null)
   // Correo (opcional) para la confirmación y el recordatorio: solo si el negocio los manda
   const askEmail = IS_INT && !!business?.email_reminders
   const needEmail = askEmail && !!business?.email_required
@@ -63,7 +69,7 @@ export default function BookingFlow() {
     if (h && !h.paid) void supabase.rpc('release_booking_hold', { p_token: h.token })
   }, [])
   // ?p=<id>: viene de tocar a una persona del equipo en la web del negocio
-  const [staffId, setStaffId] = useState<string | null>(() => params.get('p'))
+  const [staffId, setStaffId] = useState<string | null>(() => draft ? draft.staffId : params.get('p'))
   const [coupon, setCoupon] = useState<Coupon | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -72,6 +78,19 @@ export default function BookingFlow() {
   const chosen = useMemo(() => applyOptions(services.filter((s) => selected.includes(s.id)), choice), [services, selected, choice])
   const total = chosen.reduce((a, s) => a + Number(s.price), 0)
   const minutes = chosen.reduce((a, s) => a + s.duration_min, 0)
+
+  // Lo elegido se guarda en esta pestaña mientras dura la reserva
+  useEffect(() => {
+    writeDraft(draftKey, { step, selected, choice, date, time, staffId, note })
+  }, [draftKey, step, selected, choice, date, time, staffId, note])
+  // Si lo guardado ya pasó (volvió otro día), se vuelve a elegir día y hora
+  useEffect(() => {
+    if (business?.today && date && date < business.today) {
+      setDate(null)
+      setTime(null)
+      setStep((s) => Math.min(s, 1))
+    }
+  }, [business?.today, date])
 
   useEffect(() => {
     if (business?.accepting) track('visita', { page: 'reservar', slug: business.slug })
@@ -106,6 +125,11 @@ export default function BookingFlow() {
   const last = steps.length - 1
   // Con servicios del dueño la cita es con él: no se manda ningún profesional
   const person = onlyOne || (withTeam ? team.find((s) => s.id === staffId) || null : null)
+  // Lo que falta para seguir, en el propio botón ("Elige un servicio"): se ve antes de tocarlo
+  const missing = cur === 'servicio' && chosen.length === 0 ? t('Elige un servicio')
+    : cur === 'fecha' && !date ? t('Elige un día')
+      : cur === 'fecha' && !time ? t('Elige una hora')
+        : null
   // Para el resumen: a qué hora termina, con quién y dónde
   const endTime = time ? addMinutes(time, minutes) : null
   const withWhom = team.length > 0 ? (withTeam ? person?.name || t('Cualquiera disponible') : ownerName) : null
@@ -145,11 +169,18 @@ export default function BookingFlow() {
     if (noOption) return setError(t('Elige una opción de «{name}».', { name: noOption.name }))
     if (cur === 'fecha' && (!date || !time)) return setError(t('Elige el día y la hora.'))
     if (cur === 'datos') {
-      if (name.trim().length < 2) return setError(t('Escribe tu nombre.'))
-      if (phone.replace(/\D/g, '').length < 8) return setError(t('Escribe tu teléfono (al menos 8 dígitos).'))
-      if (needEmail && !email.trim()) return setError(t('Escribe tu correo: este negocio te manda por correo la confirmación de tu cita.'))
-      if (askEmail && email.trim() && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-zA-Z]{2,}$/.test(email.trim())) {
-        return setError(t('Revisa tu correo: parece que no está bien escrito.'))
+      const err: { name?: string; phone?: string; email?: string } = {}
+      if (name.trim().length < 2) err.name = t('Escribe tu nombre.')
+      if (phone.replace(/\D/g, '').length < 8) err.phone = t('Escribe tu teléfono (al menos 8 dígitos).')
+      if (needEmail && !email.trim()) err.email = t('Escribe tu correo: este negocio te manda por correo la confirmación de tu cita.')
+      else if (askEmail && email.trim() && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-zA-Z]{2,}$/.test(email.trim())) {
+        err.email = t('Revisa tu correo: parece que no está bien escrito.')
+      }
+      setFieldErr(err)
+      const firstBad = (['name', 'phone', 'email'] as const).find((k) => err[k])
+      if (firstBad) {
+        document.getElementById(`reserva-${firstBad}`)?.focus()
+        return setError(t('Revisa los datos marcados.'))
       }
     }
     go(step + 1)
@@ -186,6 +217,7 @@ export default function BookingFlow() {
   }
 
   const done = (token: string) => {
+    clearDraft(draftKey)
     track('reserva_hecha', { page: 'reservar', slug: business.slug, once: false })
     rememberBooking({ token, slug: business.slug, starts_at: zonedToIso(date!, time!, business.timezone) })
     navigate(`${clientPath(business.slug, `cita/${token}`)}?nueva=1`, { replace: true })
@@ -217,7 +249,7 @@ export default function BookingFlow() {
 
   return (
     <div className={`min-h-dvh ${cur === 'confirmar' ? 'pb-40' : 'pb-28'}`}>
-      <PublicHeader business={business} back />
+      <PublicHeader business={business} back onBack={step > 0 ? () => go(step - 1) : undefined} />
       <main className="mx-auto max-w-xl px-4 py-5">
         <div className="mb-4 flex gap-1.5">
           {steps.map((k, i) => (
@@ -267,20 +299,25 @@ export default function BookingFlow() {
                 {askWho && <button onClick={() => go(steps.indexOf('equipo'))} className="text-sm font-semibold text-brand">{t('Cambiar')}</button>}
               </div>
             )}
-            <div className="card">
-              <Calendar
-                today={business.today!}
-                maxDays={business.max_days_ahead!}
-                isOpen={isOpen}
-                value={date}
-                onChange={(d) => {
-                  setDate(d)
-                  setTime(null)
-                }}
-              />
-            </div>
+            <DayPicker
+              slug={business.slug}
+              today={business.today!}
+              maxDays={business.max_days_ahead!}
+              isOpen={isOpen}
+              minutes={minutes}
+              staff={person?.id ?? null}
+              serviceIds={chosenIds}
+              value={date}
+              onChange={(d, slot) => {
+                setDate(d)
+                setTime(slot ?? null)
+                setError(null)
+                // Las horas quedan debajo del calendario: se baja hasta ellas para que se vean
+                requestAnimationFrame(() => slotsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+              }}
+            />
             {date && (
-              <div>
+              <div ref={slotsRef} className="scroll-mt-20">
                 <h2 className="mb-2 font-semibold">{dayTitle(date)}</h2>
                 <SlotPicker
                   slug={business.slug}
@@ -299,15 +336,18 @@ export default function BookingFlow() {
 
         {cur === 'datos' && (
           <div className="mt-4 space-y-4">
-            <Field label={t('Tu nombre')}>
-              <input className="input" autoComplete="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+            <Field label={t('Tu nombre')} error={fieldErr.name}>
+              <input id="reserva-name" className="input" autoComplete="name" value={name} maxLength={80} aria-invalid={!!fieldErr.name}
+                onChange={(e) => { setName(e.target.value); setFieldErr((f) => ({ ...f, name: undefined })) }} />
             </Field>
-            <Field label={t('Tu teléfono (WhatsApp)')} hint={t('El negocio te escribirá aquí si hace falta.')}>
-              <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={IS_INT ? '1 305 555 1234' : '53 5555 5555'} />
+            <Field label={t('Tu teléfono (WhatsApp)')} hint={t('El negocio te escribirá aquí si hace falta.')} error={fieldErr.phone}>
+              <input id="reserva-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} aria-invalid={!!fieldErr.phone}
+                onChange={(e) => { setPhone(e.target.value); setFieldErr((f) => ({ ...f, phone: undefined })) }} placeholder={IS_INT ? '1 305 555 1234' : '53 5555 5555'} />
             </Field>
             {askEmail && (
-              <Field label={needEmail ? t('Tu correo') : t('Tu correo, para recibir la confirmación')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')}>
-                <input className="input" type="email" inputMode="email" autoComplete="email" value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} placeholder="name@email.com" />
+              <Field label={needEmail ? t('Tu correo') : t('Tu correo, para recibir la confirmación')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')} error={fieldErr.email}>
+                <input id="reserva-email" className="input" type="email" inputMode="email" autoComplete="email" value={email} maxLength={120} aria-invalid={!!fieldErr.email}
+                  onChange={(e) => { setEmail(e.target.value); setFieldErr((f) => ({ ...f, email: undefined })) }} placeholder="name@email.com" />
               </Field>
             )}
             <Field label={t('Nota para el negocio (opcional)')}>
@@ -465,8 +505,9 @@ export default function BookingFlow() {
         <div className="mx-auto flex max-w-xl items-center gap-3">
           {step > 0 && <Button variant="secondary" onClick={() => go(step - 1)} disabled={busy}>{t('Atrás')}</Button>}
           {step < last ? (
-            <Button block size="lg" onClick={next}>
-              {cur === 'servicio' && chosen.length > 0 ? `${t('Continuar')} · ${price(coupon ? coupon.total : total, currency, rate)}` : t('Continuar')}
+            <Button block size="lg" onClick={next} className={missing ? 'opacity-60' : ''}>
+              {missing || (cur === 'servicio' ? `${t('Continuar')} · ${price(coupon ? coupon.total : total, currency, rate)}`
+                : cur === 'fecha' && date && time ? `${t('Continuar')} · ${shortDate(date)}, ${time12(time)}` : t('Continuar'))}
             </Button>
           ) : payFirst ? (
             <p className="flex-1 text-center text-sm font-semibold text-slate-600">{t('Paga el depósito arriba para confirmar tu reserva.')}</p>
@@ -508,6 +549,103 @@ function StaffCard({ name, hint, icon, photo, selected, onClick }: { name: strin
 }
 
 type Coupon ={ code: string; percent: number | null; discount: number; total: number }
+
+/** Lo elegido en la reserva, guardado en la pestaña (sessionStorage) por si recarga o cambia de app */
+interface Draft {
+  step: number
+  selected: string[]
+  choice: OptionChoice
+  date: string | null
+  time: string | null
+  staffId: string | null
+  note: string
+}
+
+function readDraft(key: string): Draft | null {
+  try {
+    const raw = sessionStorage.getItem(key)
+    const d = raw ? (JSON.parse(raw) as Draft) : null
+    return d && Array.isArray(d.selected) ? d : null
+  } catch {
+    return null
+  }
+}
+
+function writeDraft(key: string, d: Draft): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(d))
+  } catch {
+    /* sin almacenamiento (modo privado): no pasa nada, solo no se recuerda */
+  }
+}
+
+function clearDraft(key: string): void {
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    /* igual que arriba */
+  }
+}
+
+/** Calendario con los días llenos marcados y el atajo "Primera hora libre" (ver get_available_days) */
+function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, value, onChange }: {
+  slug: string
+  today: string
+  maxDays: number
+  isOpen: (key: string) => boolean
+  minutes: number
+  staff: string | null
+  serviceIds: string[]
+  value: string | null
+  onChange: (day: string, slot?: string) => void
+}) {
+  const [available, setAvailable] = useState<Map<string, string> | null>(null)
+  const ids = serviceIds.join(',')
+
+  useEffect(() => {
+    let alive = true
+    setAvailable(null)
+    supabase
+      .rpc('get_available_days', {
+        p_slug: slug, p_from: today, p_to: addDays(today, Math.min(maxDays, 62)), p_duration: minutes,
+        p_staff: staff, p_service_ids: ids ? ids.split(',') : null,
+      })
+      .then(({ data, error }) => {
+        // Si falla, el calendario funciona igual que antes (sin marcar los llenos)
+        if (!alive || error) return
+        setAvailable(new Map(((data as { day: string; first_slot: string }[]) || []).map((r) => [r.day, r.first_slot])))
+      })
+    return () => {
+      alive = false
+    }
+  }, [slug, today, maxDays, minutes, staff, ids])
+
+  const first = available && available.size > 0 ? [...available.entries()].sort(([a], [b]) => a.localeCompare(b))[0] : null
+
+  return (
+    <div className="space-y-3">
+      {first && value !== first[0] && (
+        <button
+          type="button"
+          onClick={() => onChange(first[0], first[1])}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-slate-200 transition hover:ring-brand"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm text-slate-600">{t('Primera hora libre')}</span>
+            <span className="block font-bold text-slate-900">{shortDate(first[0])} · {time12(first[1])}</span>
+          </span>
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      )}
+      {available && available.size === 0 && (
+        <Alert kind="warning">{t('No quedan horas libres en los próximos días. Escribe al negocio por WhatsApp.')}</Alert>
+      )}
+      <div className="card">
+        <Calendar today={today} maxDays={maxDays} isOpen={isOpen} value={value} onChange={(d) => onChange(d)} available={maxDays <= 62 ? available : null} />
+      </div>
+    </div>
+  )
+}
 
 /** "16:30" + 45 min → "17:15" (para mostrar a qué hora termina la cita) */
 function addMinutes(hhmm: string, min: number): string {

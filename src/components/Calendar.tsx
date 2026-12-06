@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { addDays, MONTHS, time12, WEEKDAYS_SHORT, weekdayOf } from '../lib/format'
+import { addDays, dayTitle, MONTHS, time12, WEEKDAYS_SHORT, weekdayOf } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/errors'
 import { Alert, Spinner } from './ui'
@@ -11,10 +11,13 @@ interface CalendarProps {
   isOpen: (key: string) => boolean
   value: string | null
   onChange: (key: string) => void
+  /** Días con algún turno libre (día → primera hora libre). Si se pasa, los días abiertos que no
+      están se ven "Lleno" (se pueden tocar igual, para la lista de espera). Sin él, no se marca nada */
+  available?: Map<string, string> | null
 }
 
 /** Calendario mensual. Bloquea días pasados, cerrados y fuera del rango. */
-export function Calendar({ today, maxDays, isOpen, value, onChange }: CalendarProps) {
+export function Calendar({ today, maxDays, isOpen, value, onChange, available }: CalendarProps) {
   const last = addDays(today, maxDays)
   const [month, setMonth] = useState(() => (value || today).slice(0, 7))
 
@@ -69,21 +72,32 @@ export function Calendar({ today, maxDays, isOpen, value, onChange }: CalendarPr
           if (!d) return <div key={`e${i}`} />
           const disabled = d < today || d > last || !isOpen(d)
           const selected = d === value
+          // Solo se sabe si está lleno cuando llegó la disponibilidad (available)
+          const full = !disabled && !!available && !available.has(d)
+          const free = !disabled && !!available?.has(d)
+          const isToday = d === today
           return (
             <button
               key={d}
               type="button"
               disabled={disabled}
               onClick={() => onChange(d)}
-              className={`aspect-square rounded-xl text-sm font-semibold transition ${
+              aria-pressed={selected}
+              aria-current={isToday ? 'date' : undefined}
+              aria-label={`${dayTitle(d)}${full ? `, ${t('lleno')}` : ''}`}
+              className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-semibold transition sm:aspect-auto sm:h-12 ${
                 selected
                   ? 'bg-brand text-white shadow'
                   : disabled
-                    ? 'text-slate-300 line-through decoration-slate-300'
-                    : 'bg-white text-slate-800 ring-1 ring-slate-200 hover:ring-brand'
-              } ${d === today && !selected ? 'ring-2 ring-brand/40' : ''}`}
+                    ? 'text-slate-400 line-through decoration-slate-300'
+                    : full
+                      ? 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 hover:ring-slate-300'
+                      : 'bg-white text-slate-800 ring-1 ring-slate-200 hover:ring-brand'
+              }`}
             >
-              {Number(d.slice(8))}
+              <span className={isToday && !selected ? 'underline decoration-2 underline-offset-4' : ''}>{Number(d.slice(8))}</span>
+              {free && <span className={`absolute bottom-1.5 h-1 w-1 rounded-full ${selected ? 'bg-[#fff]' : 'bg-brand'}`} aria-hidden />}
+              {full && !selected && <span className="absolute bottom-0.5 text-[10px] font-medium leading-none text-slate-500" aria-hidden>{t('Lleno')}</span>}
             </button>
           )
         })}
@@ -144,25 +158,47 @@ export function SlotPicker({ slug, date, duration, value, onChange, staff, servi
       </div>
     )
   }
+  const button = (s: { slot: string; available: boolean }) => (
+    <button
+      key={s.slot}
+      type="button"
+      disabled={!s.available}
+      onClick={() => onChange(s.slot)}
+      aria-pressed={value === s.slot}
+      className={`min-h-11 rounded-xl px-2 py-3 text-sm font-semibold tabular-nums transition ${
+        value === s.slot
+          ? 'bg-brand text-white shadow'
+          : s.available
+            ? 'bg-white text-slate-800 ring-1 ring-slate-200 hover:ring-brand'
+            : 'bg-slate-100 text-slate-500 line-through'
+      }`}
+    >
+      {time12(s.slot)}
+    </button>
+  )
+  // Con muchos turnos, agrupados por mañana, tarde y noche: se encuentra antes la hora que viene bien
+  const groups = slotGroups(slots)
+  if (slots.length <= 6 || groups.length < 2) {
+    return <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{slots.map(button)}</div>
+  }
   return (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-      {slots.map((s) => (
-        <button
-          key={s.slot}
-          type="button"
-          disabled={!s.available}
-          onClick={() => onChange(s.slot)}
-          className={`rounded-xl px-2 py-3 text-sm font-semibold transition ${
-            value === s.slot
-              ? 'bg-brand text-white shadow'
-              : s.available
-                ? 'bg-white text-slate-800 ring-1 ring-slate-200 hover:ring-brand'
-                : 'bg-slate-100 text-slate-400 line-through'
-          }`}
-        >
-          {time12(s.slot)}
-        </button>
+    <div className="space-y-4">
+      {groups.map((g) => (
+        <div key={g.label}>
+          <h3 className="mb-2 text-sm font-semibold text-slate-600">{g.label}</h3>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{g.slots.map(button)}</div>
+        </div>
       ))}
     </div>
   )
+}
+
+/** Turnos repartidos en mañana (antes de las 12), tarde (12 a 18) y noche (desde las 18), sin grupos vacíos */
+function slotGroups(slots: { slot: string; available: boolean }[]) {
+  const hour = (s: string) => Number(s.slice(0, 2))
+  return [
+    { label: t('Por la mañana'), slots: slots.filter((s) => hour(s.slot) < 12) },
+    { label: t('Por la tarde'), slots: slots.filter((s) => hour(s.slot) >= 12 && hour(s.slot) < 18) },
+    { label: t('Por la noche'), slots: slots.filter((s) => hour(s.slot) >= 18) },
+  ].filter((g) => g.slots.length > 0)
 }

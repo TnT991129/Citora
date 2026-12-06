@@ -80,6 +80,12 @@ select expect_error($$select create_booking('barberia-leo', array['$$ || (select
 select create_booking('barberia-leo', array[(select v from ctx where k='corte')::uuid, (select v from ctx where k='barba')::uuid], (select v from ctx where k='day')::date, '14:00', 'Juan Pérez', '53 5 111-2222') is not null as segunda_ok;
 select expect_error($$select create_booking('barberia-leo', array['$$ || (select v from ctx where k='corte') || $$'::uuid], '$$ || (select v from ctx where k='day') || $$', '09:00', 'Juan', '+53 5 111 2222')$$, 'LIMITE_CITAS');
 do $$ begin assert (select count(*) from get_available_slots('barberia-leo', (select v from ctx where k='day')::date, 30) where available) = 2, 'libres 09:00 y 11:00'; end $$;
+-- Días con hueco: el de la prueba aparece con su primera hora libre; rango demasiado largo, rechazado
+do $$ declare d date := (select v from ctx where k='day')::date; begin
+  assert (select first_slot from get_available_days('barberia-leo', d, d, 30)) = '09:00', 'primera hora libre del día';
+  assert not exists (select 1 from get_available_days('barberia-leo', d - 1, d - 1, 30) where day < current_date), 'nada en el pasado';
+end $$;
+select expect_error($$select * from get_available_days('barberia-leo', current_date, current_date + 90, 30)$$, 'RANGO_INVALIDO');
 select create_booking('barberia-leo', array[(select v from ctx where k='corte')::uuid], (select v from ctx where k='day')::date, '09:00', 'Otra Persona', '(+53) 52 22 33 44') is not null as otro_telefono_ok;
 reset role;
 do $$ begin assert (select count(distinct customer_phone) from appointments) = 2, 'teléfonos normalizados'; end $$;
