@@ -20,6 +20,7 @@ import { IS_INT, isCubanPhone, marketBase } from '../lib/market'
 import { panelPath, publicUrl, siteUrl } from '../lib/url'
 import { t as tx } from '../lib/i18n'
 import { LangSwitch } from '../components/LangSwitch'
+import { ThemeToggle } from '../components/ThemeToggle'
 import './landing/landing.css'
 import { prefersReducedMotion } from './landing/motion'
 
@@ -83,13 +84,6 @@ export default function Create() {
 
   useEffect(() => {
     document.title = tx('Crear mi app · Citora')
-    // Como la portada: siempre en claro mientras se crea la app
-    const root = document.documentElement
-    const wasDark = root.classList.contains('dark')
-    root.classList.remove('dark')
-    return () => {
-      if (wasDark) root.classList.add('dark')
-    }
   }, [])
 
   // Vista previa del color elegido
@@ -366,7 +360,7 @@ export default function Create() {
             <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-slate-900 focus-within:ring-[3px] focus-within:ring-slate-900/10">
               <span className="shrink-0 bg-slate-50 py-2.5 pl-3 pr-1 text-sm text-slate-500">{siteUrl().replace(/^https?:\/\//, '')}</span>
               <input
-                className="w-full min-w-0 py-2.5 pr-3 text-base outline-none"
+                className="w-full min-w-0 bg-transparent py-2.5 pr-3 text-base outline-none"
                 value={draft.slug}
                 maxLength={40}
                 onChange={(e) => {
@@ -697,6 +691,7 @@ function Shell({ children, preview }: { children: ReactNode; preview?: ReactNode
           <Link to="/" className="flex min-h-11 items-center" aria-label="Citora"><Logo /></Link>
           <div className="flex items-center gap-2">
             <LangSwitch />
+            <ThemeToggle />
             <span className="hidden text-sm text-slate-600 sm:inline">{tx('¿Ya tienes cuenta?')}</span>
             <Link to="/entrar" className="flex min-h-11 items-center rounded-full px-4 text-sm font-bold text-slate-900 hover:bg-slate-100">{tx('Entrar')}</Link>
           </div>
@@ -886,7 +881,7 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
       <Confetti />
       <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.6),transparent)]" />
       <header className="relative border-b border-slate-100">
-        <div className="mx-auto flex max-w-6xl items-center px-4 py-2.5"><span className="flex min-h-11 items-center"><Logo /></span></div>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5"><span className="flex min-h-11 items-center"><Logo /></span><ThemeToggle /></div>
       </header>
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 py-12 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-20 lg:py-16">
         <div style={CITORA_VARS}>

@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { t } from '../lib/i18n'
 import { LangSwitch } from './LangSwitch'
+import { ThemeToggle } from './ThemeToggle'
 import '../pages/landing/landing.css'
 
 const POINTS = [t('Tus clientes reservan solos, a cualquier hora'), t('Recordatorios automáticos para que no falten'), t('Tu agenda, tus clientes y tus números en el móvil')]
@@ -15,15 +16,6 @@ function Logo({ className = '' }: { className?: string }) {
  * a la izquierda un panel oscuro con lo que hace Citora; en el móvil, solo el formulario.
  */
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
-  // Como la portada: siempre en claro (el panel sigue con el modo que elija cada uno)
-  useEffect(() => {
-    const root = document.documentElement
-    const wasDark = root.classList.contains('dark')
-    root.classList.remove('dark')
-    return () => {
-      if (wasDark) root.classList.add('dark')
-    }
-  }, [])
   return (
     <div className="lp min-h-dvh lg:grid lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-slate-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
@@ -53,6 +45,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
         <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.55),transparent)] lg:hidden" />
         <div className="absolute right-3 top-3 flex items-center gap-1">
           <LangSwitch />
+          <ThemeToggle />
         </div>
         <Link to="/" className="relative mb-8 flex min-h-11 items-center lg:hidden"><Logo className="text-3xl" /></Link>
         <div className="ui-page relative w-full max-w-sm">

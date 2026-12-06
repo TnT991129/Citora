@@ -265,6 +265,50 @@
 .cr-confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: cr-fall var(--t, 2.6s) cubic-bezier(0.3, 0.6, 0.5, 1) var(--d, 0s) both; }
 @keyframes cr-fall { from { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } to { transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 540deg)); opacity: 0; } }
 
+/* ================= Modo oscuro (portada, crear mi app, entrar) =================
+   La app ya traduce los colores básicos (blanco, grises) en index.css; aquí va lo propio de la portada:
+   el fondo, los bloques oscuros, los tonos coral y los colores escritos a mano. */
+.dark .lp { color: #e2e8f0; background: #0b1120; }
+.dark .lp ::selection { background: #7a2a14; color: #fff; }
+.dark .lp :focus-visible { outline-color: #ff8a6b; }
+.dark .lp-accent { color: #ff7a57; }
+/* Bandas y piezas grises claras → azul noche un poco más claro que el fondo */
+.dark .lp .bg-\[\#fafafa\] { background-color: #111a2c; }
+.dark .lp .ring-\[\#fafafa\] { --tw-ring-color: #111a2c; }
+.dark .lp .bg-\[\#faf9f7\] { background-color: #0f172a; }
+.dark .lp .bg-\[\#ece9e4\], .dark .lp .bg-\[\#efeae2\] { background-color: #1a2438; }
+.dark .lp .lp-spot { box-shadow: 0 0 0 1px #1e293b; }
+.dark .lp .lp-spot:hover { box-shadow: 0 0 0 1px #334155, 0 24px 44px -28px rgb(0 0 0 / 0.8); }
+/* Bloques oscuros (frase, cierre, plan recomendado, panel de entrar): un escalón por encima del fondo */
+.dark .lp :is(section, div, aside, li).bg-slate-900 { background-color: #151e30; }
+.dark .lp section.bg-slate-900 { background-color: #111a2c; }
+/* Botones y marcas en tinta → se invierten: claros con letra oscura */
+.dark .lp :is(a, button, span).bg-slate-900 { background-color: #f1f5f9; color: #0b1120; }
+.dark .lp :is(a, button).bg-slate-900:hover, .dark .lp .hover\:bg-slate-700:hover { background-color: #fff; }
+/* Texto sobre los bloques oscuros (la app lo oscurece; aquí tiene que leerse) */
+.dark .lp .text-slate-300 { color: #cbd5e1; }
+/* Coral: tintes suaves y letra coral más clara para que se lea sobre oscuro */
+.dark .lp .bg-\[\#fff1ec\], .dark .lp .bg-\[\#fff6f2\] { background-color: rgb(240 83 46 / 0.14); }
+.dark .lp :is(.text-\[\#c93c19\], .text-\[\#c23a17\], .text-\[\#b8360f\]) { color: #ff8a6b; }
+.dark .lp :is(.text-\[\#8a2a10\], .text-\[\#5c1d0b\]) { color: #ffc2b0; }
+.dark .lp .bg-\[\#f0532e\], .dark .lp .bg-\[\#f0532e\] * { color: #111827; }
+.dark .lp .decoration-\[\#f0532e\] { text-decoration-color: #ff7a57; }
+/* Luces de fondo melocotón: muy tenues en oscuro */
+.dark .lp [class*='255_209_190'] { opacity: 0.12; }
+/* Interruptor antes/después */
+.dark .lp-seg { background: #1a2438; }
+.dark .lp-seg-thumb { background: #334155; box-shadow: none; }
+/* Campos: foco claro */
+.dark .lp .input:focus, .dark .lp .input:focus-visible { border-color: #e2e8f0; box-shadow: 0 0 0 3px rgb(226 232 240 / 0.15); }
+.dark .lp .focus-within\:border-slate-900:focus-within { border-color: #e2e8f0; }
+/* Filos finos claros y rojos de las muestras: que no deslumbren y se lean */
+.dark .lp :is(.ring-\[\#ecebe7\], .ring-slate-200\/70) { --tw-ring-color: #263247; }
+.dark .lp :is(.text-rose-700, .text-rose-800) { color: #fda4af; }
+
+/* Marcos de móvil: un filo para que se vean sobre el fondo oscuro */
+.dark .lp .cr-float { box-shadow: 0 0 0 1px #334155, 0 50px 90px -40px rgb(0 0 0 / 0.9); }
+.dark .lp .lp-tap { background: rgb(255 255 255 / 0.25); }
+
 /* Movimiento reducido: fuera lo decorativo (luces que flotan, entradas, parallax); la respuesta al tocar
    (cambios de color, botones) se queda, breve y sin desplazamientos */
 @media (prefers-reduced-motion: reduce) {
