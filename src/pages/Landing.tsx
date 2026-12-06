@@ -183,10 +183,7 @@ function Hero({ trial }: { trial: number }) {
 
   return (
     <section data-progress="exit" className="relative overflow-hidden bg-[#07070d] pb-20 pt-28 text-white sm:pt-32 lg:pb-28">
-      {/* Profundidad: rejilla al fondo, luces en medio, contenido delante */}
-      <div className="lp-par pointer-events-none absolute inset-0" style={{ ['--speed' as string]: 160 }} aria-hidden>
-        <div className="lp-grid absolute inset-0" />
-      </div>
+      {/* Profundidad: luces al fondo, contenido delante */}
       <div className="lp-par pointer-events-none absolute inset-0" style={{ ['--speed' as string]: 260 }} aria-hidden>
         <div className="lp-glow left-[-10%] top-[-10%] h-[28rem] w-[28rem] bg-rose-500/40" />
         <div className="lp-glow right-[-12%] top-[20%] h-[26rem] w-[26rem] bg-orange-500/30" style={{ animationDelay: '-6s' }} />
@@ -413,8 +410,9 @@ function Features() {
           </FeatureCard>
           <FeatureCard className="md:col-span-3" i={1} eyebrow={tx('Tu marca')} title={tx('Tu app, no una plantilla')} text={tx('Tu logo, tus colores, tu portada y tu enlace. Se instala en el móvil de tus clientes con tu nombre.')}>
             <div className="flex gap-2">
-              {['from-rose-400 to-orange-400', 'from-sky-400 to-indigo-500', 'from-emerald-400 to-teal-500', 'from-violet-500 to-fuchsia-500', 'from-amber-300 to-orange-500'].map((g) => (
-                <span key={g} className={`h-10 w-10 rounded-2xl bg-gradient-to-br ${g} shadow-md`} />
+              {/* Colores de los que eligen los negocios (lib/brand.ts): lisos, como se ven en su app */}
+              {['#f0532e', '#0369a1', '#0d9488', '#be185d', '#b45309'].map((c) => (
+                <span key={c} className="h-10 w-10 rounded-2xl shadow-md" style={{ backgroundColor: c }} />
               ))}
             </div>
           </FeatureCard>
@@ -614,7 +612,6 @@ function FinalCta({ freeLine }: { freeLine: string }) {
   return (
     <section className="px-4 pb-20 pt-4 sm:pb-28">
       <div data-reveal="clip" className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-[#07070d] px-6 py-20 text-center text-white sm:py-28">
-        <div className="lp-grid absolute inset-0" aria-hidden />
         <div className="lp-glow -left-20 top-0 h-80 w-80 bg-rose-500/40" aria-hidden />
         <div className="lp-glow -right-20 bottom-0 h-80 w-80 bg-orange-500/30" style={{ animationDelay: '-8s' }} aria-hidden />
         <h2 className="relative mx-auto max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-6xl">

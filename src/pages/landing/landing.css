@@ -34,28 +34,15 @@
 /* Palabra que va cambiando en el titular */
 .lp-word {
   display: inline-block;
-  background: linear-gradient(90deg, #fb7185, #fb923c 55%, #fbbf24);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #f0532e; /* el coral de Citora: el énfasis va en el color, sin degradado */
   animation: lp-word 0.7s var(--lp-ease) both;
 }
 @keyframes lp-word { from { opacity: 0; transform: translate3d(0, 0.45em, 0); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
 
-.lp-gradient-text {
-  background: linear-gradient(90deg, #fb7185, #fb923c 55%, #fbbf24);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+/* Palabras destacadas: el coral de Citora, liso (se lee igual en fondo claro y oscuro) */
+.lp-gradient-text { color: #f0532e; }
 
-/* ---- Fondo de la portada: rejilla que se desvanece y luces que flotan ---- */
-.lp-grid {
-  background-image: linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px);
-  background-size: 52px 52px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%);
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%);
-}
+/* ---- Fondo de la portada: luces que flotan ---- */
 .lp-glow { position: absolute; border-radius: 9999px; filter: blur(90px); animation: lp-drift 18s ease-in-out infinite alternate; }
 @keyframes lp-drift {
   0% { transform: translate3d(0, 0, 0) scale(1); }
@@ -157,13 +144,14 @@
 /* Secciones fuera de pantalla: el navegador no las pinta hasta que hacen falta */
 .lp-lazy { content-visibility: auto; contain-intrinsic-size: auto 800px; }
 
+/* Movimiento reducido: fuera lo decorativo (luces que flotan, entradas, parallax); la respuesta al tocar
+   (cambios de color, botones) se queda, breve y sin desplazamientos */
 @media (prefers-reduced-motion: reduce) {
   .lp *, .lp *::before, .lp *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition-duration: 0.12s !important;
     transition-delay: 0s !important;
   }
-  .lp-line > span, .lp-fade-in { transform: none; opacity: 1; }
+  .lp-line > span, .lp-fade-in, .lp-word { transform: none; opacity: 1; filter: none; }
   .lp-par { transform: none; }
 }
