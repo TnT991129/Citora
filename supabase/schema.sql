@@ -2509,6 +2509,16 @@ begin
 end;
 $$;
 
+-- Cifras reales para la portada (sin datos de nadie, solo totales): negocios activos (en prueba o
+-- pagados) y citas reservadas por internet desde siempre. La portada solo las enseña cuando son altas.
+create or replace function public.get_public_stats()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'businesses', (select count(*) from businesses b
+                   where business_effective_plan(b.plan, b.trial_ends_at, b.paid_until) is not null),
+    'bookings', (select count(*) from appointments a where a.source = 'web' and a.deposit_hold_until is null));
+$$;
+
 -- Normaliza un teléfono: deja solo los dígitos (así lo usa WhatsApp)
 create or replace function public._clean_phone(p text)
 returns text language sql immutable as $$
@@ -5050,6 +5060,7 @@ grant execute on function public.get_public_prices() to anon, authenticated;
 grant execute on function public.get_public_business(text) to anon, authenticated;
 grant execute on function public.get_available_slots(text, date, int, uuid, text, uuid[]) to anon, authenticated;
 grant execute on function public.get_available_days(text, date, date, int, uuid, uuid[]) to anon, authenticated;
+grant execute on function public.get_public_stats() to anon, authenticated;
 grant execute on function public.create_booking(text, uuid[], date, text, text, text, text, text, uuid, jsonb, text) to anon, authenticated;
 grant execute on function public.check_discount(text, text, uuid[], jsonb) to anon, authenticated;
 grant execute on function public.join_waitlist(text, date, text, text, text) to anon, authenticated;

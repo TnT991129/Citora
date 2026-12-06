@@ -86,6 +86,11 @@ do $$ declare d date := (select v from ctx where k='day')::date; begin
   assert not exists (select 1 from get_available_days('barberia-leo', d - 1, d - 1, 30) where day < current_date), 'nada en el pasado';
 end $$;
 select expect_error($$select * from get_available_days('barberia-leo', current_date, current_date + 90, 30)$$, 'RANGO_INVALIDO');
+-- Cifras de la portada: solo totales, para cualquiera
+do $$ declare s jsonb := get_public_stats(); begin
+  assert (s->>'businesses')::int >= 1 and (s->>'bookings')::int >= 1, 'cifras de la portada';
+  assert s - 'businesses' - 'bookings' = '{}'::jsonb, 'nada más que los dos totales';
+end $$;
 select create_booking('barberia-leo', array[(select v from ctx where k='corte')::uuid], (select v from ctx where k='day')::date, '09:00', 'Otra Persona', '(+53) 52 22 33 44') is not null as otro_telefono_ok;
 reset role;
 do $$ begin assert (select count(distinct customer_phone) from appointments) = 2, 'teléfonos normalizados'; end $$;
