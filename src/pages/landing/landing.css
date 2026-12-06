@@ -89,7 +89,7 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, -30%), rgb(251 113 133 / 0.16), transparent 45%);
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, -30%), rgb(240 83 46 / 0.13), transparent 45%);
   opacity: 0;
   transition: opacity 0.3s;
   pointer-events: none;
@@ -108,41 +108,93 @@
   content: '';
   position: absolute;
   inset: -60%;
-  background: conic-gradient(from 0deg, transparent 0 55%, #fb7185, #fb923c, #fbbf24, transparent 85%);
+  background: conic-gradient(from 0deg, transparent 0 55%, #f0532e, #ffb199, #f0532e, transparent 85%);
   animation: lp-spin 6s linear infinite;
 }
 .lp-border > * { position: relative; border-radius: 28px; }
 @keyframes lp-spin { to { transform: rotate(1turn); } }
 
-/* ---- Botón principal: degradado de Citora con un brillo que lo cruza ---- */
+/* ---- Botón principal: el coral de Citora, con un brillo que lo cruza de vez en cuando ---- */
 .lp-cta {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #fb7185, #fb923c);
-  box-shadow: 0 14px 34px -12px rgb(251 113 133 / 0.75);
-  transition: transform 0.2s, box-shadow 0.2s;
+  background: #d9461f;
+  color: #fff;
+  box-shadow: 0 14px 30px -12px rgb(217 70 31 / 0.65);
+  transition: transform 0.2s var(--lp-ease), box-shadow 0.2s, background 0.2s;
 }
-.lp-cta:hover { transform: translate3d(0, -2px, 0); box-shadow: 0 20px 44px -12px rgb(251 113 133 / 0.9); }
+.lp-cta:hover { background: #c93c19; transform: translate3d(0, -2px, 0); box-shadow: 0 20px 40px -14px rgb(217 70 31 / 0.8); }
 .lp-cta:active { transform: scale(0.98); }
 .lp-cta::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
   transform: translate3d(-120%, 0, 0);
-  animation: lp-shine 4s ease-in-out infinite 1.6s;
+  animation: lp-shine 5s ease-in-out infinite 2s;
 }
-@keyframes lp-shine { 0%, 65% { transform: translate3d(-120%, 0, 0); } 100% { transform: translate3d(120%, 0, 0); } }
+@keyframes lp-shine { 0%, 70% { transform: translate3d(-120%, 0, 0); } 100% { transform: translate3d(120%, 0, 0); } }
 
 /* Botón fijo abajo en el móvil, aparece al pasar la portada */
 .lp-sticky { transform: translate3d(0, 130%, 0); transition: transform 0.45s var(--lp-ease); }
 .lp-sticky[data-show] { transform: none; }
 
 /* Calculadora */
-.lp input[type='range'] { accent-color: #fb7185; }
+.lp input[type='range'] { accent-color: #d9461f; }
 
 /* Secciones fuera de pantalla: el navegador no las pinta hasta que hacen falta */
 .lp-lazy { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+
+/* ---- Letra de titulares (Plus Jakarta Sans 800, unos 12 KB) ---- */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./fonts/plus-jakarta-sans-800-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./fonts/plus-jakarta-sans-800-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+.lp { color: #111827; background: #fff; }
+.lp ::selection { background: #ffd4c7; color: #111827; }
+.lp :focus-visible { outline: 2px solid #c93c19; outline-offset: 3px; }
+.lp-h { font-family: 'Plus Jakarta Sans', var(--app-font); font-weight: 800; letter-spacing: -0.022em; line-height: 1.02; text-wrap: balance; }
+.lp-accent { color: #e04a23; }
+.lp-num { font-variant-numeric: tabular-nums; }
+
+/* Titular: cada palabra sube desde detrás de su máscara, una tras otra (empieza visible si no hay animación) */
+.lp-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.lp-mask > span { display: inline-block; animation: lp-rise 0.95s var(--lp-ease) both; animation-delay: calc(0.05s + var(--i, 0) * 0.07s); }
+@keyframes lp-rise { from { transform: translate3d(0, 105%, 0); } to { transform: none; } }
+
+/* Antes / con Citora: el panel cambia con un fundido y un leve desenfoque */
+.lp-swap { animation: lp-swap 0.55s var(--lp-ease) both; }
+@keyframes lp-swap { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.lp-seg { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; border-radius: 9999px; background: #f1f1f3; padding: 4px; }
+.lp-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 9999px; background: #fff; box-shadow: 0 4px 14px -6px rgb(17 24 39 / 0.35); transition: transform 0.45s var(--lp-ease); }
+.lp-seg[data-on='1'] .lp-seg-thumb { transform: translate3d(100%, 0, 0); }
+
+/* Cómo funciona: la barra que se llena según el paso */
+.lp-progress { transform-origin: top; transform: scaleY(var(--fill, 0)); transition: transform 0.6s var(--lp-ease); }
+
+/* Preguntas: se abren y cierran con suavidad (la fila pasa de 0fr a 1fr) */
+.lp-acc { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s var(--lp-ease); }
+.lp-acc[data-open] { grid-template-rows: 1fr; }
+.lp-acc > div { overflow: hidden; }
+
+/* Cierre: los avisos de reservas van entrando uno tras otro */
+.lp-toast { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.96); transition: opacity 0.6s var(--lp-ease), transform 0.6s var(--lp-ease); transition-delay: calc(0.2s + var(--i, 0) * 0.45s); }
+[data-shown] .lp-toast { opacity: 1; transform: none; }
+
+/* Tu marca: los colores van pasando por la web de ejemplo */
+.lp-brand { transition: background-color 0.6s var(--lp-ease); }
 
 /* Movimiento reducido: fuera lo decorativo (luces que flotan, entradas, parallax); la respuesta al tocar
    (cambios de color, botones) se queda, breve y sin desplazamientos */
@@ -152,6 +204,6 @@
     transition-duration: 0.12s !important;
     transition-delay: 0s !important;
   }
-  .lp-line > span, .lp-fade-in, .lp-word { transform: none; opacity: 1; filter: none; }
+  .lp-line > span, .lp-fade-in, .lp-word, .lp-mask > span, .lp-swap, .lp-toast { transform: none; opacity: 1; filter: none; }
   .lp-par { transform: none; }
 }

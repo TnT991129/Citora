@@ -48,7 +48,7 @@ export function Phone({ children, className = '' }: { children: ReactNode; class
   )
 }
 
-function MiniHeader({ name = 'Nails Studio', sub = tx('Reserva tu cita'), color = 'bg-pink-500' }: { name?: string; sub?: string; color?: string }) {
+function MiniHeader({ name = 'Nails Studio', sub = tx('Reserva tu cita'), color = 'bg-[#d4431d]' }: { name?: string; sub?: string; color?: string }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 pb-3 pt-10">
       <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${color} text-sm font-extrabold text-white`}>{name.charAt(0)}</span>
@@ -88,20 +88,20 @@ export function HeroPhone() {
         <MiniHeader />
         {!done ? (
           <div className="space-y-2.5 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-pink-500">{step < 2 ? tx('Paso 1 · Servicio') : tx('Paso 2 · Día y hora')}</p>
+            <p className="text-xs font-semibold text-slate-500">{step < 2 ? tx('Paso 1 · Servicio') : tx('Paso 2 · Día y hora')}</p>
             {step < 2 ? (
               DEMO_SERVICES.map(([n, p, d], i) => {
                 const on = step === 1 && i === 0
                 return (
-                  <div key={n} className={`flex items-center gap-3 rounded-2xl border px-3 py-3 transition duration-300 ${on ? 'lp-press border-pink-400 bg-pink-50 shadow-md shadow-pink-500/10' : 'border-slate-200 bg-white'}`}>
-                    <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition ${on ? 'border-pink-500 bg-pink-500 text-white' : 'border-slate-300'}`}>
+                  <div key={n} className={`flex items-center gap-3 rounded-2xl border px-3 py-3 transition duration-300 ${on ? 'lp-press border-[#f0532e] bg-[#fff1ec] shadow-md shadow-[#f0532e]/10' : 'border-slate-200 bg-white'}`}>
+                    <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition ${on ? 'border-[#d4431d] bg-[#d4431d] text-white' : 'border-slate-300'}`}>
                       {on && <Ico name="check" className="h-3.5 w-3.5" />}
                     </span>
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block text-sm font-semibold">{n}</span>
                       <span className="block text-[11px] text-slate-500">{d}</span>
                     </span>
-                    <span className={`text-sm font-bold ${on ? 'text-pink-600' : ''}`}>{p}</span>
+                    <span className={`text-sm font-bold ${on ? 'text-[#c23a17]' : ''}`}>{p}</span>
                   </div>
                 )
               })
@@ -109,7 +109,7 @@ export function HeroPhone() {
               <>
                 <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400">
                   {[tx('L'), tx('M'), tx('X'), tx('J'), tx('V'), tx('S'), tx('D')].map((d, i) => (
-                    <span key={i} className={`rounded-lg py-1.5 ${i === 3 ? 'bg-pink-500 text-white shadow' : i === 6 ? 'line-through opacity-50' : 'bg-slate-100 text-slate-600'}`}>
+                    <span key={i} className={`rounded-lg py-1.5 ${i === 3 ? 'bg-[#d4431d] text-white shadow' : i === 6 ? 'opacity-40' : 'bg-slate-100 text-slate-600'}`}>
                       {d}
                       <span className="block text-[11px]">{12 + i}</span>
                     </span>
@@ -120,7 +120,7 @@ export function HeroPhone() {
                   {DEMO_TIMES.map((t, i) => {
                     const on = step >= 2 && t === '3:00 p.m.'
                     return (
-                      <span key={t} className={`rounded-xl py-2.5 text-center text-xs font-semibold transition duration-300 ${on ? 'lp-press bg-pink-500 text-white shadow-md shadow-pink-500/30' : i === 1 ? 'bg-slate-100 text-slate-300 line-through' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+                      <span key={t} className={`rounded-xl py-2.5 text-center text-xs font-semibold transition duration-300 ${on ? 'lp-press bg-[#d4431d] text-white shadow-md shadow-[#f0532e]/30' : i === 1 ? 'bg-slate-100 text-slate-400' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
                         {t}
                       </span>
                     )
@@ -128,7 +128,7 @@ export function HeroPhone() {
                 </div>
               </>
             )}
-            <div className={`absolute inset-x-4 bottom-5 rounded-2xl py-3.5 text-center text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition ${step === 3 ? 'lp-press bg-pink-600' : 'bg-pink-500'}`}>
+            <div className={`absolute inset-x-4 bottom-5 rounded-2xl py-3.5 text-center text-sm font-bold text-white shadow-lg shadow-[#f0532e]/30 transition ${step === 3 ? 'lp-press bg-[#b8360f]' : 'bg-[#d4431d]'}`}>
               {step === 3 ? tx('Confirmando…') : step < 2 ? (IS_INT ? tx('Continuar · 35 USD') : tx('Continuar · 1.500 CUP')) : tx('Confirmar reserva')}
             </div>
           </div>
@@ -140,8 +140,8 @@ export function HeroPhone() {
             <p className="mt-5 text-xl font-extrabold">{tx('¡Cita reservada!')}</p>
             <p className="mt-1 text-sm text-slate-500">{tx('Manicura · Jueves 15 · 3:00 p.m.')}</p>
             <div className="mt-6 w-full space-y-2 rounded-2xl bg-slate-50 p-3 text-left text-xs text-slate-600">
-              <p className="flex items-center gap-2"><Ico name="bell" className="h-4 w-4 text-pink-500" /> {tx('Te recordamos la cita el día antes')}</p>
-              <p className="flex items-center gap-2"><Ico name="link" className="h-4 w-4 text-pink-500" /> {tx('Cámbiala o cancélala con tu enlace')}</p>
+              <p className="flex items-center gap-2"><Ico name="bell" className="h-4 w-4 text-[#c23a17]" /> {tx('Te recordamos la cita el día antes')}</p>
+              <p className="flex items-center gap-2"><Ico name="link" className="h-4 w-4 text-[#c23a17]" /> {tx('Cámbiala o cancélala con tu enlace')}</p>
             </div>
           </div>
         )}
@@ -153,7 +153,7 @@ export function HeroPhone() {
           {done && (
             <div key={`n${step}`} className="lp-pop w-56 rounded-2xl bg-white/95 p-3 text-left text-slate-900 shadow-2xl ring-1 ring-black/5 backdrop-blur">
               <p className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-rose-400 to-orange-400 text-white"><Ico name="bell" className="h-3 w-3" /></span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#d4431d] text-white"><Ico name="bell" className="h-3 w-3" /></span>
                 {tx('Citora · ahora')}
               </p>
               <p className="mt-1.5 text-sm font-bold">{tx('Nueva cita: Carla M.')}</p>
@@ -333,7 +333,7 @@ export function BarsArt() {
   return (
     <div className="flex h-24 items-end gap-1.5">
       {bars.map((h, i) => (
-        <span key={i} className="lp-bar flex-1 rounded-t-md bg-gradient-to-t from-rose-400 to-orange-300" style={{ height: `${h}%`, ['--i' as string]: i }} />
+        <span key={i} className="lp-bar flex-1 rounded-t-md bg-[#f0532e]" style={{ height: `${h}%`, ['--i' as string]: i }} />
       ))}
     </div>
   )
@@ -354,7 +354,7 @@ export function NightArt() {
     <div className="relative">
       <p className="text-5xl font-extrabold tracking-tight text-white sm:text-6xl">3:17<span className="text-2xl text-white/50"> a.m.</span></p>
       <div className="mt-4 inline-flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 backdrop-blur">
-        <span className="lp-ring flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white"><Ico name="bell" /></span>
+        <span className="lp-ring flex h-9 w-9 items-center justify-center rounded-xl bg-[#d4431d] text-white"><Ico name="bell" /></span>
         <span className="text-left leading-tight">
           <span className="block text-sm font-bold text-white">{tx('Nueva reserva')}</span>
           <span className="block text-xs text-white/60">{tx('Mientras tú dormías')}</span>
