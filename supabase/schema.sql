@@ -2078,8 +2078,6 @@ begin
   end if;
   -- Una vez al día (7:25 UTC): tipos de cambio para los precios aproximados de la versión internacional
   perform cron.schedule('citora-cambio-moneda', '25 7 * * *', $cron$select public._fx_refresh();$cron$);
-  -- Y una vez ahora, al aplicar el esquema, para no esperar al día siguiente (no lanza error nunca)
-  perform public._fx_refresh();
 exception when others then
   null;
 end;
@@ -2138,6 +2136,16 @@ begin
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', coalesce(v_secret, '')),
     timeout_milliseconds := 10000
   );
+exception when others then
+  null;
+end;
+$$;
+
+-- Y una vez ahora, al aplicar el esquema, para no esperar a la tarea del día siguiente. Va aquí, después de
+-- definir _fx_refresh: dentro del bloque de las tareas programadas, si fallara, desharía todo ese bloque.
+do $$
+begin
+  perform public._fx_refresh();
 exception when others then
   null;
 end;
