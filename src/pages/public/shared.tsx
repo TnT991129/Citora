@@ -128,13 +128,13 @@ export function BusinessHero({ business, rating, preview, status, actions }: {
         {(status || (rating && rating.count > 0)) && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {status && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold backdrop-blur">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-sm font-semibold backdrop-blur">
                 <span className={`h-2 w-2 rounded-full ${status.open ? 'bg-emerald-300' : 'bg-white/50'}`} />
                 {status.label}
               </span>
             )}
             {rating && rating.count > 0 && (
-              <a href="#opiniones" className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold backdrop-blur">
+              <a href="#opiniones" className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-sm font-semibold backdrop-blur">
                 <span className="text-amber-300">★</span> {Number(rating.avg).toFixed(1)}
                 <span className="font-normal text-white/80">· {tn(rating.count, '{n} opinión', '{n} opiniones')}</span>
               </a>

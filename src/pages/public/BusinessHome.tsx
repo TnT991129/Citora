@@ -78,12 +78,12 @@ export default function BusinessHome() {
               </Link>
             )}
             {wa && (
-              <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-btn bg-white/15 px-4 py-3 font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/25">
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-btn bg-black/25 px-4 py-3 font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-black/35">
                 <WhatsAppIcon className="h-5 w-5" /> WhatsApp
               </a>
             )}
             {look.maps_url && (
-              <a href={look.maps_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-btn bg-white/15 px-4 py-3 font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/25">
+              <a href={look.maps_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-btn bg-black/25 px-4 py-3 font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-black/35">
                 <Ico name="pin" /> {t('Cómo llegar')}
               </a>
             )}
