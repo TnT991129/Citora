@@ -2158,4 +2158,16 @@ export const EN: Record<string, string> = {
   "Paso anterior": "Previous step",
   "Gratis": "Free",
   "Tu teléfono (WhatsApp o SMS)": "Your phone (WhatsApp or text)",
+  // ----- Segunda crítica de diseño -----
+  "Llega 5 minutos antes de tu cita. Si no puedes venir, cancela o cambia la fecha desde el enlace de tu cita.": "Please arrive 5 minutes early. If you can't make it, cancel or change the date from your appointment link.",
+  "Sin coste. Duración aproximada: {d}.": "No cost. Approximate duration: {d}.",
+  "El resto se paga en el negocio. Duración aproximada: {d}.": "The rest is paid at the business. Approximate duration: {d}.",
+  "Con el código de tu país (+1 en EE. UU. y Canadá). El negocio te escribirá aquí si hace falta.": "Include your country code (+1 in the US and Canada). The business will contact you here if needed.",
+  "Tu correo (opcional)": "Your email (optional)",
+  "Siguiente hora libre": "Next available time",
+  "Elegida": "Selected",
+  "Al pagar el depósito aceptas": "By paying the deposit, you accept",
+  "Al confirmar aceptas": "By confirming, you accept",
+  "las condiciones del negocio": "the business's conditions",
+  "Si alguien cancela, el negocio te avisa por WhatsApp o SMS.": "If someone cancels, the business will let you know by WhatsApp or text.",
 }

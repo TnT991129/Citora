@@ -12,7 +12,7 @@ export function LangSwitch({ onImage, className = '' }: { onImage?: boolean; cla
       aria-label={next === 'en' ? 'Switch to English' : 'Cambiar a español'}
       title={next === 'en' ? 'English' : 'Español'}
       className={`flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-xs font-extrabold tracking-wide transition ${
-        onImage ? 'bg-white/15 text-white backdrop-blur hover:bg-white/25' : 'text-slate-600 hover:bg-slate-100'
+        onImage ? 'bg-black/25 text-white backdrop-blur hover:bg-black/35' : 'text-slate-600 hover:bg-slate-100'
       } ${className}`}
     >
       {next.toUpperCase()}

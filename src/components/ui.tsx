@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../lib/i18n'
 import { lockScroll } from '../lib/scrollLock'
@@ -75,14 +75,26 @@ export function PageLoader({ text = t('Cargando…') }: { text?: string }) {
   )
 }
 
+/** Campo con su etiqueta. La pista y el error van fuera de la etiqueta (así no forman parte del nombre
+    del campo) y se enlazan con aria-describedby cuando el campo es un input, select o textarea */
 export function Field({ label, hint, children, error }: { label: string; hint?: ReactNode; children: ReactNode; error?: string | null }) {
+  const id = useId()
+  const hintId = hint ? `${id}-pista` : undefined
+  const errId = error ? `${id}-error` : undefined
+  const describedBy = [errId, hintId].filter(Boolean).join(' ') || undefined
+  const native = isValidElement(children) && typeof children.type === 'string' && ['input', 'select', 'textarea'].includes(children.type)
+  const child = native && describedBy
+    ? cloneElement(children as ReactElement<{ 'aria-describedby'?: string }>, { 'aria-describedby': describedBy })
+    : children
   return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-      {error && <span className="mt-1 block text-xs font-medium text-red-600">{error}</span>}
-    </label>
+    <div className="block">
+      <label className="block">
+        <span className="label">{label}</span>
+        {child}
+      </label>
+      {error && <span id={errId} className="mt-1 block text-xs font-medium text-red-600">{error}</span>}
+      {hint && <span id={hintId} className="mt-1 block text-xs text-slate-500">{hint}</span>}
+    </div>
   )
 }
 

@@ -225,3 +225,12 @@ export function displayPhone(raw: string): string {
   if (d.length === 10) return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`
   return raw.trim()
 }
+
+/** Condiciones que pone Citora a cada negocio nuevo (ver create_business en schema.sql). Mientras el
+    dueño no las cambie, se muestran traducidas: un cliente en inglés no lee un texto en español */
+export const DEFAULT_POLICY = 'Llega 5 minutos antes de tu cita. Si no puedes venir, cancela o cambia la fecha desde el enlace de tu cita.'
+
+export function policyText(p: string | null | undefined): string {
+  const v = (p || '').trim()
+  return v === DEFAULT_POLICY ? t(DEFAULT_POLICY) : v
+}

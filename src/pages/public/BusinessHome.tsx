@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { InstallReminder } from '../../components/InstallReminder'
 import { Tour, useTour } from '../../components/Tour'
 import { LinkButton, Modal, PageLoader, StatusBadge, WhatsAppIcon } from '../../components/ui'
-import { cupRate, dateKey, duration, money, price, timeOf, WEEKDAYS, WEEKDAYS_SHORT, weekdayOf, dayTitle } from '../../lib/format'
+import { cupRate, dateKey, duration, money, policyText, price, timeOf, WEEKDAYS, WEEKDAYS_SHORT, weekdayOf, dayTitle } from '../../lib/format'
 import { hasOptions } from '../../lib/serviceOptions'
 import { savedBookings, type SavedBooking } from '../../lib/storage'
 import { waLink } from '../../lib/whatsapp'
@@ -29,6 +29,17 @@ export default function BusinessHome() {
   const tour = useTour('client', { auto: false })
   // Servicio abierto en el panel de detalle (fotos y descripción)
   const [shown, setShown] = useState<PublicService | null>(null)
+  // La barra de "Reservar" de abajo solo aparece cuando el botón de la portada ya no se ve (así no hay
+  // dos botones iguales a la vez)
+  const heroBook = useRef<HTMLAnchorElement>(null)
+  const [heroVisible, setHeroVisible] = useState(true)
+  useEffect(() => {
+    const el = heroBook.current
+    if (!el || typeof IntersectionObserver === 'undefined') return setHeroVisible(false)
+    const io = new IntersectionObserver(([e]) => setHeroVisible(e.isIntersecting))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [business?.slug])
 
   useEffect(() => {
     if (business?.accepting) track('visita', { page: 'negocio', slug: business.slug })
@@ -61,7 +72,8 @@ export default function BusinessHome() {
   const book = (serviceId?: string) => clientPath(business.slug, serviceId ? `reservar?s=${serviceId}` : 'reservar')
   const wa = business.whatsapp ? waLink(business.whatsapp, t('Hola, tengo una pregunta sobre {name}.', { name: business.name })) : null
   const bookLabel = look.book_label || t('Reservar cita')
-  const from = main.length > 0 && showPrices ? money(minPrice, currency) : null
+  // "Desde $0" no dice nada (y choca con los servicios que dicen "Gratis"): solo con precio
+  const from = main.length > 0 && showPrices && minPrice > 0 ? money(minPrice, currency) : null
   const mapsUrl = look.maps_url || (business.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}` : null)
 
   return (
@@ -73,13 +85,13 @@ export default function BusinessHome() {
         actions={
           <div className="flex flex-wrap items-center justify-center gap-2">
             {main.length > 0 && (
-              <Link to={book()} className="inline-flex items-center gap-2 rounded-btn bg-[#fff] px-5 py-3 font-bold text-[#0f172a] shadow-lg shadow-black/10 transition active:scale-[0.98]">
+              <Link ref={heroBook} to={book()} className="inline-flex items-center gap-2 rounded-btn bg-[#fff] px-5 py-3 font-bold text-[#0f172a] shadow-lg shadow-black/10 transition active:scale-[0.98]">
                 <Ico name="calendar" /> {bookLabel}
               </Link>
             )}
             {wa && (
-              <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-btn bg-black/25 px-4 py-3 font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-black/35">
-                <WhatsAppIcon className="h-5 w-5" /> WhatsApp
+              <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={t('Escribir por WhatsApp')} title="WhatsApp" className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-black/25 text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-black/35">
+                <WhatsAppIcon className="h-5 w-5" />
               </a>
             )}
             {look.maps_url && (
@@ -105,7 +117,7 @@ export default function BusinessHome() {
         <MyBookings slug={business.slug} tz={tz} />
 
         <section>
-          <SectionTitle eyebrow={t('Lo que hacemos')} title={t('Servicios')} />
+          <SectionTitle title={t('Servicios')} />
           {main.length === 0 ? (
             <div className="card text-slate-500">{t('Pronto publicaremos nuestros servicios.')}</div>
           ) : (
@@ -144,7 +156,7 @@ export default function BusinessHome() {
 
         {team.length > 0 && main.length > 0 && (
           <section>
-            <SectionTitle eyebrow={t('Quién te atiende')} title={t('Nuestro equipo')} />
+            <SectionTitle title={t('Nuestro equipo')} />
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {team.map((s) => (
                 <Link
@@ -174,7 +186,7 @@ export default function BusinessHome() {
 
         {(showHours || business.address) && (
           <section className="card">
-            <SectionTitle eyebrow={t('Visítanos')} title={t('Dónde y cuándo')} inCard />
+            <SectionTitle title={t('Dónde y cuándo')} inCard />
             {business.address && (
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand"><Ico name="pin" /></span>
@@ -201,12 +213,12 @@ export default function BusinessHome() {
                       <div
                         key={w}
                         className={`flex flex-col items-center rounded-xl py-2.5 text-xs font-semibold ${
-                          isToday ? 'bg-brand text-white shadow-md shadow-brand/25' : on ? 'bg-brand/10 text-brand' : 'bg-slate-100 text-slate-400'
+                          isToday ? 'bg-brand text-white shadow-md shadow-brand/25' : on ? 'bg-brand/10 text-brand' : 'bg-slate-100 text-slate-500'
                         }`}
                         title={`${WEEKDAYS[w]}: ${on ? t('abierto') : t('cerrado')}`}
                       >
-                        <span className={on ? '' : 'line-through'}>{WEEKDAYS_SHORT[w]}</span>
-                        {isToday && <span className="mt-0.5 text-[10px] font-medium opacity-90">{t('Hoy')}</span>}
+                        <span>{WEEKDAYS_SHORT[w]}</span>
+                        {isToday && <span className="mt-0.5 text-xs font-medium">{t('Hoy')}</span>}
                       </div>
                     )
                   })}
@@ -225,8 +237,8 @@ export default function BusinessHome() {
 
         {business.policies && (
           <section className="card">
-            <SectionTitle eyebrow={t('Importante')} title={t('Antes de tu cita')} inCard />
-            <p className="whitespace-pre-line text-slate-700">{business.policies}</p>
+            <SectionTitle title={t('Antes de tu cita')} inCard />
+            <p className="whitespace-pre-line text-slate-700">{policyText(business.policies)}</p>
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
               <Ico name="refresh" className="mt-0.5 h-4 w-4 shrink-0" />
               {t('Puedes cancelar tu cita hasta {c} h antes, o cambiar el día o la hora hasta {r} h antes, desde el enlace que recibes al reservar.', { c: business.cancel_notice_hours, r: business.reschedule_notice_hours })}
@@ -247,10 +259,10 @@ export default function BusinessHome() {
         </section>
         <div className="space-y-1 text-center">
           {/* Lo mismo que el panel lateral del ordenador, para que en el móvil también se sepa */}
-          <p className="mx-auto flex max-w-sm items-start justify-center gap-2 text-sm text-slate-600 lg:hidden">
+          {!business.policies && <p className="mx-auto flex max-w-sm items-start justify-center gap-2 text-sm text-slate-600 lg:hidden">
             <Ico name="check" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             {t('Sin cuenta ni contraseña. Puedes cambiar o cancelar tu cita desde el enlace que recibes al reservar.')}
-          </p>
+          </p>}
           <button onClick={tour.relaunch} className="mx-auto flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-slate-700 underline underline-offset-4 hover:text-slate-900">
             <Ico name="help" className="h-4 w-4" /> {t('¿Cómo reservar? Ver guía rápida')}
           </button>
@@ -262,8 +274,7 @@ export default function BusinessHome() {
         <aside className="hidden lg:sticky lg:top-6 lg:block">
           <div className="card space-y-4 shadow-xl shadow-slate-900/5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">{t('Reserva online')}</p>
-              <p className="mt-1 text-lg font-extrabold leading-tight">{business.name}</p>
+              <p className="text-lg font-extrabold leading-tight">{business.name}</p>
             </div>
             {from && (
               <p className="text-sm text-slate-500">
@@ -302,15 +313,16 @@ export default function BusinessHome() {
       </div>
 
       {main.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 [transform:translateZ(0)] backdrop-blur safe-bottom lg:hidden">
+        <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur transition-transform duration-300 safe-bottom lg:hidden ${heroVisible ? 'pointer-events-none translate-y-full' : 'translate-y-0'}`} aria-hidden={heroVisible}>
           <div className="mx-auto flex max-w-xl items-center gap-3">
-            {showPrices && (
+            {from && (
               <div className="shrink-0 leading-tight">
                 <p className="text-xs text-slate-500">{t('Desde')}</p>
-                <p className="font-extrabold">{money(minPrice, currency)}</p>
+                <p className="font-extrabold">{from}</p>
               </div>
             )}
             <Link
+              tabIndex={heroVisible ? -1 : undefined}
               to={book()}
               className="flex flex-1 items-center justify-center gap-2 rounded-btn bg-brand bg-btn-grad py-3.5 text-lg font-bold text-white shadow-lg shadow-brand/30 active:scale-[0.98]"
             >
@@ -383,10 +395,10 @@ function Highlights({ rating, from, days, count }: { rating: PublicBusiness['rat
   )
 }
 
-function SectionTitle({ eyebrow, title, inCard }: { eyebrow: string; title: string; inCard?: boolean }) {
+/** Título de sección: solo el título (sin rótulo en mayúsculas encima, que es pura plantilla) */
+function SectionTitle({ title, inCard }: { title: string; inCard?: boolean }) {
   return (
     <div className={inCard ? 'mb-4' : 'mb-3 px-1'}>
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">{eyebrow}</p>
       <h2 className="text-xl font-extrabold tracking-tight">{title}</h2>
     </div>
   )
@@ -605,7 +617,7 @@ function Gallery({ photos }: { photos: GalleryPhoto[] }) {
 
   return (
     <section>
-      <SectionTitle eyebrow={t('Galería')} title={t('Nuestros trabajos')} />
+      <SectionTitle title={t('Nuestros trabajos')} />
       {/* Mosaico: la primera foto más grande */}
       <div className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
         {photos.map((p, i) => (
@@ -648,7 +660,7 @@ function Reviews({ reviews, rating, tz }: { reviews: PublicReview[]; rating: Non
   const shown = all ? reviews : reviews.slice(0, 3)
   return (
     <section id="opiniones" className="scroll-mt-4">
-      <SectionTitle eyebrow={t('Opiniones')} title={t('Lo que dicen nuestros clientes')} />
+      <SectionTitle title={t('Lo que dicen nuestros clientes')} />
       <div className="card mb-2.5 flex items-center gap-4">
         <p className="text-5xl font-extrabold tracking-tight">{Number(rating.avg).toFixed(1)}</p>
         <div>

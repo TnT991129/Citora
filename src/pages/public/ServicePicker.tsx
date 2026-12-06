@@ -1,4 +1,5 @@
 import { HelpTip } from '../../components/HelpTip'
+import { TypeIcon } from '../../components/TypeIcon'
 import { duration, price } from '../../lib/format'
 import { hasOptions, pickedOptions, toggleOption, type OptionChoice } from '../../lib/serviceOptions'
 import { groupServices, type OwnerInfo, type ServiceGroup } from '../../lib/staff'
@@ -6,7 +7,7 @@ import type { PublicService, PublicStaff } from '../../lib/types'
 import { t } from '../../lib/i18n'
 
 /** Servicios principales (al menos uno) y, debajo, los complementos opcionales */
-export function ServicePicker({ services, selected, onChange, choice, onChoice, currency, rate, team = [], owner }: {
+export function ServicePicker({ services, selected, onChange, choice, onChoice, currency, rate, team = [], owner, kind }: {
   services: PublicService[]
   selected: string[]
   onChange: (ids: string[]) => void
@@ -19,6 +20,8 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
   team?: PublicStaff[]
   /** El dueño, que también atiende (sus servicios salen con su nombre y su especialidad) */
   owner?: OwnerInfo
+  /** Tipo de negocio: su icono sale en los servicios sin foto */
+  kind?: string
 }) {
   const main = services.filter((s) => !s.is_extra)
   const groups = groupServices(main, team, owner)
@@ -42,8 +45,8 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
             {s.photo_url ? (
               <img src={s.photo_url} alt="" loading="lazy" className="h-full w-full rounded-2xl bg-slate-100 object-cover" />
             ) : (
-              <span className="flex h-full w-full items-center justify-center rounded-2xl bg-brand/10 text-xl font-extrabold text-brand" aria-hidden>
-                {s.name.trim().charAt(0).toUpperCase() || '·'}
+              <span className="flex h-full w-full items-center justify-center rounded-2xl bg-brand/10 text-brand" aria-hidden>
+                <TypeIcon kind={kind} className={s.is_extra ? 'h-6 w-6' : 'h-8 w-8'} />
               </span>
             )}
             <span className={`absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full ring-2 ring-white transition ${on ? 'scale-100 bg-brand text-[#fff]' : 'scale-0'}`} aria-hidden>
@@ -73,7 +76,7 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
                     type="button"
                     onClick={() => onChoice(toggleOption(s, choice, o.id))}
                     aria-pressed={active}
-                    className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition ${active ? 'bg-brand text-white ring-brand' : 'bg-white text-slate-700 ring-slate-300 hover:ring-brand'}`}
+                    className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${active ? 'bg-brand text-white ring-brand' : 'bg-white text-slate-700 ring-slate-300 hover:ring-brand'}`}
                   >
                     {s.multi_options && active ? '✓ ' : ''}{o.name} · {price(o.price, currency, rate)}
                   </button>

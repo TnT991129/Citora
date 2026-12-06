@@ -12,7 +12,7 @@ export function ThemeToggle({ onImage, className = '' }: { onImage?: boolean; cl
       aria-label={dark ? t('Cambiar a modo claro') : t('Cambiar a modo oscuro')}
       title={dark ? t('Modo claro') : t('Modo oscuro')}
       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${
-        onImage ? 'bg-white/15 text-white hover:bg-white/25' : 'text-slate-600 hover:bg-slate-100'
+        onImage ? 'bg-black/25 text-white hover:bg-black/35' : 'text-slate-600 hover:bg-slate-100'
       } ${className}`}
     >
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

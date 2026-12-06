@@ -16,10 +16,12 @@ interface CalendarProps {
   available?: Map<string, string> | null
   /** Primer día de la semana: 1 = lunes (Cuba, España), 0 = domingo (Estados Unidos y casi toda América) */
   weekStart?: 0 | 1
+  /** Los días llenos se pueden tocar (para apuntarse a la lista de espera). Si no, quedan bloqueados */
+  fullTappable?: boolean
 }
 
 /** Calendario mensual. Bloquea días pasados, cerrados y fuera del rango. */
-export function Calendar({ today, maxDays, isOpen, value, onChange, available, weekStart = 1 }: CalendarProps) {
+export function Calendar({ today, maxDays, isOpen, value, onChange, available, weekStart = 1, fullTappable = true }: CalendarProps) {
   const last = addDays(today, maxDays)
   const [month, setMonth] = useState(() => (value || today).slice(0, 7))
 
@@ -48,7 +50,7 @@ export function Calendar({ today, maxDays, isOpen, value, onChange, available, w
           type="button"
           disabled={!canPrev}
           onClick={() => setMonth(prevMonth)}
-          className="rounded-full p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+          className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 disabled:opacity-30"
           aria-label={t('Mes anterior')}
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 6l-6 6 6 6" /></svg>
@@ -58,7 +60,7 @@ export function Calendar({ today, maxDays, isOpen, value, onChange, available, w
           type="button"
           disabled={!canNext}
           onClick={() => setMonth(nextMonth)}
-          className="rounded-full p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+          className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 disabled:opacity-30"
           aria-label={t('Mes siguiente')}
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 6l6 6-6 6" /></svg>
@@ -72,11 +74,12 @@ export function Calendar({ today, maxDays, isOpen, value, onChange, available, w
       <div className="grid grid-cols-7 gap-1">
         {days.map((d, i) => {
           if (!d) return <div key={`e${i}`} />
-          const disabled = d < today || d > last || !isOpen(d)
+          const unavailable = d < today || d > last || !isOpen(d)
           const selected = d === value
           // Solo se sabe si está lleno cuando llegó la disponibilidad (available)
-          const full = !disabled && !!available && !available.has(d)
-          const free = !disabled && !!available?.has(d)
+          const full = !unavailable && !!available && !available.has(d)
+          const free = !unavailable && !!available?.has(d)
+          const disabled = unavailable || (full && !fullTappable)
           const isToday = d === today
           return (
             <button
@@ -90,16 +93,16 @@ export function Calendar({ today, maxDays, isOpen, value, onChange, available, w
               className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-semibold transition sm:aspect-auto sm:h-12 ${
                 selected
                   ? 'bg-brand text-white shadow'
-                  : disabled
-                    ? 'text-slate-400 line-through decoration-slate-300'
+                  : unavailable
+                    ? 'text-slate-400' /* pasado o cerrado: tenue, sin tachar (menos ruido) */
                     : full
-                      ? 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 hover:ring-slate-300'
-                      : 'bg-white text-slate-800 ring-1 ring-slate-200 hover:ring-brand'
+                      ? 'bg-slate-100 text-slate-500 hover:bg-slate-200/70'
+                      : 'bg-white text-slate-900 ring-1 ring-slate-300 hover:ring-brand'
               }`}
             >
               <span className={isToday && !selected ? 'underline decoration-2 underline-offset-4' : ''}>{Number(d.slice(8))}</span>
               {free && <span className={`absolute bottom-1.5 h-1 w-1 rounded-full ${selected ? 'bg-[#fff]' : 'bg-brand'}`} aria-hidden />}
-              {full && !selected && <span className="absolute bottom-0.5 text-[10px] font-medium leading-none text-slate-500" aria-hidden>{t('Lleno')}</span>}
+              {full && !selected && <span className="absolute bottom-0.5 text-[11px] font-semibold leading-none text-slate-600" aria-hidden>{t('Lleno')}</span>}
             </button>
           )
         })}

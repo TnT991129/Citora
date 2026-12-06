@@ -339,6 +339,7 @@ function EditBooking({ booking, onClose, onDone }: {
               rate={cupRate(biz)}
               team={team}
               owner={ownerInfo(biz)}
+              kind={biz.business_type}
             />
           </div>
           {team.length > 0 && who !== 'dueno' && eligibleTeam.length >= 2 && (

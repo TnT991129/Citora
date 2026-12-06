@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, SlotPicker } from '../../components/Calendar'
 import { Alert, Button, Field, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { addDays, cupRate, displayPhone, duration, money, price, shortDate, time12, weekdayOf, weekStartFor, zonedToIso, dayTitle } from '../../lib/format'
+import { addDays, cupRate, displayPhone, policyText, duration, money, price, shortDate, time12, weekdayOf, weekStartFor, zonedToIso, dayTitle } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
 import { track } from '../../lib/analytics'
@@ -50,6 +50,9 @@ export default function BookingFlow() {
   // Errores de cada campo de "Tus datos", junto al campo (y el foco va al primero que falla)
   const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string; email?: string }>({})
   const slotsRef = useRef<HTMLDivElement>(null)
+  const conditionsRef = useRef<HTMLDetailsElement>(null)
+  // Días con hueco (de DayPicker): con un día lleno se ofrece la siguiente hora libre
+  const [availDays, setAvailDays] = useState<Map<string, string> | null>(null)
   // Al cambiar de paso, el foco va al título: quien usa lector de pantalla oye en qué paso está
   const titleRef = useRef<HTMLHeadingElement>(null)
   const firstRender = useRef(true)
@@ -280,7 +283,7 @@ export default function BookingFlow() {
 
         {cur === 'servicio' && (
           <div className="mt-4 space-y-4">
-            <ServicePicker services={services} selected={selected} onChange={changeServices} choice={choice} onChoice={setChoice} currency={currency} rate={rate} team={team} owner={ownerInfo(business)} />
+            <ServicePicker services={services} selected={selected} onChange={changeServices} choice={choice} onChoice={setChoice} currency={currency} rate={rate} team={team} owner={ownerInfo(business)} kind={business.business_type} />
             {hasModule(business.plan, 'descuentos') && chosen.length > 0 && (
               <CouponBox slug={business.slug} serviceIds={selected} options={optionsFor(selected, choice)} applied={coupon} onApplied={setCoupon} />
             )}
@@ -308,6 +311,14 @@ export default function BookingFlow() {
 
         {cur === 'fecha' && (
           <div className="mt-4 space-y-5">
+            {/* Lo elegido, a la vista: de la duración dependen las horas que salen */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-2 ring-1 ring-slate-200">
+              <p className="min-w-0 text-sm text-slate-700">
+                <span className="font-semibold text-slate-900">{chosen.map((s) => s.name).join(' + ')}</span>
+                {minutes > 0 && <span> · {duration(minutes)}</span>}
+              </p>
+              <EditButton onClick={() => go(steps.indexOf('servicio'))} label={t('Cambiar servicios')} />
+            </div>
             {team.length > 0 && (
               <div className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
                 <Initial name={withTeam ? person?.name || '?' : ownerName} any={withTeam && !person} />
@@ -327,6 +338,9 @@ export default function BookingFlow() {
               staff={person?.id ?? null}
               serviceIds={chosenIds}
               weekStart={weekStartFor(business.timezone)}
+              onAvailable={setAvailDays}
+              time={time}
+              fullTappable={hasModule(business.plan, 'espera')}
               value={date}
               onChange={(d, slot) => {
                 setDate(d)
@@ -347,7 +361,20 @@ export default function BookingFlow() {
                   onChange={setTime}
                   staff={person?.id ?? null}
                   serviceIds={chosenIds}
-                  whenFull={hasModule(business.plan, 'espera') ? <WaitlistForm slug={business.slug} date={date} name={name} phone={phone} /> : null}
+                  whenFull={(() => {
+                    // Día lleno: la siguiente hora libre a un toque (y, si hay, la lista de espera)
+                    const next = availDays ? [...availDays.entries()].filter(([d]) => d > date).sort(([a], [b]) => a.localeCompare(b))[0] : null
+                    return (
+                      <>
+                        {next && (
+                          <Button block variant="secondary" onClick={() => { setDate(next[0]); setTime(next[1]); setError(null) }}>
+                            {t('Siguiente hora libre')}: {shortDate(next[0])} · {time12(next[1])}
+                          </Button>
+                        )}
+                        {hasModule(business.plan, 'espera') && <WaitlistForm slug={business.slug} date={date} name={name} phone={phone} />}
+                      </>
+                    )
+                  })()}
                 />
               </div>
             )}
@@ -360,12 +387,12 @@ export default function BookingFlow() {
               <input id="reserva-name" className="input" autoComplete="name" value={name} maxLength={80} aria-invalid={!!fieldErr.name}
                 onChange={(e) => { setName(e.target.value); setFieldErr((f) => ({ ...f, name: undefined })) }} />
             </Field>
-            <Field label={IS_INT ? t('Tu teléfono (WhatsApp o SMS)') : t('Tu teléfono (WhatsApp)')} hint={t('El negocio te escribirá aquí si hace falta.')} error={fieldErr.phone}>
+            <Field label={IS_INT ? t('Tu teléfono (WhatsApp o SMS)') : t('Tu teléfono (WhatsApp)')} hint={IS_INT ? t('Con el código de tu país (+1 en EE. UU. y Canadá). El negocio te escribirá aquí si hace falta.') : t('El negocio te escribirá aquí si hace falta.')} error={fieldErr.phone}>
               <input id="reserva-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} aria-invalid={!!fieldErr.phone}
-                onChange={(e) => { setPhone(e.target.value); setFieldErr((f) => ({ ...f, phone: undefined })) }} placeholder={IS_INT ? '1 305 555 1234' : '53 5555 5555'} />
+                onChange={(e) => { setPhone(e.target.value); setFieldErr((f) => ({ ...f, phone: undefined })) }} placeholder={IS_INT ? '+1 305 555 1234' : '53 5555 5555'} />
             </Field>
             {askEmail && (
-              <Field label={needEmail ? t('Tu correo') : t('Tu correo, para recibir la confirmación')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')} error={fieldErr.email}>
+              <Field label={needEmail ? t('Tu correo') : t('Tu correo (opcional)')} hint={t('Te mandamos la confirmación y un recordatorio el día antes.')} error={fieldErr.email}>
                 <input id="reserva-email" className="input" type="email" inputMode="email" autoComplete="email" value={email} maxLength={120} aria-invalid={!!fieldErr.email}
                   onChange={(e) => { setEmail(e.target.value); setFieldErr((f) => ({ ...f, email: undefined })) }} placeholder="name@email.com" />
               </Field>
@@ -391,6 +418,11 @@ export default function BookingFlow() {
               </div>
 
               <div className="mt-4 border-t border-slate-100 pt-3">
+                {/* "Cambiar" junto a los servicios: es lo que cambia (y no junto al pago o la duración) */}
+                <div className="-mt-1 mb-1 flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold text-slate-600">{chosen.length === 1 ? t('Servicio') : t('Servicios')}</h2>
+                  <EditButton onClick={() => go(steps.indexOf('servicio'))} label={t('Cambiar servicios')} />
+                </div>
                 <ul className="space-y-1.5">
                     {chosen.map((s) => (
                       <li key={s.id} className="flex justify-between gap-3 text-slate-800">
@@ -409,10 +441,13 @@ export default function BookingFlow() {
                   <span className="shrink-0">{t('Total')}</span>
                   <span className="min-w-0 text-right tabular-nums">{price(coupon ? coupon.total : total, currency, rate)}</span>
                 </div>
-                <div className="mt-1 flex items-center justify-between gap-3">
-                  <p className="text-sm text-slate-600">{t('Se paga en el negocio. Duración aproximada: {d}.', { d: duration(minutes) })}</p>
-                  <EditButton onClick={() => go(steps.indexOf('servicio'))} label={t('Cambiar servicios')} />
-                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  {(coupon ? coupon.total : total) <= 0
+                    ? t('Sin coste. Duración aproximada: {d}.', { d: duration(minutes) })
+                    : payFirst
+                      ? t('El resto se paga en el negocio. Duración aproximada: {d}.', { d: duration(minutes) })
+                      : t('Se paga en el negocio. Duración aproximada: {d}.', { d: duration(minutes) })}
+                </p>
               </div>
 
               {(withWhom || business.address) && (
@@ -470,9 +505,10 @@ export default function BookingFlow() {
               </div>
             )}
             {/* Qué pasa después: la duda de todo el que reserva por primera vez */}
-            <section className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200">
-              <h2 className="flex items-center gap-2 font-bold">
-                <CheckIcon />
+            {/* Informativo, no de éxito: la cita aún no está hecha (el verde queda para cuando lo esté) */}
+            <section className="rounded-2xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
+              <h2 className="flex items-center gap-2 font-bold text-slate-900">
+                <InfoIcon />
                 {t('Después de confirmar')}
               </h2>
               <ul className="mt-2 space-y-1.5 pl-7">
@@ -485,12 +521,12 @@ export default function BookingFlow() {
             </section>
 
             {business.policies && (
-              <details className="group rounded-2xl bg-white ring-1 ring-slate-200">
+              <details ref={conditionsRef} id="condiciones" className="group scroll-mt-20 rounded-2xl bg-white ring-1 ring-slate-200">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
                   {t('Ver las condiciones del negocio')}
                   <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-500 transition group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
                 </summary>
-                <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-sm text-slate-700">{business.policies}</p>
+                <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-sm text-slate-700">{policyText(business.policies)}</p>
               </details>
             )}
             {payFirst && (
@@ -514,18 +550,55 @@ export default function BookingFlow() {
 
       </main>
 
+      {/* Ordenador ancho: el resumen de lo elegido, fijo a la derecha del formulario (hay sitio de sobra) */}
+      {chosen.length > 0 && cur !== 'confirmar' && (
+        <aside className="fixed left-[calc(50%+18rem+2rem)] top-24 hidden w-72 xl:block" aria-label={t('Tu cita')}>
+          <div className="card space-y-3 text-sm">
+            <p className="font-bold text-slate-900">{t('Tu cita')}</p>
+            <ul className="space-y-1.5">
+              {chosen.map((s) => (
+                <li key={s.id} className="flex justify-between gap-3 text-slate-700">
+                  <span className="min-w-0 break-words">{s.is_extra ? '+ ' : ''}{s.name}</span>
+                  <span className="shrink-0 tabular-nums">{price(s.price, currency, rate)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-slate-600">{duration(minutes)}{withWhom ? ` · ${t('Con {name}', { name: withWhom })}` : ''}</p>
+            {date && <p className="font-semibold text-slate-900">{dayTitle(date)}{time ? ` · ${time12(time)}` : ''}</p>}
+            <div className="flex justify-between gap-3 border-t border-slate-100 pt-3 font-bold text-slate-900">
+              <span>{t('Total')}</span>
+              <span className="tabular-nums">{price(coupon ? coupon.total : total, currency, rate)}</span>
+            </div>
+          </div>
+        </aside>
+      )}
+
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 [transform:translateZ(0)] backdrop-blur safe-bottom">
         {/* Los avisos, junto al botón: así se ven aunque la lista sea larga */}
         {error && <div className="ui-fade mx-auto mb-2 max-w-xl"><Alert>{error}</Alert></div>}
         {cur === 'confirmar' && (
           <p className="mx-auto mb-2 max-w-xl text-center text-xs text-slate-600">
-            {payFirst ? t('Al pagar el depósito aceptas las condiciones del negocio.') : t('Al confirmar aceptas las condiciones del negocio.')}
+            {payFirst ? t('Al pagar el depósito aceptas') : t('Al confirmar aceptas')}{' '}
+            {business.policies ? (
+              <button
+                type="button"
+                className="font-semibold text-slate-800 underline underline-offset-2"
+                onClick={() => {
+                  const d = conditionsRef.current
+                  if (!d) return
+                  d.open = true
+                  d.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
+              >
+                {t('las condiciones del negocio')}
+              </button>
+            ) : t('las condiciones del negocio')}.
           </p>
         )}
         <div className="mx-auto flex max-w-xl items-center gap-3">
           {step > 0 && <Button variant="secondary" onClick={() => go(step - 1)} disabled={busy}>{t('Atrás')}</Button>}
           {step < last ? (
-            <Button block size="lg" onClick={next} className={missing ? 'opacity-60' : ''}>
+            <Button block size="lg" onClick={next} variant={missing ? 'secondary' : 'primary'}>
               {missing || (cur === 'servicio' ? `${t('Continuar')} · ${price(coupon ? coupon.total : total, currency, rate)}`
                 : cur === 'fecha' && date && time ? `${t('Continuar')} · ${shortDate(date)}, ${time12(time)}` : t('Continuar'))}
             </Button>
@@ -608,7 +681,7 @@ function clearDraft(key: string): void {
 }
 
 /** Calendario con los días llenos marcados y el atajo "Primera hora libre" (ver get_available_days) */
-function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, value, onChange, weekStart }: {
+function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, value, onChange, weekStart, onAvailable, time, fullTappable }: {
   slug: string
   today: string
   maxDays: number
@@ -619,8 +692,17 @@ function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, v
   value: string | null
   onChange: (day: string, slot?: string) => void
   weekStart: 0 | 1
+  /** Días con hueco, para ofrecer la siguiente hora libre cuando un día está lleno */
+  onAvailable?: (m: Map<string, string> | null) => void
+  /** Hora elegida (para marcar el atajo como elegido) */
+  time?: string | null
+  /** Se pueden tocar los días llenos (solo si hay lista de espera) */
+  fullTappable?: boolean
 }) {
   const [available, setAvailable] = useState<Map<string, string> | null>(null)
+  const report = useRef(onAvailable)
+  report.current = onAvailable
+  useEffect(() => report.current?.(available), [available])
   const ids = serviceIds.join(',')
 
   useEffect(() => {
@@ -645,24 +727,36 @@ function DayPicker({ slug, today, maxDays, isOpen, minutes, staff, serviceIds, v
 
   return (
     <div className="space-y-3">
-      {first && value !== first[0] && (
-        <button
-          type="button"
-          onClick={() => onChange(first[0], first[1])}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-slate-200 transition hover:ring-brand"
-        >
-          <span className="min-w-0">
-            <span className="block text-sm text-slate-600">{t('Primera hora libre')}</span>
-            <span className="block font-bold text-slate-900">{shortDate(first[0])} · {time12(first[1])}</span>
-          </span>
-          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
-        </button>
-      )}
+      {first && (() => {
+        // Se queda en su sitio al usarlo (marcado como elegido): la página no salta
+        const picked = value === first[0] && time === first[1]
+        return (
+          <button
+            type="button"
+            onClick={() => onChange(first[0], first[1])}
+            aria-pressed={picked}
+            className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition ${picked ? 'bg-brand/5 ring-2 ring-brand' : 'bg-white ring-slate-200 hover:ring-brand'}`}
+          >
+            <span className="min-w-0">
+              <span className="block text-sm text-slate-600">{t('Primera hora libre')}</span>
+              <span className="block font-bold text-slate-900">{shortDate(first[0])} · {time12(first[1])}</span>
+            </span>
+            {picked ? (
+              <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
+                {t('Elegida')}
+              </span>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+            )}
+          </button>
+        )
+      })()}
       {available && available.size === 0 && (
         <Alert kind="warning">{t('No quedan horas libres en los próximos días. Escribe al negocio por WhatsApp.')}</Alert>
       )}
       <div className="card">
-        <Calendar today={today} maxDays={maxDays} isOpen={isOpen} value={value} onChange={(d) => onChange(d)} available={maxDays <= 62 ? available : null} weekStart={weekStart} />
+        <Calendar today={today} maxDays={maxDays} isOpen={isOpen} value={value} onChange={(d) => onChange(d)} available={maxDays <= 62 ? available : null} weekStart={weekStart} fullTappable={fullTappable} />
       </div>
     </div>
   )
@@ -687,7 +781,7 @@ function EditButton({ onClick, label }: { onClick: () => void; label: string }) 
 const iconProps = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
 const PersonIcon = () => <svg {...iconProps} className="h-5 w-5 shrink-0 text-slate-500"><path d="M20 21a8 8 0 00-16 0M12 13a5 5 0 100-10 5 5 0 000 10z" /></svg>
 const PinIcon = () => <svg {...iconProps} className="mt-0.5 h-5 w-5 shrink-0 text-slate-500"><path d="M12 21s-7-6.1-7-11.5a7 7 0 1114 0C19 14.9 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-const CheckIcon = () => <svg {...iconProps} className="h-5 w-5 shrink-0 text-emerald-700"><circle cx="12" cy="12" r="9" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></svg>
+const InfoIcon = () => <svg {...iconProps} className="h-5 w-5 shrink-0 text-slate-500"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
 
 
 function CouponBox({ slug, serviceIds, options, applied, onApplied }: {
@@ -745,6 +839,14 @@ function CouponBox({ slug, serviceIds, options, applied, onApplied }: {
           aria-label={t('Código de descuento')}
         />
         <Button variant="secondary" onClick={apply} loading={busy}>{t('Aplicar')}</Button>
+        <button
+          type="button"
+          onClick={() => { setOpen(false); setCode('') }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center self-center rounded-full text-slate-500 hover:bg-slate-100"
+          aria-label={t('Cerrar')}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
       </div>
       {error && <Alert>{error}</Alert>}
     </div>
@@ -786,11 +888,17 @@ function WaitlistForm({ slug, date, name: initialName, phone: initialPhone }: { 
     <div className="card space-y-3">
       <div>
         <h3 className="font-bold">{t('Apúntate a la lista de espera')}</h3>
-        <p className="text-sm text-slate-500">{t('Si alguien cancela, el negocio te avisa por WhatsApp.')}</p>
+        <p className="text-sm text-slate-600">{IS_INT ? t('Si alguien cancela, el negocio te avisa por WhatsApp o SMS.') : t('Si alguien cancela, el negocio te avisa por WhatsApp.')}</p>
       </div>
-      <input className="input" placeholder={t('Tu nombre')} autoComplete="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-      <input className="input" placeholder={t('Tu teléfono (WhatsApp)')} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-      <input className="input" placeholder={t('Horario que te viene bien (opcional)')} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+      <Field label={t('Tu nombre')}>
+        <input className="input" autoComplete="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label={IS_INT ? t('Tu teléfono (WhatsApp o SMS)') : t('Tu teléfono (WhatsApp)')}>
+        <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={IS_INT ? '+1 305 555 1234' : '53 5555 5555'} />
+      </Field>
+      <Field label={t('Horario que te viene bien (opcional)')}>
+        <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+      </Field>
       {error && <Alert>{error}</Alert>}
       <Button block variant="secondary" onClick={join} loading={busy}>{t('Avisarme si se libera un hueco')}</Button>
     </div>

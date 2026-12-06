@@ -79,7 +79,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', onClose, onCreat
         <Section n={++n} title={tx('Servicios')} aside={chosen.length > 0 ? duration(minutes) : undefined}>
           {active.length === 0
             ? <p className="text-sm text-slate-500">{tx('Todavía no tienes servicios. La cita durará 1 hora.')}</p>
-            : <ServicePicker services={active} selected={selected} onChange={setSelected} choice={choice} onChoice={setChoice} currency={business.currency} rate={rate} />}
+            : <ServicePicker services={active} selected={selected} onChange={setSelected} choice={choice} onChoice={setChoice} currency={business.currency} rate={rate} kind={business.business_type} />}
           {active.length > 0 && chosen.length === 0 && <p className="text-xs text-slate-500">{tx('Si no eliges ninguno, la cita durará 1 hora.')}</p>}
         </Section>
 
