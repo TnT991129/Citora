@@ -13,6 +13,7 @@ import { PayPalPay } from './PayPalPay'
 import { t } from '../../lib/i18n'
 import { REFUND_DAYS, SUPPORT_EMAIL } from '../../lib/legal'
 import { monthsDiscount, monthsTotal } from '../../lib/plans'
+import { approx, visitorCurrency } from '../../lib/fx'
 
 interface PaymentInfo {
   card_number: string
@@ -30,6 +31,8 @@ interface PaymentInfo {
   discount_6m?: number
   /** Versión internacional: Client ID de PayPal para los botones de pago (vacío: aún no se puede pagar) */
   paypal_client_id?: string
+  /** Versión internacional: tipos de cambio del día (unidades por 1 USD) para enseñar el precio aproximado */
+  fx?: Record<string, number>
 }
 
 interface PaymentRow {
@@ -98,6 +101,11 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   // Moneda de la mensualidad: CUP en Cuba, USD en la versión internacional (citora-app.com)
   const cur = info.currency || 'CUP'
   const intl = cur === 'USD'
+  // Internacional: «12,99 USD» (y no «$12,99», que en México o Colombia parece en pesos) y, al lado,
+  // el aproximado en la moneda del negocio o, si cobra en USD, en la del país desde el que mira
+  const fmt = (n: number) => (intl ? money(n, 'USD', false) : money(n, cur))
+  const localCur = intl ? (business.currency && business.currency !== 'USD' ? business.currency : visitorCurrency()) : null
+  const local = (n: number) => (intl ? approx(n, localCur, info.fx) : null)
   const priceOf = (k: PaidPlan) => Number(k === 'ultra' ? info.ultra : k === 'inicio' ? info.inicio ?? info.basico : info.basico)
   const price = priceOf(plan)
   // Con descuento si paga varios meses de una vez (el mismo cálculo que hace la base de datos)
@@ -266,7 +274,8 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
                     {on && <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}
                   </span>
                 </span>
-                <span className="mt-3 block"><span className="text-2xl font-extrabold">{money(priceOf(k), cur)}</span><span className="text-sm text-slate-500"> {t('/mes')}</span></span>
+                <span className="mt-3 block"><span className="text-2xl font-extrabold">{fmt(priceOf(k))}</span><span className="text-sm text-slate-500"> {t('/mes')}</span></span>
+                {local(priceOf(k)) && <span className="block text-sm text-slate-500">{t('unos {v} al mes', { v: local(priceOf(k)) })}</span>}
                 <span className="mt-2 block text-sm text-slate-600">
                   {k === 'ultra' ? (
                     <>{intl ? t('✓ Todo lo de Pro') : t('✓ Todo lo de Solo')}<br />{t('✓ Tu equipo: cada persona con sus servicios, su horario y su enlace')}</>
@@ -318,11 +327,14 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
           ))}
         </div>
         <p className="text-lg">
-          {t('Total a pagar:')}{' '}<b>{money(amount, cur)}</b>
-          {discount > 0 && <span className="ml-2 text-sm text-slate-400 line-through">{money(fullAmount, cur)}</span>}
+          {t('Total a pagar:')}{' '}<b>{fmt(amount)}</b>
+          {discount > 0 && <span className="ml-2 text-sm text-slate-400 line-through">{fmt(fullAmount)}</span>}
         </p>
+        {local(amount) && (
+          <p className="text-sm text-slate-500">{t('Unos {v} en tu moneda. Se cobra en USD: PayPal te enseña el cambio exacto antes de confirmar.', { v: local(amount) })}</p>
+        )}
         {discount > 0 && (
-          <p className="text-sm font-semibold text-emerald-700">{t('Ahorras {amount} por pagar {n} meses de una vez.', { amount: money(Math.round((fullAmount - amount) * 100) / 100, cur), n: months })}</p>
+          <p className="text-sm font-semibold text-emerald-700">{t('Ahorras {amount} por pagar {n} meses de una vez.', { amount: fmt(Math.round((fullAmount - amount) * 100) / 100), n: months })}</p>
         )}
         {discount === 0 && Number(info.discount_3m) > 0 && (
           <p className="text-sm text-slate-500">{t('Paga 3 meses o más de una vez y ahorra un {n} %.', { n: info.discount_3m })}</p>
@@ -332,7 +344,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
       {intl ? (
         // Versión internacional: pago automático, sin capturas ni esperas
         <section className="card space-y-3">
-          <h2 className="font-bold">{t('3. Paga')}{' '}{money(amount, cur)}</h2>
+          <h2 className="font-bold">{t('3. Paga')}{' '}{fmt(amount)}</h2>
           <p className="text-sm text-slate-500">{t('Con PayPal o con tarjeta, sin necesidad de cuenta. Tu app se activa al momento.')}</p>
           {info.paypal_client_id ? (
             <>

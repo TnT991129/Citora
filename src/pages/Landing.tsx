@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { track } from '../lib/analytics'
 import { setBrandColor } from '../lib/brand'
 import { money } from '../lib/format'
+import { approx, visitorCurrency } from '../lib/fx'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS } from '../lib/plans'
 import { supabase } from '../lib/supabase'
 import { IS_INT, MARKET } from '../lib/market'
@@ -60,6 +61,8 @@ const FAQ = [
 
 /** Moneda de la mensualidad en esta versión: CUP (Cuba) o USD (internacional) */
 const PAY = IS_INT ? 'USD' : 'CUP'
+/** La mensualidad escrita sin dudas: «12,99 USD» (con «$12,99» un mexicano o un colombiano pensaría en pesos) */
+const pay = (n: number) => money(n, PAY, false)
 
 export default function Landing() {
   const [prices, setPrices] = useState<Prices>({ basico: DEFAULT_PRICE, plus: DEFAULT_PRICE, ultra: DEFAULT_TEAM_PRICE, trial_days: 5 })
@@ -123,7 +126,7 @@ export default function Landing() {
         <Features />
         <LitLine />
         <Calculator price={price} trial={trial} />
-        <Pricing price={price} basicPrice={prices.int_inicio ?? 7.99} teamPrice={IS_INT ? prices.int_ultra ?? 22.99 : prices.ultra || DEFAULT_TEAM_PRICE} trial={trial} />
+        <Pricing price={price} basicPrice={prices.int_inicio ?? 7.99} teamPrice={IS_INT ? prices.int_ultra ?? 22.99 : prices.ultra || DEFAULT_TEAM_PRICE} trial={trial} fx={prices.fx} />
         <Faq />
         <FinalCta trial={trial} />
       </main>
@@ -608,7 +611,7 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
             <p className="font-semibold text-[#8a2a10]">{tx('Pierdes cada mes, más o menos')}</p>
             <p className="lp-h lp-num mt-1 text-6xl text-[#b8360f] sm:text-7xl" aria-live="polite"><span key={`${lost}-${avg}`} className="lp-bump">{money(shownLoss, PAY)}</span></p>
             <p className="mt-5 text-lg text-[#5c1d0b]">
-              {tx('Citora cuesta')} <b>{money(price, PAY)} {tx('al mes')}</b>{tx(': se paga sola con')}{' '}
+              {tx('Citora cuesta')} <b>{pay(price)} {tx('al mes')}</b>{tx(': se paga sola con')}{' '}
               <b>{paysWith === 1 ? tx('una sola cita') : tx('{paysWith} citas', { paysWith })}</b> {tx('que antes se te escapaban.')}
             </p>
             <Link to="/crear" className="lp-cta mt-7 inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-2xl px-7 text-lg font-bold">
@@ -623,7 +626,10 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
 }
 
 /* ---- 9. Precio ---- */
-function Pricing({ price, teamPrice, basicPrice, trial }: { price: number; teamPrice: number; basicPrice: number; trial: number }) {
+function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; teamPrice: number; basicPrice: number; trial: number; fx?: Record<string, number> }) {
+  // Precio aproximado en la moneda de quien mira (solo internacional; se cobra en USD)
+  const [localCur] = useState(() => (IS_INT ? visitorCurrency() : null))
+  const local = (n: number) => (IS_INT ? approx(n, localCur, fx) : null)
   const team = [tx('Tu equipo: cada persona con sus servicios y su horario'), tx('Tus clientes eligen con quién reservar'), tx('Cada persona con su enlace: su agenda y sus números'), tx('Repartes los servicios del salón entre tu equipo'), tx('Tú lo ves todo desde tu panel')]
   const plans = IS_INT ? [
     { key: 'inicio', name: PLANS.inicio.name, who: tx('Para empezar'), price: basicPrice, highlight: false,
@@ -649,9 +655,10 @@ function Pricing({ price, teamPrice, basicPrice, trial }: { price: number; teamP
         {p.highlight && <span className="rounded-full bg-[#f0532e] px-3 py-1 text-xs font-extrabold text-slate-900">{tx('Recomendado')}</span>}
       </div>
       <p className={`mt-1 text-sm ${p.highlight ? 'text-slate-300' : 'text-slate-600'}`}>{p.who}</p>
-      <p className="lp-h lp-num mt-6 text-5xl">{money(p.price, PAY)}</p>
+      <p className="lp-h lp-num mt-6 text-5xl">{pay(p.price)}</p>
+      {local(p.price) && <p className={`mt-1 text-sm font-semibold ${p.highlight ? 'text-slate-300' : 'text-slate-600'}`}>{tx('unos {v} al mes', { v: local(p.price) })}</p>}
       <p className={`mt-1 text-sm ${p.highlight ? 'text-slate-300' : 'text-slate-600'}`}>
-        {tx('al mes · unos')} <b className={p.highlight ? 'text-white' : 'text-slate-900'}>{money(IS_INT ? Math.round((p.price / 30) * 100) / 100 : Math.round(p.price / 30), PAY)} {tx('al día')}</b>
+        {tx('al mes · unos')} <b className={p.highlight ? 'text-white' : 'text-slate-900'}>{pay(IS_INT ? Math.round((p.price / 30) * 100) / 100 : Math.round(p.price / 30))} {tx('al día')}</b>
       </p>
       <ul className="mt-7 grid flex-1 content-start gap-3 text-sm">
         {p.items.map((name) => (
@@ -685,6 +692,13 @@ function Pricing({ price, teamPrice, basicPrice, trial }: { price: number; teamP
           <p className="mt-6 text-sm text-slate-600">
             {tx('Sin tarjeta · Sin permanencia · Al acabar la prueba eliges el plan que te va mejor')} · {IS_INT ? tx('Pagas con PayPal o con tarjeta') : tx('Pagas por Transfermóvil o EnZona')}
           </p>
+          {local(price) && (
+            <p className="mt-2 text-xs text-slate-500">
+              {tx('Los precios en {cur} son aproximados, con el cambio del día de', { cur: localCur })}{' '}
+              <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">ExchangeRate-API</a>.{' '}
+              {tx('Se cobra en USD: PayPal te enseña el cambio exacto antes de pagar.')}
+            </p>
+          )}
         </div>
       </div>
     </section>

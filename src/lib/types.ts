@@ -552,4 +552,6 @@ export interface Prices {
   /** Descuento (%) por pagar 3 o más meses y 6 o más meses */
   discount_3m?: number
   discount_6m?: number
+  /** Versión internacional: tipos de cambio del día (unidades por 1 USD), para el precio aproximado */
+  fx?: Record<string, number>
 }

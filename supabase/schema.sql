@@ -709,6 +709,19 @@ alter table public.appointments add column if not exists deposit_hold_until time
 alter table public.platform_settings add column if not exists email_function_url text;
 update public.platform_settings set email_function_url = replace(push_function_url, '/notify-push', '/send-email')
   where id = 1 and email_function_url is null and push_function_url like '%/notify-push';
+
+-- Tipos de cambio (versión internacional): cuántas unidades de cada moneda vale 1 USD, para enseñar el
+-- precio aproximado en la moneda del visitante («12,99 USD · unos 245 MXN»). Se cobra siempre en USD.
+-- Los actualiza una vez al día la función fx-rates (ver _fx_refresh); solo se enseñan si son de la última semana.
+create table if not exists public.fx_rates (
+  currency text primary key check (currency ~ '^[A-Z]{3}$'),
+  per_usd numeric(18, 6) not null check (per_usd > 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.fx_rates enable row level security;
+alter table public.platform_settings add column if not exists fx_function_url text;
+update public.platform_settings set fx_function_url = replace(push_function_url, '/notify-push', '/fx-rates')
+  where id = 1 and fx_function_url is null and push_function_url like '%/notify-push';
 alter table public.online_orders enable row level security;
 
 -- Horario propio de un profesional (si no tiene ninguna fila aquí, usa el horario del negocio:
@@ -2060,6 +2073,13 @@ begin
   end if;
   -- Una vez al día (8:45 UTC ≈ 4:45 en Cuba): borra las pruebas que terminaron hace más de 5 días sin pagar
   perform cron.schedule('citora-borrar-pruebas-vencidas', '45 8 * * *', $cron$select public._purge_expired_trials();$cron$);
+  if exists (select 1 from cron.job where jobname = 'citora-cambio-moneda') then
+    perform cron.unschedule('citora-cambio-moneda');
+  end if;
+  -- Una vez al día (7:25 UTC): tipos de cambio para los precios aproximados de la versión internacional
+  perform cron.schedule('citora-cambio-moneda', '25 7 * * *', $cron$select public._fx_refresh();$cron$);
+  -- Y una vez ahora, al aplicar el esquema, para no esperar al día siguiente (no lanza error nunca)
+  perform public._fx_refresh();
 exception when others then
   null;
 end;
@@ -2069,13 +2089,58 @@ $$;
 -- 5. FUNCIONES PÚBLICAS (para la web de reservas, sin sesión)
 -- ---------------------------------------------------------------------
 
+-- Tipos de cambio de la última semana ({"MXN": 18.9, ...}); más viejos no se enseñan
+create or replace function public._fx_recent()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(currency, per_usd), '{}'::jsonb)
+    from fx_rates where updated_at > now() - interval '7 days';
+$$;
+
 create or replace function public.get_public_prices()
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'basico', price_basico, 'plus', price_plus, 'ultra', price_ultra, 'trial_days', trial_days,
     'discount_3m', discount_3m, 'discount_6m', discount_6m,
-    'int_inicio', price_int_inicio, 'int_basico', price_int_basico, 'int_ultra', price_int_ultra)
+    'int_inicio', price_int_inicio, 'int_basico', price_int_basico, 'int_ultra', price_int_ultra,
+    'fx', public._fx_recent())
   from platform_settings where id = 1;
+$$;
+
+-- Guarda los tipos de cambio que trae la función fx-rates ({"MXN": 18.9, ...}). Ignora lo que no sea un
+-- código de moneda con un número positivo. Devuelve cuántos guardó. Solo la llama el servidor.
+create or replace function public.fx_save(p_rates jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  n int;
+begin
+  insert into fx_rates (currency, per_usd, updated_at)
+  select upper(key), value::text::numeric, now()
+    from jsonb_each(coalesce(p_rates, '{}'::jsonb))
+   where upper(key) ~ '^[A-Z]{3}$' and jsonb_typeof(value) = 'number' and value::text::numeric > 0
+  on conflict (currency) do update set per_usd = excluded.per_usd, updated_at = now();
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+-- Una vez al día: pide a la función fx-rates que actualice los tipos de cambio. Nunca lanza error.
+create or replace function public._fx_refresh()
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_url text;
+  v_secret text;
+begin
+  select fx_function_url, push_shared_secret into v_url, v_secret from platform_settings where id = 1;
+  if v_url is null or btrim(v_url) = '' then return; end if;
+  perform net.http_post(
+    url := v_url,
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', coalesce(v_secret, '')),
+    timeout_milliseconds := 10000
+  );
+exception when others then
+  null;
+end;
 $$;
 
 -- Datos públicos del negocio para su web
@@ -3680,7 +3745,8 @@ begin
     'basico', case when v_int then price_int_basico else price_basico end,
     'plus', case when v_int then price_int_basico else price_plus end,
     'ultra', case when v_int then price_int_ultra else price_ultra end,
-    'discount_3m', discount_3m, 'discount_6m', discount_6m)
+    'discount_3m', discount_3m, 'discount_6m', discount_6m,
+    'fx', case when v_int then public._fx_recent() else '{}'::jsonb end)
     from platform_settings where id = 1);
 end;
 $$;
@@ -5200,6 +5266,10 @@ revoke execute on function public._release_expired_holds() from public, anon, au
 grant execute on function public.release_booking_hold(text) to anon, authenticated;
 grant execute on function public.deposit_order_target(text, boolean) to service_role;
 grant execute on function public.deposit_paid(text, text, numeric, text) to service_role;
+revoke execute on function public.fx_save(jsonb) from public, anon, authenticated;
+grant execute on function public.fx_save(jsonb) to service_role;
+revoke execute on function public._fx_refresh() from public, anon, authenticated;
+revoke execute on function public._fx_recent() from public, anon, authenticated;
 revoke execute on function public._approve_unmoderated_photos() from anon, authenticated;
 revoke execute on function public._purge_analytics() from anon, authenticated;
 revoke execute on function public._purge_expired_trials() from anon, authenticated;

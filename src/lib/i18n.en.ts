@@ -2291,4 +2291,8 @@ export const EN: Record<string, string> = {
   "Nueva cita: Marta G.": "New appointment: Marta G.",
   "Nueva cita: Yoan P.": "New appointment: Yoan P.",
   "Barba · Hoy · 11:30 a.m.": "Beard · Today · 11:30 AM",
+  "unos {v} al mes": "about {v} a month",
+  "Los precios en {cur} son aproximados, con el cambio del día de": "Prices in {cur} are approximate, using today's exchange rate from",
+  "Se cobra en USD: PayPal te enseña el cambio exacto antes de pagar.": "You're charged in USD: PayPal shows you the exact rate before you pay.",
+  "Unos {v} en tu moneda. Se cobra en USD: PayPal te enseña el cambio exacto antes de confirmar.": "About {v} in your currency. You're charged in USD: PayPal shows you the exact rate before you confirm.",
 }

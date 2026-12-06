@@ -86,6 +86,19 @@ do $$ declare d date := (select v from ctx where k='day')::date; begin
   assert not exists (select 1 from get_available_days('barberia-leo', d - 1, d - 1, 30) where day < current_date), 'nada en el pasado';
 end $$;
 select expect_error($$select * from get_available_days('barberia-leo', current_date, current_date + 90, 30)$$, 'RANGO_INVALIDO');
+-- Tipos de cambio: el visitante no puede guardarlos; los de la última semana salen con los precios
+select expect_error($$select fx_save('{"MXN": 1}'::jsonb)$$, 'permission denied');
+reset role;
+do $$ begin
+  assert fx_save('{"MXN": 18.5, "eur": 0.92, "BAD1": 3, "COP": -1, "ARS": "x"}'::jsonb) = 2, 'solo monedas válidas';
+  assert fx_save('{"MXN": 19.25}'::jsonb) = 1, 'actualiza la que ya estaba';
+  insert into fx_rates values ('GBP', 0.8, now() - interval '9 days');
+end $$;
+set role anon;
+do $$ declare fx jsonb := get_public_prices()->'fx'; begin
+  assert (fx->>'MXN')::numeric = 19.25 and (fx->>'EUR')::numeric = 0.92, 'cambios en los precios públicos';
+  assert not fx ? 'GBP', 'un cambio de hace más de una semana no se enseña';
+end $$;
 -- Cifras de la portada: solo totales, para cualquiera
 do $$ declare s jsonb := get_public_stats(); begin
   assert (s->>'businesses')::int >= 1 and (s->>'bookings')::int >= 1, 'cifras de la portada';
