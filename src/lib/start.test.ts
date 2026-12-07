@@ -28,6 +28,14 @@ describe('qué versión abrir según la dirección', () => {
     expect(startRoute(at('/barberia-leo'), '/')).toEqual({ slug: 'barberia-leo' })
   })
 
+  it('las páginas para buscadores (/app/…) se abren en la internacional, también desde Cuba', () => {
+    expect(startRoute(at('/app/barberias'), '/')).toEqual({ market: 'int' })
+    expect(startRoute(at('/app/barberias'), '/', true)).toEqual({ market: 'int' })
+    expect(startRoute(at('/cu/app/turnos?x=1'), '/')).toEqual({ go: '/app/turnos?x=1' })
+    // "app" está reservado: no puede ser el enlace de un negocio
+    expect(startRoute(at('/app'), '/')).toEqual({ market: 'int' })
+  })
+
   it('a quien está en Cuba la portada lo lleva a /cu/, salvo con ?int', () => {
     expect(startRoute(at('/'), '/', true)).toEqual({ go: '/cu/' })
     expect(startRoute(at('/entrar'), '/', true)).toEqual({ go: '/cu/entrar' })

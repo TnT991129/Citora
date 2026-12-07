@@ -12,7 +12,7 @@
 // Sin import.meta ni nada de la app: se prueba sola (start.test.ts).
 
 /** Primeras partes de la dirección que son páginas de Citora, no el enlace de un negocio */
-const PAGES = new Set(['', 'crear', 'entrar', 'restablecer', 'terminos', 'privacidad', 'reembolsos', 'panel', 'admin', 'assets', 'descargas', 'index.html', '404.html'])
+const PAGES = new Set(['', 'crear', 'entrar', 'restablecer', 'terminos', 'privacidad', 'reembolsos', 'panel', 'admin', 'assets', 'descargas', 'app', 'index.html', '404.html'])
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
@@ -31,6 +31,10 @@ export function startRoute(loc: { pathname: string; search: string; hash: string
 
   // La internacional de antes: ahora en la raíz
   if (first === 'int') return { go: `${siteBase}${rel.slice(4)}${search}${hash}` }
+  // Páginas para buscadores (/app/barberias…): solo existen en la raíz, en la internacional. Se abren
+  // igual desde Cuba (su botón de crear recarga la página y ahí sí se lleva a /cu/crear)
+  if (rel === 'cu/app' || rel.startsWith('cu/app/')) return { go: `${siteBase}${rel.slice(3)}${search}${hash}` }
+  if (first === 'app') return { market: 'int' }
   if (first === 'cu') return { market: 'cu' }
 
   const q = new URLSearchParams(search)

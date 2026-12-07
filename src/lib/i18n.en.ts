@@ -2300,4 +2300,5 @@ export const EN: Record<string, string> = {
   'o por correo': 'or by email',
   'Hola, tengo una pregunta sobre Citora': 'Hi, I have a question about Citora',
   'Legal y contacto': 'Legal & contact',
+  'Citora según tu negocio': 'Citora for your business',
 }

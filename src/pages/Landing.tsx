@@ -19,6 +19,7 @@ import { AgendaClean, BarsArt, ChatChaos, HeroPhone, Ico, NightArt, Phone, Scree
 import { magnet, prefersReducedMotion, spotlight, tilt, unmagnet, untilt, useCountUp, useInView, useReveal, useScrollProgress } from './landing/motion'
 import { SHOWCASE, TESTIMONIALS } from './landing/proof'
 import faqData from './landing/faq.json'
+import topicsData from './landing/topics.json'
 import { TypeIcon } from '../components/TypeIcon'
 import './landing/landing.css'
 import { t as tx } from '../lib/i18n'
@@ -825,6 +826,15 @@ function Footer() {
           </ul>
         </nav>
       </div>
+      {/* Páginas para búsquedas de Google (ver Topic.tsx): en español, solo en la internacional */}
+      {IS_INT && (
+        <nav aria-label={tx('Citora según tu negocio')} className="mx-auto mt-12 max-w-6xl px-4">
+          <p className="font-bold">{tx('Citora según tu negocio')}</p>
+          <ul className="mt-2 flex flex-wrap gap-x-5">
+            {topicsData.topics.map((t) => <li key={t.slug}><a href={`${import.meta.env.BASE_URL}app/${t.slug}`} className={link}>{t.h1}</a></li>)}
+          </ul>
+        </nav>
+      )}
       <div className="mx-auto mt-12 flex max-w-6xl flex-col items-center justify-between gap-2 border-t border-slate-200 px-4 pt-6 text-xs text-slate-600 sm:flex-row">
         <p>© {new Date().getFullYear()} {tx('Citora. Todos los derechos reservados.')}</p>
         <p>{IS_INT ? tx('Hecha para negocios como el tuyo') : tx('Hecha para negocios en Cuba')}</p>
