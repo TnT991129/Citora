@@ -2211,4 +2211,11 @@ do $$ begin
   assert not exists (select 1 from businesses where owner_id = '22222222-2222-2222-2222-222222222222'), 'su negocio se borró';
   assert not exists (select 1 from auth.users where id = '22222222-2222-2222-2222-222222222222'), 'su cuenta se borró';
 end $$;
+-- "No vino" solo lo marca el dueño: ya no hay tarea que lo ponga sola a las citas pasadas sin marcar
+do $$ begin
+  assert to_regprocedure('public._auto_mark_no_shows()') is null, 'la función que marcaba No vino sola ya no existe';
+  if to_regclass('cron.job') is not null then
+    assert not exists (select 1 from cron.job where jobname = 'citora-no-asistio'), 'ni su tarea programada';
+  end if;
+end $$;
 \echo TODAS LAS PRUEBAS PASARON

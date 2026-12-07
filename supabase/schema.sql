@@ -1258,14 +1258,12 @@ begin
 end;
 $$;
 
--- Marca sola "No vino" en las citas que ya pasaron hace rato y el dueño nunca confirmó que el
--- cliente vino (ni la canceló). Así las estadísticas de ausencias no dependen de que el dueño se
--- acuerde de tocar el botón. Se llama una vez por hora (ver tarea programada en la sección 3).
-create or replace function public._auto_mark_no_shows()
-returns void language sql security definer set search_path = public as $$
-  update appointments set status = 'no_asistio'
-  where status in ('pendiente', 'confirmada') and ends_at < now() - interval '3 hours';
-$$;
+-- Antes, una tarea marcaba sola "No vino" las citas pasadas que el dueño no había marcado, y a los
+-- negocios que atienden sin tocar "Completada" les salían como ausencias clientas que sí vinieron.
+-- Ya no: solo el dueño (o su empleado) marca "No vino". Una cita pasada sin marcar cuenta como hecha
+-- (ver _appt_done) y el panel le pide que la marque (src/pages/panel/Today.tsx, "¿Vinieron?").
+-- La tarea programada se quita en la sección 3.
+drop function if exists public._auto_mark_no_shows();
 
 -- Título y texto del aviso de que se acaba la prueba gratis o la mensualidad, según los días que
 -- faltan contados en la zona horaria del negocio: {título, texto}.
@@ -2033,10 +2031,10 @@ begin
   end if;
   -- Cada hora: cada negocio recibe los suyos a las 18:00 de su zona horaria
   perform cron.schedule('citora-recordatorios', '0 * * * *', $cron$select public._send_daily_reminders();$cron$);
+  -- Ya no se marca "No vino" sola (ver más arriba, donde estaba _auto_mark_no_shows)
   if exists (select 1 from cron.job where jobname = 'citora-no-asistio') then
     perform cron.unschedule('citora-no-asistio');
   end if;
-  perform cron.schedule('citora-no-asistio', '0 * * * *', $cron$select public._auto_mark_no_shows();$cron$);
   if exists (select 1 from cron.job where jobname = 'citora-fotos-pendientes') then
     perform cron.unschedule('citora-fotos-pendientes');
   end if;
@@ -5264,7 +5262,6 @@ revoke execute on function public.recurring_expenses_guard() from anon;
 revoke execute on function public._discount_for(uuid, text, numeric, boolean) from anon, authenticated;
 revoke execute on function public._notify_push(uuid, text, uuid, text, text) from anon, authenticated;
 revoke execute on function public._send_daily_reminders() from anon, authenticated;
-revoke execute on function public._auto_mark_no_shows() from anon, authenticated;
 revoke execute on function public._send_expiry_reminders() from anon, authenticated;
 revoke execute on function public._expiry_push_text(text, timestamptz, text, text, timestamptz) from anon, authenticated;
 revoke execute on function public._expiry_push_text_en(text, timestamptz, text, text, timestamptz) from anon, authenticated;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { HelpTip } from '../../components/HelpTip'
 import { Alert, Button, Field, LinkButton, Modal, StatusBadge, WhatsAppIcon } from '../../components/ui'
-import { buildMessage, MESSAGE_LABELS, type MessageKind } from '../../lib/appointments'
+import { buildMessage, isUnmarked, MESSAGE_LABELS, type MessageKind } from '../../lib/appointments'
 import { errorMessage } from '../../lib/errors'
 import { dateKey, duration, money, price, timeOf, dayTitle } from '../../lib/format'
 import { hasPayment, owed, parseAmount, PAY_METHODS, payMethodLabel } from '../../lib/payment'
@@ -12,10 +12,12 @@ import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { t } from '../../lib/i18n'
 
-export function AppointmentModal({ appointment, onClose, onChanged }: {
+export function AppointmentModal({ appointment, onClose, onChanged, complete }: {
   appointment: Appointment
   onClose: () => void
   onChanged: () => void
+  /** Abrir ya con el cobro de "Completada" (botón "Vino" de las citas sin marcar) */
+  complete?: boolean
 }) {
   const { business, status, staff } = usePanel()
   const a = appointment
@@ -27,11 +29,13 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
   const [newDate, setNewDate] = useState(dateKey(a.starts_at, tz))
   const [newTime, setNewTime] = useState(timeOf(a.starts_at, tz))
   // Cobro: 'completar' = se abre al pulsar Completada; 'cambiar' = corregir uno ya apuntado
-  const [charging, setCharging] = useState<'completar' | 'cambiar' | null>(null)
+  const [charging, setCharging] = useState<'completar' | 'cambiar' | null>(complete ? 'completar' : null)
 
   const minutes = (a.appointment_services || []).reduce((s, x) => s + x.duration_min, 0) ||
     Math.round((new Date(a.ends_at).getTime() - new Date(a.starts_at).getTime()) / 60000)
   const canWhatsApp = hasModule(status.effective_plan, 'whatsapp') && a.customer_phone.length >= 8
+  // Ya pasó y no se ha marcado si vino: se pregunta (nunca se marca "No vino" sola)
+  const unmarked = isUnmarked(a)
 
   const setStatus = async (s: AppointmentStatus) => {
     setBusy(s)
@@ -77,10 +81,10 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
             )}
           </div>
           <span className="flex items-center gap-1.5">
-            <StatusBadge status={a.status} />
+            <StatusBadge status={unmarked ? 'sin_marcar' : a.status} />
             <HelpTip
               align="right"
-              text={t('Pendiente: reservada por el cliente, falta confirmar. Confirmada: ya la aceptaste. Completada/No vino: después de la cita. Cancelada: ya no va.')}
+              text={t('Pendiente: reservada por el cliente, falta confirmar. Confirmada: ya la aceptaste. Completada/No vino: después de la cita. Cancelada: ya no va. Si no la marcas, cuenta como que vino.')}
             />
           </span>
         </div>
@@ -115,8 +119,13 @@ export function AppointmentModal({ appointment, onClose, onChanged }: {
         )}
 
         {/* Estado */}
+        {!charging && unmarked && (
+          <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
+            {t('Esta cita ya pasó. ¿Vino {name}? Márcala para que tus cobros y estadísticas estén al día.', { name: a.customer_name.split(' ')[0] })}
+          </p>
+        )}
         {!charging && <div className="grid grid-cols-2 gap-2">
-          {a.status === 'pendiente' && <Button onClick={() => setStatus('confirmada')} loading={busy === 'confirmada'}>{t('Confirmar')}</Button>}
+          {a.status === 'pendiente' && !unmarked && <Button onClick={() => setStatus('confirmada')} loading={busy === 'confirmada'}>{t('Confirmar')}</Button>}
           {(a.status === 'pendiente' || a.status === 'confirmada') && (
             <>
               <Button variant="secondary" onClick={() => setCharging('completar')}>{t('Completada')}</Button>

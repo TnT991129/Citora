@@ -273,6 +273,8 @@ export function StatusBadge({ status }: { status: string }) {
     confirmada: ['Confirmada', 'bg-sky-100 text-sky-800'],
     completada: ['Completada', 'bg-emerald-100 text-emerald-800'],
     no_asistio: ['No asistió', 'bg-slate-200 text-slate-700'],
+    // Solo en el panel: ya pasó y el dueño no ha marcado si vino (ver isUnmarked)
+    sin_marcar: ['¿Vino?', 'bg-amber-100 text-amber-800'],
     cancelada: ['Cancelada', 'bg-red-100 text-red-700'],
     prueba: ['En prueba', 'bg-violet-100 text-violet-800'],
     activo: ['Activo', 'bg-emerald-100 text-emerald-800'],
