@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { setBrandColor } from '../lib/brand'
+import { track } from '../lib/analytics'
 import { supabase } from '../lib/supabase'
 import { SITE_BASE } from '../lib/market'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
@@ -56,7 +57,7 @@ export default function TopicPage() {
     setMeta('description', topic.description)
     // El texto es en español aunque la visita sea en inglés
     document.documentElement.lang = 'es'
-    // Sin track(): las visitas se guardan con un tipo de página fijo en la base de datos, y aquí no se toca
+    track('visita', { page: `app/${topic.slug}` })
     supabase.rpc('get_public_prices').then(({ data }) => {
       const d = data as { trial_days?: number } | null
       if (d?.trial_days) setTrial(d.trial_days)

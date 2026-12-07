@@ -5,7 +5,9 @@ import { detectSource, isBot } from './visitor'
 import { supabase, supabaseConfigured } from './supabase'
 
 type EventName = 'visita' | 'crear_paso' | 'negocio_creado' | 'reserva_hecha' | 'paso_saltado'
-type Page = 'portada' | 'crear' | 'entrar' | 'negocio' | 'reservar'
+/** app/<tema>: páginas para buscadores (Topic.tsx). La base de datos guarda hasta 30 letras; el panel de
+ *  administración todavía no las enseña, pero quedan guardadas */
+type Page = 'portada' | 'crear' | 'entrar' | 'negocio' | 'reservar' | `app/${string}`
 
 const VISITOR = 'citora:visitante'
 const SESSION = 'citora:sesion'
