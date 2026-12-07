@@ -1,0 +1,267 @@
+// Después de "vite build": prepara dist/ para buscadores y asistentes de IA, y para GitHub Pages.
+//
+// GitHub Pages no sabe que /terminos o /barberia-leo son páginas de la app: lo que no existe como
+// archivo lo sirve desde 404.html, con código 404, y Google no indexa esas páginas. Aquí:
+//   1. Cada página pública (crear, términos, privacidad…) tiene su propio index.html: responde 200,
+//      con su título, su descripción y su URL canónica.
+//   2. La portada (/ y /cu/) lleva dentro de <div id="root"> un resumen en HTML (qué es, funciones,
+//      precios y preguntas), para quien no ejecuta JavaScript: la mayoría de rastreadores de IA y la
+//      primera pasada de Google. React lo sustituye al arrancar y, con JavaScript, ni se llega a ver.
+//   3. JSON-LD (Organization, SoftwareApplication con precios y FAQPage), robots.txt, sitemap.xml y llms.txt.
+// La web de cada negocio (/<slug>) sigue saliendo de 404.html: sus enlaces funcionan igual, pero no
+// se indexan. Las preguntas salen de src/pages/landing/faq.json, las mismas que enseña la portada.
+// Los precios se piden a la base de datos al compilar; sin conexión, se publica sin precios.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+const SITE = 'https://citora-app.com'
+const DIST = 'dist'
+const SUPPORT_EMAIL = 'businesscitora@gmail.com' // = src/lib/legal.ts
+const faq = JSON.parse(readFileSync('src/pages/landing/faq.json', 'utf8'))
+// El index.html que deja vite build. Si este paso ya se ejecutó, ese está guardado en 404.html (abajo)
+let template = readFileSync(join(DIST, 'index.html'), 'utf8')
+if (template.includes('rel="canonical"')) template = readFileSync(join(DIST, '404.html'), 'utf8')
+const today = new Date().toISOString().slice(0, 10)
+
+/* ---------- Datos ---------- */
+
+async function fetchPrices() {
+  const clean = (v) => (v || '').trim().replace(/^["']|["']$/g, '')
+  const url = clean(process.env.VITE_SUPABASE_URL).replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
+  const key = clean(process.env.VITE_SUPABASE_ANON_KEY)
+  if (!url || !key) return null
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/get_public_prices`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(8000),
+    })
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
+const prices = await fetchPrices()
+const trial = prices?.trial_days ?? 5
+
+const usd = (n) => `${Number(n).toFixed(2).replace('.', ',')} USD`
+const cup = (n) => `${Math.round(Number(n)).toLocaleString('es-ES')} CUP`
+
+/** Planes de cada versión: [nombre, precio al mes (número), moneda, descripción] (= planInfo en src/lib/plans.ts) */
+function plans(market) {
+  if (!prices) return []
+  return market === 'cu'
+    ? [
+        ['Citora Solo', prices.basico, 'CUP', 'Para quien atiende solo: todo incluido, menos el equipo.'],
+        ['Citora Equipo', prices.ultra, 'CUP', 'Para salones con varias personas: todo, más tu equipo con sus servicios y su agenda.'],
+      ]
+    : [
+        ['Citora Básico', prices.int_inicio, 'USD', 'Para empezar: tu web de reservas, tu agenda y tus clientes.'],
+        ['Citora Pro', prices.int_basico, 'USD', 'Para quien atiende solo y quiere todo: galería, opiniones, cobros, cupones, recordatorios y tu web sin la marca de Citora.'],
+        ['Citora Equipo', prices.int_ultra, 'USD', 'Para salones con varias personas: todo, más tu equipo con sus servicios y su agenda.'],
+      ].filter((p) => p[1] != null)
+}
+
+const faqFor = (market) => faq.order.map((k) => faq[market][k] ?? faq.common[k])
+
+const FEATURES = [
+  ['Tu agenda, siempre al día', 'Las reservas entran solas en tu calendario. Confirmas con un toque y ves tu día de un vistazo.'],
+  ['Recordatorios automáticos', 'El día antes, tus clientes reciben el aviso de su cita. Menos ausencias.'],
+  ['Sabes cuánto ganas', 'Ingresos, gastos y tus servicios estrella, sin sumar a mano.'],
+  ['Reservas a cualquier hora', 'Tu web no cierra: tus clientes reservan de noche, en fin de semana o mientras atiendes.'],
+  ['Opiniones y galería', 'Tus mejores fotos y lo que dicen tus clientes, en tu propia web.'],
+  ['Tu equipo', 'Cada profesional con su agenda, sus servicios y su propio enlace. El cliente elige con quién.'],
+  ['Cupones y bonos', 'Promociones y paquetes de sesiones para que vuelvan más seguido.'],
+  ['Tu web con tu marca', 'Tu logo, tus colores y tu enlace propio. Tus clientes reservan en tu web, no en la de otro.'],
+]
+const STEPS = [
+  ['Crea tu app en 5 minutos', 'Eliges tu tipo de negocio y te damos los servicios, precios y horarios ya puestos. Solo ajustas lo tuyo: nombre, colores y logo. Sin saber nada de tecnología.'],
+  ['Comparte tu enlace', 'Ponlo en tu estado de WhatsApp, en tu Instagram o mándalo por mensaje. Tus clientes reservan desde ahí, sin instalar nada y sin crearse una cuenta.'],
+  ['Las reservas llegan solas', 'Te avisa el móvil con cada cita nueva. Ves tu día de un vistazo, confirmas con un toque y Citora le recuerda la cita al cliente para que no falte.'],
+]
+const KINDS = 'barberías, peluquerías, uñas, cejas y pestañas, spa y masajes, maquillaje, tatuajes y consultas'
+
+/* ---------- HTML ---------- */
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const list = (items) => items.map(([h, p]) => `<li><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join('')
+
+/** El resumen de la portada que ven quienes no ejecutan JavaScript */
+function staticLanding(market) {
+  const base = market === 'cu' ? '/cu/' : '/'
+  const priced = plans(market)
+  const money = (n, cur) => (cur === 'CUP' ? cup(n) : usd(n))
+  const pricing = priced.length
+    ? `<ul>${priced.map(([n, p, cur, d]) => `<li><strong>${esc(n)}: ${money(p, cur)} al mes.</strong> ${esc(d)}</li>`).join('')}</ul>`
+    : ''
+  const pay = market === 'cu' ? 'Se paga por Transfermóvil o EnZona.' : 'Se paga en USD con PayPal o con tarjeta.'
+  return `<div class="seo-static">
+<header><a href="${base}">Citora</a> · <a href="${base}crear">Crear mi app gratis</a> · <a href="${base}entrar">Entrar a mi panel</a></header>
+<main>
+<h1>La app de reservas de tu negocio${market === 'cu' ? ' en Cuba' : ''}</h1>
+<p>Tu negocio tiene su propia app de reservas: tus clientes eligen servicio, día y hora desde un enlace, y a ti se te enciende el móvil con cada cita. Para ${KINDS}. ${trial} días gratis, sin tarjeta, lista en 5 minutos.</p>
+<h2>Cómo funciona</h2><ol>${list(STEPS)}</ol>
+<h2>Todo lo que tu negocio necesita, en un solo sitio</h2><ul>${list(FEATURES)}</ul>
+<h2>Precio</h2><p>Pruébalo ${trial} días gratis con todo, equipo incluido. Sin permanencia. ${pay}</p>${pricing}
+<h2>Preguntas frecuentes</h2>${faqFor(market).map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
+</main>
+<footer><p>Contacto: <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> · <a href="${base}terminos">Términos de uso</a> · <a href="${base}privacidad">Privacidad</a>${market === 'cu' ? '' : ` · <a href="${base}reembolsos">Reembolsos</a>`}</p></footer>
+</div>`
+}
+
+function jsonLd(market) {
+  const url = market === 'cu' ? `${SITE}/cu/` : `${SITE}/`
+  const org = {
+    '@type': 'Organization',
+    '@id': `${SITE}/#organizacion`,
+    name: 'Citora',
+    url: `${SITE}/`,
+    logo: `${SITE}/favicon.svg`,
+    email: SUPPORT_EMAIL,
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: SUPPORT_EMAIL, availableLanguage: ['es', 'en'] },
+  }
+  const priced = plans(market)
+  const app = {
+    '@type': 'SoftwareApplication',
+    name: 'Citora',
+    url,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web, Android, iOS',
+    inLanguage: market === 'cu' ? 'es' : ['es', 'en'],
+    description: 'App de reservas y agenda online para barberías, peluquerías, salones de uñas, spas y cualquier negocio que trabaje con citas.',
+    publisher: { '@id': org['@id'] },
+    ...(priced.length && {
+      offers: priced.map(([name, price, cur]) => ({ '@type': 'Offer', name, price: Number(price).toFixed(2), priceCurrency: cur, url: `${url}crear` })),
+    }),
+  }
+  const faqPage = {
+    '@type': 'FAQPage',
+    mainEntity: faqFor(market).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  }
+  const data = { '@context': 'https://schema.org', '@graph': [org, app, faqPage] }
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
+}
+
+/** Una página: el index.html de la app con su título, descripción, canónica y extras */
+function page({ path, title, description, noindex = false, landing = null }) {
+  let html = template
+  const set = (re, value) => {
+    if (!re.test(html)) throw new Error(`seo.mjs: no encuentro ${re} en index.html`)
+    html = html.replace(re, value)
+  }
+  set(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  set(/(<meta name="description" content=")[^"]*(")/, `$1${esc(description)}$2`)
+  set(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
+  set(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(description)}$2`)
+  const head = [
+    `<link rel="canonical" href="${SITE}${path}" />`,
+    `<meta property="og:url" content="${SITE}${path}" />`,
+    noindex ? '<meta name="robots" content="noindex" />' : '',
+    landing ? jsonLd(landing) : '',
+  ].filter(Boolean)
+  html = html.replace('</head>', `    ${head.join('\n    ')}\n  </head>`)
+  if (landing) html = html.replace('<div id="root"></div>', `<div id="root">${staticLanding(landing)}</div>`)
+  const file = join(DIST, path, 'index.html')
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, html)
+}
+
+/* ---------- Páginas ---------- */
+
+const DESC = {
+  int: 'Crea la app de reservas de tu negocio en 5 minutos: agenda online, recordatorios por WhatsApp, cobros y tu propia web. Para barberías, salones, uñas y spas. Prueba gratis.',
+  cu: 'Crea la app de reservas de tu negocio en Cuba en 5 minutos: agenda online, recordatorios por WhatsApp y tu propia web. Pagas en CUP por Transfermóvil o EnZona. Prueba gratis.',
+}
+const sitemap = []
+for (const market of ['int', 'cu']) {
+  const base = market === 'cu' ? '/cu/' : '/'
+  const pages = [
+    { path: base, title: market === 'cu' ? 'Citora · La app de reservas de tu negocio en Cuba' : 'Citora · La app de reservas de tu negocio', description: DESC[market], landing: market, prio: '1.0' },
+    { path: `${base}crear/`, title: 'Crear mi app · Citora', description: `Crea gratis la app de reservas de tu negocio: eliges tu tipo de negocio, ajustas servicios y horarios, y compartes tu enlace. ${trial} días gratis, sin tarjeta.`, prio: '0.8' },
+    { path: `${base}terminos/`, title: 'Términos de uso · Citora', description: 'Términos de uso de Citora, la app de reservas para negocios.', prio: '0.3' },
+    { path: `${base}privacidad/`, title: 'Privacidad · Citora', description: 'Política de privacidad de Citora: qué datos se guardan, para qué y cómo protegerlos.', prio: '0.3' },
+    ...(market === 'int' ? [{ path: '/reembolsos/', title: 'Reembolsos · Citora', description: 'Política de reembolsos de Citora: cuándo y cómo se devuelve un pago.', prio: '0.3' }] : []),
+    { path: `${base}entrar/`, title: 'Entrar · Citora', description: 'Entra al panel de tu negocio en Citora.', noindex: true },
+    { path: `${base}restablecer/`, title: 'Nueva contraseña · Citora', description: 'Elige una contraseña nueva para tu cuenta de Citora.', noindex: true },
+  ]
+  for (const p of pages) {
+    page(p)
+    if (!p.noindex) sitemap.push(`  <url><loc>${SITE}${p.path}</loc><lastmod>${today}</lastmod><priority>${p.prio}</priority></url>`)
+  }
+}
+// Enlaces de antes a /int/: abren la internacional (canónica: la raíz). 404.html: el HTML de siempre, sin resumen.
+page({ path: '/int/', title: 'Citora · La app de reservas de tu negocio', description: DESC.int, noindex: true })
+writeFileSync(join(DIST, '404.html'), template)
+
+/* ---------- robots.txt, sitemap.xml y llms.txt ---------- */
+
+writeFileSync(
+  join(DIST, 'robots.txt'),
+  `# Citora. Se permite a todos los buscadores y asistentes de IA leer las páginas públicas.
+# Se excluyen los paneles y los enlaces privados de citas y del equipo (llevan un código personal).
+# Entrar y Nueva contraseña no se excluyen aquí: llevan noindex, y para verlo hay que poder leerlas.
+User-agent: *
+Allow: /
+Disallow: /panel$
+Disallow: /panel/
+Disallow: /admin$
+Disallow: /admin/
+Disallow: /*/panel-admin
+Disallow: /*/equipo/
+Disallow: /*/cita/
+Disallow: /*/client/cita/
+Disallow: /*/mis-citas
+Disallow: /*/client/mis-citas
+
+Sitemap: ${SITE}/sitemap.xml
+`,
+)
+
+writeFileSync(
+  join(DIST, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.join('\n')}\n</urlset>\n`,
+)
+
+const llmsPlans = (market) =>
+  plans(market)
+    .map(([n, p, cur, d]) => `- ${n}: ${cur === 'CUP' ? cup(p) : usd(p)} al mes. ${d}`)
+    .join('\n')
+writeFileSync(
+  join(DIST, 'llms.txt'),
+  `# Citora
+
+> Citora es una app de reservas y agenda online para negocios que trabajan con citas: ${KINDS}. Cada negocio crea en 5 minutos su propia web de reservas con su nombre, colores y logo; sus clientes reservan desde un enlace, sin instalar nada ni crear cuenta, y el dueño recibe cada cita en el móvil. Disponible en español e inglés, con una versión para Cuba.
+
+## Qué incluye
+
+${FEATURES.map(([h, p]) => `- ${h}: ${p}`).join('\n')}
+
+## Precios
+
+Prueba gratis de ${trial} días con todo incluido, sin tarjeta y sin permanencia.${prices ? ` Precios al ${today}:` : ''}
+
+Versión internacional (${SITE}/), en USD con PayPal o tarjeta:
+${llmsPlans('int') || `- Ver ${SITE}/#precio`}
+
+Versión de Cuba (${SITE}/cu/), en CUP por Transfermóvil o EnZona:
+${llmsPlans('cu') || `- Ver ${SITE}/cu/#precio`}
+
+## Preguntas frecuentes
+
+${faqFor('int').map(([q, a]) => `### ${q}\n${a}`).join('\n\n')}
+
+## Enlaces
+
+- [Portada](${SITE}/)
+- [Crear mi app](${SITE}/crear/)
+- [Versión de Cuba](${SITE}/cu/)
+- [Términos de uso](${SITE}/terminos/)
+- [Privacidad](${SITE}/privacidad/)
+- [Reembolsos](${SITE}/reembolsos/)
+- Contacto: ${SUPPORT_EMAIL}
+`,
+)
+
+console.log(`seo.mjs: ${sitemap.length} páginas en el sitemap, ${prices ? 'con' : 'SIN'} precios; 404.html, robots.txt y llms.txt listos`)

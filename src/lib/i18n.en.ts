@@ -2295,4 +2295,5 @@ export const EN: Record<string, string> = {
   "Los precios en {cur} son aproximados, con el cambio del día de": "Prices in {cur} are approximate, using today's exchange rate from",
   "Se cobra en USD: PayPal te enseña el cambio exacto antes de pagar.": "You're charged in USD: PayPal shows you the exact rate before you pay.",
   "Unos {v} en tu moneda. Se cobra en USD: PayPal te enseña el cambio exacto antes de confirmar.": "About {v} in your currency. You're charged in USD: PayPal shows you the exact rate before you confirm.",
+  'Saltar al contenido': 'Skip to content',
 }

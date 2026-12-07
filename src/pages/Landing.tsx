@@ -17,6 +17,7 @@ import type { Prices } from '../lib/types'
 import { AgendaClean, BarsArt, ChatChaos, HeroPhone, Ico, NightArt, Phone, ScreenAgenda, ScreenCreate, ScreenShare, StarsArt } from './landing/Demos'
 import { magnet, prefersReducedMotion, spotlight, tilt, unmagnet, untilt, useCountUp, useInView, useReveal, useScrollProgress } from './landing/motion'
 import { SHOWCASE, TESTIMONIALS } from './landing/proof'
+import faqData from './landing/faq.json'
 import { TypeIcon } from '../components/TypeIcon'
 import './landing/landing.css'
 import { t as tx } from '../lib/i18n'
@@ -45,19 +46,13 @@ const STEPS = [
   { title: tx('Las reservas llegan solas'), text: tx('Te avisa el móvil con cada cita nueva. Ves tu día de un vistazo, confirmas con un toque y Citora le recuerda la cita al cliente para que no falte.'), screen: () => <ScreenAgenda /> },
 ]
 
-const FAQ = [
-  [tx('¿Necesito saber de tecnología?'), tx('No. Al crear tu app te damos servicios, precios y horarios de ejemplo para tu tipo de negocio, y en el panel tienes un recorrido guiado y ayudas en cada pantalla.')],
-  [tx('¿Mis clientes tienen que instalar algo?'), tx('No. Reservan desde un enlace, en el navegador de su teléfono, sin cuenta ni contraseña. Si quieren, la añaden a su pantalla de inicio como una app.')],
-  [tx('¿Y si mis clientes prefieren escribirme por WhatsApp?'), tx('Pueden seguir haciéndolo: tu web tiene un botón directo a tu WhatsApp. La diferencia es que la mayoría ya no te escribirá para preguntar si tienes hueco: lo verán ellos mismos.')],
-  IS_INT
-    ? [tx('¿Qué diferencia hay entre Básico, Pro y Equipo?'), tx('Básico trae lo esencial: tu web de reservas, tu agenda, tus clientes y los mensajes de WhatsApp. Pro añade recordatorios, opiniones, galería, cobros y estadísticas, cupones, lista de espera y tu web sin la marca de Citora. Equipo trae todo lo de Pro, más las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace. Puedes cambiar de plan cuando quieras.')]
-    : [tx('¿Qué diferencia hay entre Solo y Equipo?'), tx('Los dos traen todo: reservas, recordatorios, clientes, cobros, cupones, galería y opiniones. Equipo añade a las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace para ver su agenda, y tus clientes eligen con quién reservar.')],
-  [tx('¿Qué pasa cuando acaba la prueba gratis?'), tx('Eliges el plan que te va mejor, pagas el mes y sigues igual, con todo lo que ya tenías. Si no pagas, tu web deja de aceptar reservas, y a los 5 días tu app se borra.')],
-  [tx('¿Cómo pago la mensualidad?'), IS_INT ? tx('Con PayPal o con tarjeta, desde tu panel. Tu app se activa al momento.') : tx('Por transferencia (Transfermóvil o EnZona). Subes la captura del comprobante desde tu panel y se activa enseguida.')],
-  [tx('¿Puedo cancelar cuando quiera?'), tx('Sí. No hay permanencia ni letra pequeña: pagas mes a mes y lo dejas cuando quieras. Si ya pagaste alguna vez, tus datos se quedan guardados por si vuelves.')],
-  [tx('¿Funciona con mala conexión?'), tx('Sí. Está hecha para gastar pocos datos y funciona bien con datos móviles normales.')],
-  [tx('¿Mis datos están seguros?'), tx('Sí. Cada negocio solo ve su propia información, protegida a nivel de base de datos, y nunca se comparte con otros negocios.')],
-]
+// Las preguntas viven en landing/faq.json: de ahí salen también el HTML para buscadores y el JSON-LD (scripts/seo.mjs)
+const FAQ: [string, string][] = faqData.order.map((k) => {
+  const own: Record<string, string[]> = IS_INT ? faqData.int : faqData.cu
+  const common: Record<string, string[]> = faqData.common
+  const [q, a] = own[k] ?? common[k]
+  return [tx(q), tx(a)]
+})
 
 /** Moneda de la mensualidad en esta versión: CUP (Cuba) o USD (internacional) */
 const PAY = IS_INT ? 'USD' : 'CUP'
@@ -116,8 +111,9 @@ export default function Landing() {
 
   return (
     <div ref={revealRef} className="lp min-h-dvh">
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-slate-900 focus:px-4 focus:py-3 focus:font-bold focus:text-white">{tx('Saltar al contenido')}</a>
       <Header scrolled={scrolled} active={active} />
-      <main>
+      <main id="contenido" tabIndex={-1} className="outline-none">
         <Hero trial={trial} />
         <Kinds />
         <Proof stats={showStats ? stats : null} />
