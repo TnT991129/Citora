@@ -1,0 +1,21 @@
+{
+  "_": "Preguntas de la portada, en español (la portada las pasa por t()). Las lee también scripts/seo.mjs al compilar, para el HTML que ven los buscadores y el JSON-LD FAQPage: cambiarlas aquí las cambia en los dos sitios. Cada una es [pregunta, respuesta]; 'int' y 'cu' van solo en su versión, en el lugar de su clave en 'order'.",
+  "order": ["tecnologia", "instalar", "whatsapp", "planes", "prueba", "pago", "cancelar", "conexion", "datos"],
+  "common": {
+    "tecnologia": ["¿Necesito saber de tecnología?", "No. Al crear tu app te damos servicios, precios y horarios de ejemplo para tu tipo de negocio, y en el panel tienes un recorrido guiado y ayudas en cada pantalla."],
+    "instalar": ["¿Mis clientes tienen que instalar algo?", "No. Reservan desde un enlace, en el navegador de su teléfono, sin cuenta ni contraseña. Si quieren, la añaden a su pantalla de inicio como una app."],
+    "whatsapp": ["¿Y si mis clientes prefieren escribirme por WhatsApp?", "Pueden seguir haciéndolo: tu web tiene un botón directo a tu WhatsApp. La diferencia es que la mayoría ya no te escribirá para preguntar si tienes hueco: lo verán ellos mismos."],
+    "prueba": ["¿Qué pasa cuando acaba la prueba gratis?", "Eliges el plan que te va mejor, pagas el mes y sigues igual, con todo lo que ya tenías. Si no pagas, tu web deja de aceptar reservas, y a los 5 días tu app se borra."],
+    "cancelar": ["¿Puedo cancelar cuando quiera?", "Sí. No hay permanencia ni letra pequeña: pagas mes a mes y lo dejas cuando quieras. Si ya pagaste alguna vez, tus datos se quedan guardados por si vuelves."],
+    "conexion": ["¿Funciona con mala conexión?", "Sí. Está hecha para gastar pocos datos y funciona bien con datos móviles normales."],
+    "datos": ["¿Mis datos están seguros?", "Sí. Cada negocio solo ve su propia información, protegida a nivel de base de datos, y nunca se comparte con otros negocios."]
+  },
+  "int": {
+    "planes": ["¿Qué diferencia hay entre Básico, Pro y Equipo?", "Básico trae lo esencial: tu web de reservas, tu agenda, tus clientes y los mensajes de WhatsApp. Pro añade recordatorios, opiniones, galería, cobros y estadísticas, cupones, lista de espera y tu web sin la marca de Citora. Equipo trae todo lo de Pro, más las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace. Puedes cambiar de plan cuando quieras."],
+    "pago": ["¿Cómo pago la mensualidad?", "Con PayPal o con tarjeta, desde tu panel. Tu app se activa al momento."]
+  },
+  "cu": {
+    "planes": ["¿Qué diferencia hay entre Solo y Equipo?", "Los dos traen todo: reservas, recordatorios, clientes, cobros, cupones, galería y opiniones. Equipo añade a las personas que trabajan contigo: cada una con sus servicios, su horario y su propio enlace para ver su agenda, y tus clientes eligen con quién reservar."],
+    "pago": ["¿Cómo pago la mensualidad?", "Por transferencia (Transfermóvil o EnZona). Subes la captura del comprobante desde tu panel y se activa enseguida."]
+  }
+}

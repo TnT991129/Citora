@@ -36,6 +36,11 @@ describe('traducción al inglés', () => {
     const missing = [...keys()].filter((k) => !(k in EN))
     expect(missing).toEqual([])
   })
+  it('las preguntas de la portada (landing/faq.json) tienen su traducción', () => {
+    const faq = JSON.parse(readFileSync(join(__dirname, '../pages/landing/faq.json'), 'utf8'))
+    const texts = [faq.common, faq.int, faq.cu].flatMap((g: Record<string, string[]>) => Object.values(g).flat())
+    expect(texts.filter((k) => !(k in EN))).toEqual([])
+  })
   it('las traducciones conservan los mismos {datos}', () => {
     const vars = (s: string) => (s.match(/\{\w+\}/g) || []).sort().join(',')
     const wrong = Object.entries(EN).filter(([es, en]) => vars(es) !== vars(en)).map(([es]) => es)
