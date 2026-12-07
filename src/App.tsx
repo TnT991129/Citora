@@ -18,6 +18,7 @@ const BookingPage = lazy(() => import('./pages/public/BookingPage'))
 const MyAppointments = lazy(() => import('./pages/public/MyAppointments'))
 const StaffPortal = lazy(() => import('./pages/public/StaffPortal'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+const Topic = lazy(() => import('./pages/Topic'))
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })))
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })))
 const Refunds = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Refunds })))
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/terminos" element={<Terms />} />
         <Route path="/privacidad" element={<Privacy />} />
         <Route path="/reembolsos" element={<Refunds />} />
+        <Route path="/app/:topic" element={<Topic />} />
         <Route path="/panel/*" element={<Panel />} />
         <Route path="/admin/*" element={<Admin />} />
 

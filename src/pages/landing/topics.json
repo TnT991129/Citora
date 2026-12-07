@@ -1,0 +1,513 @@
+{
+ "_": "Páginas de /app/<slug> para búsquedas de Google (ver src/pages/Topic.tsx y scripts/seo.mjs). Solo en español: van a búsquedas en español. {trial} = días de prueba.",
+ "topics": [
+  {
+   "slug": "agendar-citas",
+   "kind": null,
+   "group": "intencion",
+   "h1": "Aplicación para agendar citas",
+   "title": "Aplicación para agendar citas online · Citora",
+   "description": "Aplicación para agendar citas: tus clientes reservan solos desde un enlace y tú ves tu agenda en el móvil. Recordatorios por WhatsApp. Prueba gratis.",
+   "intro": "Con Citora tu negocio tiene su propia aplicación para agendar citas. Tus clientes eligen servicio, día y hora desde un enlace, sin llamarte ni escribirte, y a ti te llega cada cita al móvil.",
+   "sections": [
+    {
+     "h2": "Deja de agendar citas por WhatsApp",
+     "p": "Cuando las citas se agendan por mensajes, se pierde tiempo preguntando y respondiendo si hay hueco, y es fácil apuntar dos citas a la misma hora. Con Citora tus clientes ven solo los horarios libres y agendan su cita en segundos, a cualquier hora del día."
+    },
+    {
+     "h2": "Tu agenda de citas, siempre al día",
+     "p": "Cada cita entra sola en tu agenda. Ves el día de un vistazo, confirmas con un toque y puedes mover o cancelar una cita cuando lo necesites. Si atiendes con más personas, cada una tiene su propia agenda."
+    },
+    {
+     "h2": "Menos citas perdidas",
+     "p": "El día antes, envías a cada cliente un recordatorio por WhatsApp con un solo toque, y con el plan Pro también le llega un recordatorio por correo automáticamente. Así se olvidan menos de su cita."
+    }
+   ],
+   "points": [
+    "Tus clientes agendan su cita desde un enlace, sin instalar nada ni crear cuenta",
+    "Solo ven los horarios libres: nada de citas dobles",
+    "Recordatorios por WhatsApp con un toque",
+    "Tu web con tu logo, tus colores y tus servicios",
+    "Precios en tu moneda: pesos, soles, dólares o euros",
+    "Funciona en el móvil, también con poca conexión"
+   ],
+   "faq": [
+    [
+     "¿Cuánto cuesta la aplicación para agendar citas?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia: lo dejas cuando quieras."
+    ],
+    [
+     "¿Mis clientes tienen que descargar una aplicación?",
+     "No. Agendan su cita desde el navegador del teléfono, con el enlace que les compartes por WhatsApp o Instagram. Si quieren, pueden añadirla a su pantalla de inicio como una app."
+    ],
+    [
+     "¿Sirve para cualquier tipo de negocio?",
+     "Sirve para cualquier negocio que trabaje con citas: barberías, peluquerías, salones de uñas, cejas y pestañas, spas, maquillaje, tatuajes y consultas."
+    ]
+   ]
+  },
+  {
+   "slug": "turnos",
+   "kind": null,
+   "group": "intencion",
+   "h1": "Aplicación para dar turnos online",
+   "title": "App para dar turnos online · Citora",
+   "description": "App para dar turnos online: tus clientes sacan turno solos desde un enlace, a cualquier hora. Agenda en el celular y recordatorios por WhatsApp. Probala gratis.",
+   "intro": "Con Citora tu negocio tiene su propia app de turnos. Tus clientes sacan turno solos desde un enlace, eligen el servicio, el día y el horario, y a vos te llega cada turno al celular.",
+   "sections": [
+    {
+     "h2": "Chau a dar turnos por WhatsApp",
+     "p": "Contestar mensajes todo el día para ver quién tiene turno y cuándo te quita tiempo de trabajo. Con Citora tus clientes ven los horarios libres y sacan turno en segundos, de día o de noche, aunque estés atendiendo."
+    },
+    {
+     "h2": "Tu agenda de turnos en el celular",
+     "p": "Cada turno entra solo en tu agenda. Ves el día de un vistazo, confirmás con un toque y podés reprogramar o cancelar cuando haga falta. Si trabajás con más gente, cada uno tiene su agenda y sus propios turnos."
+    },
+    {
+     "h2": "Menos turnos perdidos",
+     "p": "El día anterior le mandás a cada cliente un recordatorio por WhatsApp con un toque, y con el plan Pro también le llega uno por correo automáticamente. Así faltan menos."
+    }
+   ],
+   "points": [
+    "Tus clientes sacan turno desde un enlace, sin descargar nada",
+    "Solo ven los horarios libres: sin turnos superpuestos",
+    "Recordatorios por WhatsApp con un toque",
+    "Precios en pesos argentinos o uruguayos",
+    "Tu web con tu logo y tus colores",
+    "Funciona bien con datos móviles"
+   ],
+   "faq": [
+    [
+     "¿Cuánto sale la app de turnos?",
+     "Podés probarla {trial} días gratis con todo incluido y sin tarjeta. Después elegís un plan mensual en dólares (USD), sin permanencia, y ves el precio aproximado en pesos."
+    ],
+    [
+     "¿Puedo cobrar en pesos?",
+     "Sí. Los precios de tus servicios se muestran en tu moneda: pesos argentinos, pesos uruguayos o la que uses."
+    ],
+    [
+     "¿Mis clientes necesitan una cuenta para sacar turno?",
+     "No. Sacan turno con su nombre y su teléfono, sin contraseña ni descargas."
+    ]
+   ]
+  },
+  {
+   "slug": "agendar-horas",
+   "kind": null,
+   "group": "intencion",
+   "h1": "App para agendar horas online",
+   "title": "App para agendar horas online · Citora",
+   "description": "App para agendar horas: tus clientes reservan su hora solos desde un enlace y tú ves tu agenda en el celular. Recordatorios por WhatsApp. Pruébala gratis.",
+   "intro": "Con Citora tu negocio tiene su propia app para agendar horas. Tus clientes eligen el servicio, el día y la hora desde un enlace, sin llamarte, y a ti te llega cada hora agendada al celular.",
+   "sections": [
+    {
+     "h2": "Deja de agendar horas por mensaje",
+     "p": "Responder todo el día para ver quién toma hora y cuándo te quita tiempo de atención. Con Citora tus clientes ven las horas disponibles y agendan en segundos, a cualquier hora."
+    },
+    {
+     "h2": "Tu agenda en el celular",
+     "p": "Cada hora agendada entra sola en tu agenda. Ves tu día de un vistazo, confirmas con un toque y puedes cambiar o anular cuando lo necesites. Si trabajas con más personas, cada una tiene su agenda."
+    },
+    {
+     "h2": "Menos horas perdidas",
+     "p": "El día anterior le envías a cada cliente un recordatorio por WhatsApp con un toque, y con el plan Pro también le llega uno por correo automáticamente."
+    }
+   ],
+   "points": [
+    "Tus clientes agendan su hora desde un enlace, sin descargar nada",
+    "Solo ven las horas libres: sin topes de horario",
+    "Recordatorios por WhatsApp con un toque",
+    "Precios en pesos chilenos",
+    "Tu web con tu logo y tus colores",
+    "Funciona bien con datos móviles"
+   ],
+   "faq": [
+    [
+     "¿Cuánto cuesta la app para agendar horas?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia, y ves el precio aproximado en pesos chilenos."
+    ],
+    [
+     "¿Puedo poner mis precios en pesos chilenos?",
+     "Sí. Los precios de tus servicios se muestran en pesos chilenos o en la moneda que uses."
+    ],
+    [
+     "¿Mis clientes tienen que crear una cuenta?",
+     "No. Agendan su hora con su nombre y su teléfono, sin contraseña ni descargas."
+    ]
+   ]
+  },
+  {
+   "slug": "reservas-online",
+   "kind": null,
+   "group": "intencion",
+   "h1": "Sistema de reservas online para tu negocio",
+   "title": "Sistema de reservas online y cita previa · Citora",
+   "description": "Sistema de reservas online y cita previa para tu negocio: tus clientes reservan solos desde un enlace, con precios en euros. Recordatorios por WhatsApp.",
+   "intro": "Con Citora tu negocio tiene su propio sistema de reservas online. Tus clientes piden cita previa desde un enlace, eligen servicio, día y hora, y a ti te llega cada reserva al móvil.",
+   "sections": [
+    {
+     "h2": "Reservas online sin llamadas ni mensajes",
+     "p": "Coger el teléfono o contestar mensajes para dar cita te quita tiempo con tus clientes. Con Citora ven los huecos libres y reservan en segundos, a cualquier hora, también por la noche o el fin de semana."
+    },
+    {
+     "h2": "Tu agenda de reservas en el móvil",
+     "p": "Cada reserva entra sola en tu agenda. Ves el día de un vistazo, confirmas con un toque y puedes cambiar o anular una cita cuando haga falta. Si trabajáis varios, cada uno tiene su agenda."
+    },
+    {
+     "h2": "Menos citas perdidas",
+     "p": "El día antes envías a cada cliente un recordatorio por WhatsApp con un toque, y con el plan Pro también le llega uno por correo automáticamente."
+    }
+   ],
+   "points": [
+    "Cita previa desde un enlace, sin descargar nada",
+    "Solo se ven los huecos libres: sin reservas dobles",
+    "Recordatorios por WhatsApp con un toque",
+    "Precios en euros",
+    "Tu web con tu logo y tus colores",
+    "Funciona en cualquier móvil"
+   ],
+   "faq": [
+    [
+     "¿Cuánto cuesta el sistema de reservas?",
+     "Puedes probarlo {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia, y ves el precio aproximado en euros."
+    ],
+    [
+     "¿Puedo poner mis precios en euros?",
+     "Sí. Los precios de tus servicios se muestran en euros o en la moneda que uses."
+    ],
+    [
+     "¿Mis clientes tienen que registrarse?",
+     "No. Reservan con su nombre y su teléfono, sin contraseña ni descargas."
+    ]
+   ]
+  },
+  {
+   "slug": "barberias",
+   "kind": "barberia",
+   "group": "negocio",
+   "h1": "App de reservas para barberías",
+   "title": "App para barberías: citas y turnos online · Citora",
+   "description": "App para barberías: tus clientes reservan corte y barba desde un enlace, eligen barbero y hora, y tú ves tu agenda en el móvil. Prueba gratis.",
+   "intro": "Citora es la app de reservas para tu barbería. Tus clientes eligen corte, barba o los dos, el barbero y la hora desde un enlace, y tú sigues cortando mientras la agenda se llena sola.",
+   "sections": [
+    {
+     "h2": "Reservas sin parar de cortar",
+     "p": "Mientras atiendes no puedes contestar mensajes. Con Citora tus clientes ven los huecos libres y reservan solos, a cualquier hora. Te avisa el móvil con cada cita nueva."
+    },
+    {
+     "h2": "Cada barbero con su agenda",
+     "p": "Si trabajas con más barberos, cada uno tiene sus servicios, su horario y su propio enlace para ver su agenda. Tus clientes eligen con quién quieren cortarse."
+    },
+    {
+     "h2": "Servicios y precios de barbería ya puestos",
+     "p": "Al crear tu app te damos servicios de ejemplo para barbería, como corte, barba y corte más barba, con su duración. Solo ajustas tus precios, en tu moneda."
+    }
+   ],
+   "points": [
+    "Reservas de corte y barba desde un enlace",
+    "Cada barbero con su agenda y su enlace",
+    "Recordatorios por WhatsApp con un toque",
+    "Galería con tus mejores cortes y opiniones de clientes",
+    "Cupones para que vuelvan más seguido",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Mis clientes pueden elegir barbero?",
+     "Sí, con el plan Equipo. Cada barbero tiene sus servicios y su horario, y el cliente elige con quién reservar."
+    ],
+    [
+     "¿Cuánto cuesta la app para barberías?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  },
+  {
+   "slug": "peluquerias",
+   "kind": "peluqueria",
+   "group": "negocio",
+   "h1": "App de citas para peluquerías y salones de belleza",
+   "title": "App para peluquerías y salones de belleza · Citora",
+   "description": "App de citas para peluquerías y salones de belleza: tus clientes reservan corte, tinte o peinado desde un enlace y tú llevas la agenda en el móvil.",
+   "intro": "Citora es la app de citas para tu peluquería o salón de belleza. Tus clientes eligen el servicio, la estilista y la hora desde un enlace, y cada cita dura lo que tiene que durar: un tinte no ocupa lo mismo que un corte.",
+   "sections": [
+    {
+     "h2": "Cada servicio con su duración",
+     "p": "Un corte, un tinte o un alisado no duran lo mismo. En Citora cada servicio tiene su tiempo, así la agenda solo ofrece huecos donde de verdad cabe la cita."
+    },
+    {
+     "h2": "Todo el salón en una agenda",
+     "p": "Si trabajáis varias personas, cada una tiene sus servicios, su horario y su enlace. Tus clientas eligen con quién reservar y tú ves el día de todo el salón."
+    },
+    {
+     "h2": "Menos ausencias",
+     "p": "El día antes envías a cada clienta un recordatorio por WhatsApp con un toque, y con el plan Pro también le llega uno por correo. Si alguien cancela, la lista de espera te ayuda a llenar el hueco."
+    }
+   ],
+   "points": [
+    "Reserva de corte, tinte, peinado y más desde un enlace",
+    "Cada servicio con su duración",
+    "Cada estilista con su agenda",
+    "Recordatorios por WhatsApp con un toque",
+    "Galería de trabajos y opiniones",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Puedo poner servicios que duran varias horas?",
+     "Sí. Cada servicio tiene su propia duración y la agenda solo ofrece las horas en las que cabe."
+    ],
+    [
+     "¿Cuánto cuesta la app para peluquerías?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  },
+  {
+   "slug": "unas",
+   "kind": "unas",
+   "group": "negocio",
+   "h1": "App de citas para salones de uñas",
+   "title": "App para salones de uñas y manicura · Citora",
+   "description": "App de citas para salones de uñas: tus clientas reservan manicura, pedicura o acrílicas desde un enlace y tú ves tu agenda en el móvil. Prueba gratis.",
+   "intro": "Citora es la app de citas para tu salón de uñas. Tus clientas eligen manicura, pedicura, acrílicas o retoque desde un enlace, ven los huecos libres y reservan solas, mientras tú sigues trabajando.",
+   "sections": [
+    {
+     "h2": "Reservas mientras haces uñas",
+     "p": "Con las manos ocupadas no puedes contestar el teléfono. Con Citora tus clientas reservan solas a cualquier hora y a ti te avisa el móvil con cada cita nueva."
+    },
+    {
+     "h2": "Enseña tus diseños",
+     "p": "Tu web tiene galería para tus mejores trabajos y las opiniones de tus clientas, para que quien te descubre por Instagram o WhatsApp se anime a reservar."
+    },
+    {
+     "h2": "Clientas que vuelven",
+     "p": "Con los cupones y los bonos de sesiones das motivos para volver, y con la ficha de cada clienta (su historial y tus notas privadas) recuerdas qué se hizo la última vez."
+    }
+   ],
+   "points": [
+    "Reserva de manicura, pedicura y acrílicas desde un enlace",
+    "Cada servicio con su duración",
+    "Galería de diseños y opiniones",
+    "Recordatorios por WhatsApp con un toque",
+    "Cupones y bonos",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Puedo enseñar fotos de mis trabajos?",
+     "Sí, con el plan Pro tu web tiene galería para tus mejores diseños."
+    ],
+    [
+     "¿Cuánto cuesta la app para salones de uñas?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  },
+  {
+   "slug": "cejas-y-pestanas",
+   "kind": "cejas",
+   "group": "negocio",
+   "h1": "App de citas para cejas y pestañas",
+   "title": "App para cejas y pestañas: citas online · Citora",
+   "description": "App de citas para cejas y pestañas: tus clientas reservan diseño de cejas, extensiones o lifting desde un enlace. Agenda en el móvil. Prueba gratis.",
+   "intro": "Citora es la app de citas para tu negocio de cejas y pestañas. Tus clientas reservan diseño de cejas, extensiones o lifting de pestañas desde un enlace, y tú llevas la agenda en el móvil.",
+   "sections": [
+    {
+     "h2": "Reservas solas, a cualquier hora",
+     "p": "Tus clientas ven los huecos libres y reservan en segundos, también de noche o el fin de semana. Te avisa el móvil con cada cita."
+    },
+    {
+     "h2": "Retoques a tiempo",
+     "p": "Con la ficha de cada clienta sabes cuándo vino por última vez, y con los recordatorios por WhatsApp se acuerda de su cita."
+    },
+    {
+     "h2": "Tu trabajo a la vista",
+     "p": "Galería con tus mejores resultados y opiniones de tus clientas, en tu propia web."
+    }
+   ],
+   "points": [
+    "Reserva de cejas y pestañas desde un enlace",
+    "Cada servicio con su duración",
+    "Ficha de clientas",
+    "Recordatorios por WhatsApp con un toque",
+    "Galería y opiniones",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Cuánto cuesta?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ],
+    [
+     "¿Mis clientas tienen que instalar algo?",
+     "No. Reservan desde el navegador del teléfono con tu enlace."
+    ]
+   ]
+  },
+  {
+   "slug": "spa-y-masajes",
+   "kind": "spa",
+   "group": "negocio",
+   "h1": "App de reservas para spa y masajes",
+   "title": "App para spa y masajes: reservas online · Citora",
+   "description": "App de reservas para spa y masajes: tus clientes reservan masaje o limpieza facial desde un enlace y tú llevas la agenda en el móvil. Prueba gratis.",
+   "intro": "Citora es la app de reservas para tu spa o centro de masajes. Tus clientes eligen el tratamiento, el día y la hora desde un enlace, y tú mantienes la calma que tu negocio transmite.",
+   "sections": [
+    {
+     "h2": "Sin interrupciones durante la sesión",
+     "p": "No hace falta contestar el teléfono en mitad de un masaje: tus clientes reservan solos y a ti te llega cada cita al móvil."
+    },
+    {
+     "h2": "Bonos de sesiones",
+     "p": "Vende paquetes de varias sesiones y ofrece cupones para que tus clientes vuelvan."
+    },
+    {
+     "h2": "Cada terapeuta con su agenda",
+     "p": "Si trabajáis varios, cada uno tiene sus tratamientos, su horario y su enlace, y el cliente elige con quién reservar."
+    }
+   ],
+   "points": [
+    "Reserva de masajes y tratamientos desde un enlace",
+    "Cada tratamiento con su duración",
+    "Bonos de sesiones y cupones",
+    "Recordatorios por WhatsApp con un toque",
+    "Cada terapeuta con su agenda",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Puedo vender bonos de varias sesiones?",
+     "Sí, con el plan Pro puedes crear cupones y paquetes de sesiones."
+    ],
+    [
+     "¿Cuánto cuesta la app para spa?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  },
+  {
+   "slug": "maquillaje",
+   "kind": "maquillaje",
+   "group": "negocio",
+   "h1": "App de citas para maquilladoras",
+   "title": "App para maquillaje: citas online · Citora",
+   "description": "App de citas para maquilladoras: tus clientas reservan maquillaje social o de novia desde un enlace, con depósito si quieres. Agenda en el móvil.",
+   "intro": "Citora es la app de citas para tu negocio de maquillaje. Tus clientas reservan maquillaje social, de novia o de evento desde un enlace, y tú ves tu agenda en el móvil.",
+   "sections": [
+    {
+     "h2": "Fechas importantes, sin perderlas",
+     "p": "Bodas, graduaciones y fiestas se reservan con tiempo. Tus clientas eligen el día y la hora, y la cita queda guardada en tu agenda."
+    },
+    {
+     "h2": "Depósito para asegurar la cita",
+     "p": "Si cobras en una moneda que acepta PayPal, puedes pedir un depósito al reservar para que nadie te deje plantada en un día importante."
+    },
+    {
+     "h2": "Tu portafolio en tu web",
+     "p": "Galería con tus mejores maquillajes y opiniones de tus clientas."
+    }
+   ],
+   "points": [
+    "Reservas de maquillaje desde un enlace",
+    "Depósito con tarjeta o PayPal (según tu moneda)",
+    "Galería y opiniones",
+    "Recordatorios por WhatsApp con un toque",
+    "Ficha de clientas",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Puedo pedir un depósito al reservar?",
+     "Sí, con el plan Pro: el cliente lo paga con tarjeta o PayPal al reservar. Funciona si cobras en dólares, euros, pesos mexicanos, reales, dólares canadienses o libras."
+    ],
+    [
+     "¿Cuánto cuesta?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  },
+  {
+   "slug": "tatuajes",
+   "kind": "tatuajes",
+   "group": "negocio",
+   "h1": "App de citas para estudios de tatuaje",
+   "title": "App para estudios de tatuaje: citas online · Citora",
+   "description": "App de citas para estudios de tatuaje: tus clientes reservan consulta de diseño o sesión desde un enlace, con depósito si quieres. Prueba gratis.",
+   "intro": "Citora es la app de citas para tu estudio de tatuaje. Tus clientes reservan una consulta de diseño o su sesión desde un enlace, y tú organizas tu agenda sin perder horas en mensajes.",
+   "sections": [
+    {
+     "h2": "Consultas y sesiones",
+     "p": "Ofrece la consulta de diseño gratis y sesiones de distinta duración. La agenda solo ofrece los huecos donde cabe cada una."
+    },
+    {
+     "h2": "Depósito para no perder sesiones",
+     "p": "Si cobras en una moneda que acepta PayPal, pide un depósito al reservar y reduce las ausencias en sesiones largas."
+    },
+    {
+     "h2": "Cada artista con su agenda",
+     "p": "Si trabajáis varios artistas, cada uno tiene su horario y su enlace, y el cliente elige con quién tatuarse."
+    }
+   ],
+   "points": [
+    "Reserva de consultas y sesiones desde un enlace",
+    "Sesiones de distinta duración",
+    "Depósito con tarjeta o PayPal (según tu moneda)",
+    "Cada artista con su agenda",
+    "Galería de trabajos",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Puedo pedir depósito?",
+     "Sí, con el plan Pro: el cliente lo paga con tarjeta o PayPal al reservar. Funciona si cobras en dólares, euros, pesos mexicanos, reales, dólares canadienses o libras."
+    ],
+    [
+     "¿Cuánto cuesta?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  },
+  {
+   "slug": "consultorios",
+   "kind": "consulta",
+   "group": "negocio",
+   "h1": "Agenda de citas online para consultorios",
+   "title": "Agenda de citas para consultorios · Citora",
+   "description": "Agenda de citas online para consultorios y profesionales: tus pacientes reservan su consulta desde un enlace. Recordatorios por WhatsApp. Prueba gratis.",
+   "intro": "Citora es la agenda de citas online para tu consultorio: psicología, nutrición, fisioterapia, odontología y cualquier profesional que atienda con cita. Tus pacientes eligen día y hora desde un enlace, y tú llevas tu agenda en el móvil.",
+   "sections": [
+    {
+     "h2": "Tus pacientes reservan solos",
+     "p": "Sin llamadas ni mensajes para cuadrar horarios: ven tus horas libres y reservan su consulta o su seguimiento en segundos."
+    },
+    {
+     "h2": "Menos ausencias",
+     "p": "El día antes envías a cada paciente un recordatorio por WhatsApp con un toque, y con el plan Pro también le llega uno por correo automáticamente."
+    },
+    {
+     "h2": "Tus datos, protegidos",
+     "p": "Cada consultorio solo ve su propia información, protegida a nivel de base de datos. Citora es una agenda: no guarda historias clínicas."
+    }
+   ],
+   "points": [
+    "Reserva de consulta y seguimiento desde un enlace",
+    "Solo se ven tus horas libres",
+    "Recordatorios por WhatsApp con un toque",
+    "Antelación mínima y política de cancelación",
+    "Varios profesionales en el mismo consultorio",
+    "Precios en tu moneda"
+   ],
+   "faq": [
+    [
+     "¿Sirve como historia clínica?",
+     "No. Citora es una agenda de citas: gestiona reservas, recordatorios y cobros, no historias clínicas."
+    ],
+    [
+     "¿Cuánto cuesta?",
+     "Puedes probarla {trial} días gratis con todo incluido y sin tarjeta. Después eliges un plan mensual en dólares (USD), sin permanencia."
+    ]
+   ]
+  }
+ ]
+}

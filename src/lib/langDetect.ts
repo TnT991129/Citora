@@ -5,6 +5,13 @@ export type Lang = 'es' | 'en'
 
 export const LANG_KEY = 'citora:lang'
 
+/** Rastreadores de buscadores y de IA, por su nombre exacto (un «bot» suelto pillaría móviles Cubot) */
+const BOTS = /Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|bingbot|DuckDuckBot|YandexBot|Applebot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|PerplexityBot|Perplexity-User|Amazonbot|Bytespider|Chrome-Lighthouse/i
+
+export function isBot(ua: string): boolean {
+  return BOTS.test(ua || '')
+}
+
 /** La versión de Cuba siempre en español; la internacional, la elegida o la del móvil */
 export function detectLang(intl: boolean): Lang {
   if (!intl || typeof window === 'undefined') return 'es'
@@ -14,6 +21,9 @@ export function detectLang(intl: boolean): Lang {
   } catch {
     /* sin almacenamiento: el del móvil */
   }
+  // Buscadores y asistentes de IA (Googlebot se presenta en inglés): la versión en español, la que
+  // tiene la URL, el título y el resumen de la página. Las personas siguen con el idioma de su móvil
+  if (isBot(navigator.userAgent)) return 'es'
   const langs = navigator.languages?.length ? navigator.languages : [navigator.language || 'es']
   return langs.some((l) => /^es\b/i.test(l)) && !/^en\b/i.test(langs[0]) ? 'es' : 'en'
 }

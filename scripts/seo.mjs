@@ -20,6 +20,7 @@ const SUPPORT_EMAIL = 'businesscitora@gmail.com' // = src/lib/legal.ts
 const SUPPORT_WHATSAPP = '+53 5441 1364' // = src/lib/legal.ts
 const WA_URL = `https://wa.me/${SUPPORT_WHATSAPP.replace(/\D/g, '')}`
 const faq = JSON.parse(readFileSync('src/pages/landing/faq.json', 'utf8'))
+const topics = JSON.parse(readFileSync('src/pages/landing/topics.json', 'utf8')).topics
 // El index.html que deja vite build. Si este paso ya se ejecutó, ese está guardado en 404.html (abajo)
 let template = readFileSync(join(DIST, 'index.html'), 'utf8')
 if (template.includes('rel="canonical"')) template = readFileSync(join(DIST, '404.html'), 'utf8')
@@ -109,6 +110,7 @@ function staticLanding(market) {
 <h2>Precio</h2><p>Pruébalo ${trial} días gratis con todo, equipo incluido. Sin permanencia. ${pay}</p>${pricing}
 <h2>Preguntas frecuentes</h2>${faqFor(market).map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
 </main>
+${market === 'cu' ? '' : `<nav><h2>Citora según tu negocio</h2><ul>${topics.map((t) => `<li><a href="/app/${t.slug}/">${esc(t.h1)}</a></li>`).join('')}</ul></nav>`}
 <footer><p>Contacto: <a href="${WA_URL}">WhatsApp ${SUPPORT_WHATSAPP}</a> · <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> · <a href="${base}terminos">Términos de uso</a> · <a href="${base}privacidad">Privacidad</a>${market === 'cu' ? '' : ` · <a href="${base}reembolsos">Reembolsos</a>`}</p></footer>
 </div>`
 }
@@ -148,7 +150,7 @@ function jsonLd(market) {
 }
 
 /** Una página: el index.html de la app con su título, descripción, canónica y extras */
-function page({ path, title, description, noindex = false, landing = null }) {
+function page({ path, title, description, noindex = false, landing = null, ld = null, body = null }) {
   let html = template
   const set = (re, value) => {
     if (!re.test(html)) throw new Error(`seo.mjs: no encuentro ${re} en index.html`)
@@ -163,9 +165,11 @@ function page({ path, title, description, noindex = false, landing = null }) {
     `<meta property="og:url" content="${SITE}${path}" />`,
     noindex ? '<meta name="robots" content="noindex" />' : '',
     landing ? jsonLd(landing) : '',
+    ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : '',
   ].filter(Boolean)
   html = html.replace('</head>', `    ${head.join('\n    ')}\n  </head>`)
-  if (landing) html = html.replace('<div id="root"></div>', `<div id="root">${staticLanding(landing)}</div>`)
+  const root = landing ? staticLanding(landing) : body
+  if (root) html = html.replace('<div id="root"></div>', `<div id="root">${root}</div>`)
   const file = join(DIST, path, 'index.html')
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, html)
@@ -194,6 +198,41 @@ for (const market of ['int', 'cu']) {
     if (!p.noindex) sitemap.push(`  <url><loc>${SITE}${p.path}</loc><lastmod>${today}</lastmod><priority>${p.prio}</priority></url>`)
   }
 }
+// Páginas para búsquedas de Google (/app/<slug>, ver src/pages/Topic.tsx): mismo texto que la app
+const fillTrial = (s) => s.split('{trial}').join(String(trial))
+const fromUsd = prices?.int_inicio != null ? ` Planes desde ${usd(prices.int_inicio)} al mes.` : ''
+for (const t of topics) {
+  const path = `/app/${t.slug}/`
+  const faqs = t.faq.map(([q, a]) => [q, fillTrial(a)])
+  const others = topics.filter((o) => o.slug !== t.slug)
+  const body = `<div class="seo-static">
+<header><a href="/">Citora</a> · <a href="/crear">Crear mi app gratis</a> · <a href="/entrar">Entrar</a></header>
+<main>
+<h1>${esc(t.h1)}</h1>
+<p>${esc(t.intro)}</p>
+<p><a href="/crear">Crear mi app gratis</a>: ${trial} días gratis, sin tarjeta.${fromUsd}</p>
+<h2>Lo que incluye</h2><ul>${t.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+${t.sections.map((x) => `<h2>${esc(x.h2)}</h2><p>${esc(fillTrial(x.p))}</p>`).join('\n')}
+<h2>Precios en tu moneda</h2><p>Tus servicios salen con el precio en la moneda de tu país: pesos mexicanos, colombianos, argentinos, chilenos, uruguayos o dominicanos, soles, euros, dólares, reales, dólares canadienses o libras. La mensualidad de Citora se paga en dólares (USD) con PayPal o con tarjeta.</p>
+<h2>Preguntas frecuentes</h2>${faqs.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
+</main>
+<footer><p>${others.map((o) => `<a href="/app/${o.slug}/">${esc(o.h1)}</a>`).join(' · ')}</p><p>Contacto: <a href="${WA_URL}">WhatsApp ${SUPPORT_WHATSAPP}</a> · <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p></footer>
+</div>`
+  const ld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebPage', name: t.title, url: `${SITE}${path}`, description: t.description, inLanguage: 'es', isPartOf: { '@type': 'WebSite', name: 'Citora', url: `${SITE}/` } },
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Citora', item: `${SITE}/` },
+        { '@type': 'ListItem', position: 2, name: t.h1, item: `${SITE}${path}` },
+      ] },
+      { '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+    ],
+  }
+  page({ path, title: t.title, description: t.description, ld, body })
+  sitemap.push(`  <url><loc>${SITE}${path}</loc><lastmod>${today}</lastmod><priority>0.7</priority></url>`)
+}
+
 // Enlaces de antes a /int/: abren la internacional (canónica: la raíz). 404.html: el HTML de siempre, sin resumen.
 page({ path: '/int/', title: 'Citora · La app de reservas de tu negocio', description: DESC.int, noindex: true })
 writeFileSync(join(DIST, '404.html'), template)
@@ -263,6 +302,7 @@ ${faqFor('int').map(([q, a]) => `### ${q}\n${a}`).join('\n\n')}
 - [Términos de uso](${SITE}/terminos/)
 - [Privacidad](${SITE}/privacidad/)
 - [Reembolsos](${SITE}/reembolsos/)
+${topics.map((t) => `- [${t.h1}](${SITE}/app/${t.slug}/)`).join('\n')}
 - Contacto: ${SUPPORT_EMAIL} · WhatsApp ${SUPPORT_WHATSAPP} (${WA_URL})
 `,
 )
