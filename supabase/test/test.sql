@@ -1029,6 +1029,28 @@ do $$ declare t jsonb := admin_traffic(30); begin
   assert jsonb_array_length(t->'by_hour') = 24, 'visitantes por hora';
   assert (select sum(x::int) from jsonb_array_elements_text(t->'by_hour') x) >= 2, 'las horas suman los visitantes';
 end $$;
+-- Páginas para búsquedas de Google (/app/...): un visitante ve dos y crea su app; otro solo ve una.
+-- No cuentan como visitas a la portada. Se borran al final para no cambiar las demás pruebas.
+reset role;
+set role anon;
+select track_event('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-0000000000f1', 'visita', 'app/barberias');
+select track_event('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-0000000000f1', 'visita', 'app/barberias');
+select track_event('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-0000000000f1', 'visita', 'app/turnos');
+select track_event('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-0000000000f1', 'negocio_creado');
+select track_event('aaaaaaaa-0000-0000-0000-0000000000e2', 'aaaaaaaa-0000-0000-0000-0000000000f2', 'visita', 'app/barberias');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
+do $$ declare t jsonb := admin_traffic(30); p jsonb := admin_traffic(30)->'topic_pages'; begin
+  assert jsonb_array_length(p) = 2, 'dos páginas: ' || p::text;
+  assert p->0->>'slug' = 'barberias' and (p->0->>'visitors')::int = 2 and (p->0->>'created')::int = 1, 'barberías primero: ' || p::text;
+  assert p->1->>'slug' = 'turnos' and (p->1->>'visitors')::int = 1 and (p->1->>'created')::int = 1, 'turnos: ' || p::text;
+  assert (t->>'visitors')::int = 2, 'la portada sigue igual: ' || (t->>'visitors');
+end $$;
+reset role;
+delete from analytics_events where visitor_id in ('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-0000000000e2');
+set role authenticated;
+set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 -- Actividad de los negocios
 do $$ declare a jsonb := admin_business_activity(); leo jsonb; begin
   assert jsonb_array_length(a) = (select count(*) from businesses), 'todos los negocios';
