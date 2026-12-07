@@ -171,8 +171,8 @@ function page({ path, title, description, noindex = false, landing = null }) {
 /* ---------- Páginas ---------- */
 
 const DESC = {
-  int: 'Crea la app de reservas de tu negocio en 5 minutos: agenda online, recordatorios por WhatsApp, cobros y tu propia web. Para barberías, salones, uñas y spas. Prueba gratis.',
-  cu: 'Crea la app de reservas de tu negocio en Cuba en 5 minutos: agenda online, recordatorios por WhatsApp y tu propia web. Pagas en CUP por Transfermóvil o EnZona. Prueba gratis.',
+  int: 'App de reservas para tu negocio en 5 minutos: agenda online, recordatorios por WhatsApp y tu propia web. Para barberías, salones, uñas y spas. Prueba gratis.',
+  cu: 'App de reservas para tu negocio en Cuba: agenda online, recordatorios por WhatsApp y tu web. Pagas en CUP por Transfermóvil o EnZona. Prueba gratis.',
 }
 const sitemap = []
 for (const market of ['int', 'cu']) {

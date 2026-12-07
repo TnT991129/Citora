@@ -129,12 +129,12 @@ export default function Landing() {
       <Footer />
 
       {/* Móvil: el botón de crear siempre a mano, al pasar la portada */}
-      <div className="lp-sticky fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur safe-bottom md:hidden" data-show={showSticky ? '' : undefined}>
+      <aside aria-label={tx('Crear mi app')} className="lp-sticky fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur safe-bottom md:hidden" data-show={showSticky ? '' : undefined}>
         <Link to="/crear" className="lp-cta flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl py-3 text-lg font-bold">
           {tx('Crear mi app gratis')}<Ico name="arrow" className="h-5 w-5" />
         </Link>
         <p className="mt-1.5 text-center text-xs text-slate-600">{trial} {tx('días gratis · Sin tarjeta')}</p>
-      </div>
+      </aside>
     </div>
   )
 }
@@ -424,7 +424,7 @@ function HowItWorks() {
             {STEPS.map((s, i) => (
               <li key={s.title} data-step={i} className="relative flex gap-5 py-6 lg:min-h-[62vh] lg:items-center">
                 <span key={step === i ? 'now' : 'idle'} className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition duration-500 ${step === i ? 'lp-bump' : ''} ${step >= i ? 'bg-[#d9461f] text-white shadow-[0_8px_20px_-8px_rgb(217_70_31/0.8)]' : 'bg-slate-100 text-slate-600'}`}>{i + 1}</span>
-                <div className={`min-w-0 flex-1 transition duration-500 lg:max-w-md ${step === i ? 'lg:opacity-100' : 'lg:opacity-45'}`}>
+                <div className={`min-w-0 flex-1 transition-colors duration-500 lg:max-w-md ${step === i ? '' : 'lp-idle'}`}>
                   <h3 className="lp-h text-2xl sm:text-3xl">{s.title}</h3>
                   <p className="mt-3 text-lg leading-relaxed text-slate-600">{s.text}</p>
                   {/* En el móvil, la pantalla de cada paso va debajo de su texto */}
@@ -779,7 +779,7 @@ function FinalCta({ trial }: { trial: number }) {
                   <span className="block font-bold text-white">{title}</span>
                   <span className="block truncate text-sm text-slate-300">{detail}</span>
                 </span>
-                <span className="ml-auto shrink-0 text-xs text-slate-400">{i === 0 ? tx('ahora') : tx('hace {m} min', { m: i * 2 })}</span>
+                <span className="ml-auto shrink-0 text-xs text-[#cbd5e1]">{i === 0 ? tx('ahora') : tx('hace {m} min', { m: i * 2 })}</span>
               </li>
             ))}
           </ul>

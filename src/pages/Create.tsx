@@ -802,7 +802,7 @@ function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: s
                 <span key={draft.color} className="cr-flood bg-brand" style={brandVars(draft.color)} aria-hidden />
                 <span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><TypeIcon kind={draft.type} className="h-6 w-6" /></span>
                 <p className="relative mt-3 truncate text-xl font-extrabold leading-tight">{draft.name.trim() || tx('Tu negocio')}</p>
-                <p className="relative mt-0.5 truncate text-xs text-white/85">{businessType(draft.type).name}{draft.address.trim() ? ` · ${draft.address.trim()}` : ''}</p>
+                <p className="relative mt-0.5 truncate text-xs text-white">{businessType(draft.type).name}{draft.address.trim() ? ` · ${draft.address.trim()}` : ''}</p>
               </div>
             </div>
             <div className={`mt-3 bg-white p-3 ring-1 ring-slate-200/70 ${focus(step === 3)}`}>
