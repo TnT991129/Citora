@@ -268,6 +268,12 @@
 /* ================= Modo oscuro (portada, crear mi app, entrar) =================
    La app ya traduce los colores básicos (blanco, grises) en index.css; aquí va lo propio de la portada:
    el fondo, los bloques oscuros, los tonos coral y los colores escritos a mano. */
+/* Pasos de «Cómo funciona» que no se están viendo: más apagados, pero legibles (contraste 4,5:1 o más).
+   Antes era opacidad al 45 %, que dejaba el texto por debajo del mínimo de WCAG */
+@media (min-width: 1024px) {
+  .lp-idle, .lp-idle p { color: #64748b; }
+  .dark .lp-idle, .dark .lp-idle p { color: #94a3b8; }
+}
 .dark .lp { color: #e2e8f0; background: #0b1120; }
 .dark .lp ::selection { background: #7a2a14; color: #fff; }
 .dark .lp :focus-visible { outline-color: #ff8a6b; }
@@ -277,6 +283,8 @@
 .dark .lp .ring-\[\#fafafa\] { --tw-ring-color: #111a2c; }
 .dark .lp .bg-\[\#faf9f7\] { background-color: #0f172a; }
 .dark .lp .bg-\[\#ece9e4\], .dark .lp .bg-\[\#efeae2\] { background-color: #1a2438; }
+/* Burbuja de WhatsApp de la demo: su verde oscuro, con letra clara (con el verde claro, la letra clara no se leía) */
+.dark .lp .bg-\[\#d9fdd3\] { background-color: #005c4b; color: #e9edef; }
 .dark .lp .lp-spot { box-shadow: 0 0 0 1px #1e293b; }
 .dark .lp .lp-spot:hover { box-shadow: 0 0 0 1px #334155, 0 24px 44px -28px rgb(0 0 0 / 0.8); }
 /* Bloques oscuros (frase, cierre, plan recomendado, panel de entrar): un escalón por encima del fondo */

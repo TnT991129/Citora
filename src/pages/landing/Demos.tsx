@@ -310,11 +310,11 @@ export function ChatChaos() {
           <span className="ml-2 text-[10px] text-slate-400">{h}</span>
         </div>
       ))}
-      <div className="lp-bubble flex w-fit items-center gap-1 rounded-2xl rounded-tl-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200" style={{ ['--i' as string]: CHAOS.length }} aria-label={tx('Escribiendo…')}>
+      <div className="lp-bubble flex w-fit items-center gap-1 rounded-2xl rounded-tl-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200" style={{ ['--i' as string]: CHAOS.length }} role="img" aria-label={tx('Escribiendo…')}>
         <span className="lp-typing flex gap-1" aria-hidden><span /><span /><span /></span>
       </div>
       <p className="lp-bubble flex items-center gap-2 pt-1 text-xs font-semibold text-rose-700" style={{ ['--i' as string]: CHAOS.length + 1 }}>
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] text-white">27</span>
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] text-white">27</span>
         {tx('mensajes sin contestar')}
       </p>
     </div>
