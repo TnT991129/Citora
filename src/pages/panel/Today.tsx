@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { InstallReminder } from '../../components/InstallReminder'
 import { Alert, Button, Modal, WhatsAppIcon } from '../../components/ui'
-import { buildMessage, fetchAppointments, isActive, servicesText } from '../../lib/appointments'
+import { buildMessage, fetchAppointments, fetchUnmarked, isActive, servicesText } from '../../lib/appointments'
 import { errorMessage } from '../../lib/errors'
 import { addDays, dateKey, money, timeOf, todayKey, dayTitle } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
@@ -30,6 +30,10 @@ export default function Today() {
   const [real, setReal] = useState<Appointment[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Appointment | null>(null)
+  // Abierta con "Vino" de las citas sin marcar: empieza ya en el cobro de Completada
+  const [openDone, setOpenDone] = useState(false)
+  const [unmarked, setUnmarked] = useState<Appointment[]>([])
+  const [noShow, setNoShow] = useState<string | null>(null)
   const [adding, setAdding] = useState<{ date: string; time: string } | null>(null)
   const [tab, setTab] = useState<'hoy' | 'mañana'>('hoy')
   const [publishing, setPublishing] = useState(false)
@@ -53,6 +57,7 @@ export default function Today() {
   const load = useCallback(async () => {
     try {
       setReal(await fetchAppointments(business, today, addDays(today, 30)))
+      setUnmarked(await fetchUnmarked())
       setRefresh((n) => n + 1)
     } catch (e) {
       setError(errorMessage(e))
@@ -79,15 +84,24 @@ export default function Today() {
 
   const todays = list.filter((a) => dateKey(a.starts_at, tz) === today)
   const tomorrows = list.filter((a) => dateKey(a.starts_at, tz) === tomorrow && isActive(a))
-  const pending = list.filter((a) => a.status === 'pendiente')
+  const now = serverNow()
+  // Por confirmar: solo las que aún no han pasado (las pasadas salen en "¿Vinieron?")
+  const pending = list.filter((a) => a.status === 'pendiente' && new Date(a.ends_at).getTime() > now)
   const activeToday = todays.filter(isActive)
   const expected = activeToday.reduce((s, a) => s + Number(a.total), 0)
-  const now = serverNow()
   const next = activeToday.find((a) => new Date(a.ends_at).getTime() > now)
   const canWhatsApp = hasModule(status.effective_plan, 'whatsapp')
   const dayCount = (tab === 'hoy' ? activeToday : tomorrows).length
   const freeCount = slots?.filter((s) => s.available).length ?? 0
-  const changed = () => { setOpen(null); setAdding(null); load() }
+  const changed = () => { setOpen(null); setOpenDone(false); setAdding(null); load() }
+
+  const markNoShow = async (a: Appointment) => {
+    setNoShow(a.id)
+    const { error } = await supabase.from('appointments').update({ status: 'no_asistio' }).eq('id', a.id)
+    setNoShow(null)
+    if (error) setError(errorMessage(error))
+    else load()
+  }
 
   const confirm = async (a: Appointment) => {
     if (demo) {
@@ -101,7 +115,11 @@ export default function Today() {
     else load()
   }
 
-  const openAppt = (a: Appointment) => !demo && setOpen(a)
+  const openAppt = (a: Appointment, done = false) => {
+    if (demo) return
+    setOpenDone(done)
+    setOpen(a)
+  }
   const newAppt = (time = '') => !demo && setAdding({ date: day, time })
 
   return (
@@ -142,6 +160,35 @@ export default function Today() {
           </span>
           <Icon name="chevron" className="relative h-5 w-5 shrink-0 text-white/80" />
         </button>
+      )}
+
+      {unmarked.length > 0 && !demo && (
+        <section aria-labelledby="sin-marcar">
+          <h2 id="sin-marcar" className="font-extrabold tracking-tight">{tx('¿Vinieron?')}</h2>
+          <p className="mb-2.5 text-sm text-slate-500">
+            {unmarked.length === 1 ? tx('1 cita ya pasó y está sin marcar.') : tx('{n} citas ya pasaron y están sin marcar.', { n: unmarked.length })}{' '}
+            {tx('Márcalas para que tus cobros y estadísticas estén al día. Si no, cuentan como que vinieron.')}
+          </p>
+          <div className="space-y-2">
+            {unmarked.map((a) => (
+              <div key={a.id} className="card flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-3.5">
+                <button onClick={() => openAppt(a)} className="flex min-w-0 flex-1 basis-48 items-center gap-3 text-left">
+                  <span aria-hidden className="h-10 w-1 shrink-0 rounded-full bg-amber-400" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{a.customer_name}</span>
+                    <span className="block truncate text-sm text-slate-500">
+                      {dateKey(a.starts_at, tz) === today ? tx('Hoy') : dayTitle(dateKey(a.starts_at, tz))}, {timeOf(a.starts_at, tz, true)} · {servicesText(a)}
+                    </span>
+                  </span>
+                </button>
+                <div className="flex shrink-0 gap-2">
+                  <Button size="sm" onClick={() => openAppt(a, true)}>{tx('Vino')}</Button>
+                  <Button size="sm" variant="secondary" onClick={() => markNoShow(a)} loading={noShow === a.id}>{tx('No vino')}</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {pending.length > 0 && (
@@ -227,7 +274,7 @@ export default function Today() {
         <Icon name="plus" className="h-6 w-6" />
       </button>
 
-      {open && <AppointmentModal appointment={open} onClose={() => setOpen(null)} onChanged={changed} />}
+      {open && <AppointmentModal appointment={open} complete={openDone} onClose={() => { setOpen(null); setOpenDone(false) }} onChanged={changed} />}
       {adding && <NewAppointment defaultDate={adding.date} defaultTime={adding.time} onClose={() => setAdding(null)} onCreated={changed} />}
       {publishing && slots && <PublishFreeSlots when={tab} slots={slots} onClose={() => setPublishing(false)} />}
       {demo && tutorial.step?.sheet === 'nueva' && <DemoNewSheet />}

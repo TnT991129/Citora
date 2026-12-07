@@ -4,6 +4,8 @@ import type { Appointment, Business } from './types'
 import { bookingUrl, publicUrl } from './url'
 import { t } from './i18n'
 import { cachePut, cacheUse, isNetworkError } from './offline'
+import { serverNow } from './clockSkew'
+export { isUnmarked } from './unmarked'
 
 /** Citas entre dos días (incluidos), en la zona horaria del negocio */
 export async function fetchAppointments(b: Business, fromKey: string, toKey: string): Promise<Appointment[]> {
@@ -21,6 +23,22 @@ export async function fetchAppointments(b: Business, fromKey: string, toKey: str
     throw error
   }
   cachePut(key, data)
+  return (data as Appointment[]) || []
+}
+
+/** Citas de los últimos 30 días que ya terminaron y siguen sin marcar (las más recientes primero) */
+export async function fetchUnmarked(): Promise<Appointment[]> {
+  const now = serverNow()
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('*, appointment_services(name, price, duration_min)')
+    .in('status', ['pendiente', 'confirmada'])
+    .lt('ends_at', new Date(now).toISOString())
+    .gte('starts_at', new Date(now - 30 * 86400000).toISOString())
+    .order('starts_at', { ascending: false })
+    .limit(30)
+  // Sin conexión no se insiste: es solo un recordatorio
+  if (error) return []
   return (data as Appointment[]) || []
 }
 
