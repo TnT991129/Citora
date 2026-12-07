@@ -2296,4 +2296,8 @@ export const EN: Record<string, string> = {
   "Se cobra en USD: PayPal te enseña el cambio exacto antes de pagar.": "You're charged in USD: PayPal shows you the exact rate before you pay.",
   "Unos {v} en tu moneda. Se cobra en USD: PayPal te enseña el cambio exacto antes de confirmar.": "About {v} in your currency. You're charged in USD: PayPal shows you the exact rate before you confirm.",
   'Saltar al contenido': 'Skip to content',
+  'Escríbenos por WhatsApp': 'Message us on WhatsApp',
+  'o por correo': 'or by email',
+  'Hola, tengo una pregunta sobre Citora': 'Hi, I have a question about Citora',
+  'Legal y contacto': 'Legal & contact',
 }

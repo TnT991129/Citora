@@ -4,6 +4,9 @@
 /** Correo de contacto para dueños, clientes y PayPal */
 export const SUPPORT_EMAIL = 'businesscitora@gmail.com'
 
+/** WhatsApp de soporte (también en scripts/seo.mjs, para buscadores) */
+export const SUPPORT_WHATSAPP = '+53 5441 1364'
+
 /** Fecha de la última versión de las políticas (año-mes-día) */
 export const LEGAL_UPDATED = '2026-12-04'
 
