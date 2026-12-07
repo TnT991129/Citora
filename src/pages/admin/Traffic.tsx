@@ -4,6 +4,8 @@ import { Alert, Spinner } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { fullDateFromIso, MONTHS, time12 } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { SITE_BASE } from '../../lib/market'
+import topicsData from '../landing/topics.json'
 
 interface TrafficData {
   days: number
@@ -18,6 +20,8 @@ interface TrafficData {
   devices: Partial<Record<'movil' | 'ordenador', number>>
   business_totals: { visitors: number; bookings: number }
   business_pages: { slug: string; name: string | null; visitors: number; bookings: number }[]
+  /** Páginas /app/... para búsquedas de Google. Falta si la base de datos aún no tiene esta versión de admin_traffic */
+  topic_pages?: { slug: string; visitors: number; created: number }[]
 }
 
 const TZ = 'Etc/GMT+4'
@@ -35,6 +39,9 @@ const SOURCE_NAMES: Record<string, string> = {
   directo: 'Directo / enlace compartido', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp',
   google: 'Google', tiktok: 'TikTok', x: 'X (Twitter)', 'otra web': 'Otra web',
 }
+
+// Nombre de cada página /app/... (el mismo título que ve la gente)
+const TOPIC_NAMES: Record<string, string> = Object.fromEntries(topicsData.topics.map((x) => [x.slug, x.h1]))
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
 /** 0 → "12a", 13 → "1p" (corto, para el eje del gráfico) */
@@ -201,6 +208,28 @@ function TrafficBody({ t }: { t: TrafficData }) {
             barClass="bg-gradient-to-r from-rose-400 to-orange-400"
           />
         </div>
+      </div>
+
+      <div>
+        <h3 className="font-bold">Páginas de Google (/app/)</h3>
+        <p className="text-sm text-slate-500">Personas que entran a cada página para búsquedas como «app para barberías» o «agendar turnos», y cuántas de ellas crean su app.</p>
+        {!t.topic_pages ? (
+          <p className="mt-2 text-sm text-slate-500">Falta actualizar la base de datos para ver estas cifras.</p>
+        ) : t.topic_pages.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">Todavía no hay visitas en este periodo.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-100">
+            {t.topic_pages.map((p) => (
+              <li key={p.slug} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <a href={`${SITE_BASE}app/${p.slug}/`} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-semibold hover:underline">{TOPIC_NAMES[p.slug] || `/app/${p.slug}`}</a>
+                <span className="shrink-0 text-slate-600">
+                  {p.visitors} {p.visitors === 1 ? 'visitante' : 'visitantes'} · <b className="text-slate-900">{p.created} {p.created === 1 ? 'app creada' : 'apps creadas'}</b>
+                  {p.visitors > 0 && <span className="text-slate-400"> · {pct(p.created, p.visitors)}%</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div>

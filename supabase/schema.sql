@@ -848,7 +848,7 @@ alter table public.admin_push_subscriptions enable row level security;
 -- Medición de visitas para las estadísticas del administrador (ver src/lib/analytics.ts). Anónima:
 -- sin cookies, sin IP ni datos personales; cada visitante es un número aleatorio que guarda su
 -- navegador. Se escribe solo con track_event y se lee solo con admin_traffic.
---   visita          una página vista (page: portada, crear, entrar, negocio, reservar; slug del negocio)
+--   visita          una página vista (page: portada, crear, entrar, negocio, reservar, app/<tema>; slug del negocio)
 --   crear_paso      un paso del asistente de crear la app (step: 0 = tipo ... 5 = cuenta)
 --   negocio_creado  terminó de crear su app
 --   reserva_hecha   un cliente reservó desde la web de un negocio (slug)
@@ -4970,7 +4970,18 @@ begin
             where e.slug is not null and e.created_at >= v_from
             group by e.slug
             order by 3 desc
-            limit 15) q)
+            limit 15) q),
+    -- Páginas para búsquedas de Google (/app/barberias, /app/turnos…; ver src/pages/Topic.tsx):
+    -- visitantes de cada una y cuántos de ellos crearon su app en el periodo
+    'topic_pages', (select coalesce(jsonb_agg(jsonb_build_object('slug', q.slug, 'visitors', q.visitors, 'created', q.created)
+                                              order by q.visitors desc, q.slug), '[]'::jsonb)
+      from (select substr(v.page, 5) as slug, count(distinct v.visitor_id) as visitors,
+                   count(distinct v.visitor_id) filter (where exists (
+                     select 1 from analytics_events c
+                     where c.visitor_id = v.visitor_id and c.name = 'negocio_creado' and c.created_at >= v_from)) as created
+            from analytics_events v
+            where v.name = 'visita' and v.page like 'app/%' and v.created_at >= v_from
+            group by 1) q)
   );
 end;
 $$;
