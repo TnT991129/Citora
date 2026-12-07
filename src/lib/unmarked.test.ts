@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isUnmarked } from './appointments'
+import { isUnmarked } from './unmarked'
 
 describe('isUnmarked: citas pasadas que el dueño no ha marcado', () => {
   const now = Date.parse('2026-12-07T15:00:00Z')
