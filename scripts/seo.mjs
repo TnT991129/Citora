@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path'
 const SITE = 'https://citora-app.com'
 const DIST = 'dist'
 const SUPPORT_EMAIL = 'businesscitora@gmail.com' // = src/lib/legal.ts
+const SUPPORT_WHATSAPP = '+53 5441 1364' // = src/lib/legal.ts
+const WA_URL = `https://wa.me/${SUPPORT_WHATSAPP.replace(/\D/g, '')}`
 const faq = JSON.parse(readFileSync('src/pages/landing/faq.json', 'utf8'))
 // El index.html que deja vite build. Si este paso ya se ejecutó, ese está guardado en 404.html (abajo)
 let template = readFileSync(join(DIST, 'index.html'), 'utf8')
@@ -107,7 +109,7 @@ function staticLanding(market) {
 <h2>Precio</h2><p>Pruébalo ${trial} días gratis con todo, equipo incluido. Sin permanencia. ${pay}</p>${pricing}
 <h2>Preguntas frecuentes</h2>${faqFor(market).map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
 </main>
-<footer><p>Contacto: <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> · <a href="${base}terminos">Términos de uso</a> · <a href="${base}privacidad">Privacidad</a>${market === 'cu' ? '' : ` · <a href="${base}reembolsos">Reembolsos</a>`}</p></footer>
+<footer><p>Contacto: <a href="${WA_URL}">WhatsApp ${SUPPORT_WHATSAPP}</a> · <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> · <a href="${base}terminos">Términos de uso</a> · <a href="${base}privacidad">Privacidad</a>${market === 'cu' ? '' : ` · <a href="${base}reembolsos">Reembolsos</a>`}</p></footer>
 </div>`
 }
 
@@ -120,7 +122,8 @@ function jsonLd(market) {
     url: `${SITE}/`,
     logo: `${SITE}/favicon.svg`,
     email: SUPPORT_EMAIL,
-    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: SUPPORT_EMAIL, availableLanguage: ['es', 'en'] },
+    telephone: SUPPORT_WHATSAPP.replace(/ /g, ''),
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: SUPPORT_EMAIL, telephone: SUPPORT_WHATSAPP.replace(/ /g, ''), url: WA_URL, availableLanguage: ['es', 'en'] },
   }
   const priced = plans(market)
   const app = {
@@ -260,7 +263,7 @@ ${faqFor('int').map(([q, a]) => `### ${q}\n${a}`).join('\n\n')}
 - [Términos de uso](${SITE}/terminos/)
 - [Privacidad](${SITE}/privacidad/)
 - [Reembolsos](${SITE}/reembolsos/)
-- Contacto: ${SUPPORT_EMAIL}
+- Contacto: ${SUPPORT_EMAIL} · WhatsApp ${SUPPORT_WHATSAPP} (${WA_URL})
 `,
 )
 

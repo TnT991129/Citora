@@ -11,7 +11,8 @@ import { approx, visitorCurrency } from '../lib/fx'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS } from '../lib/plans'
 import { supabase } from '../lib/supabase'
 import { IS_INT, MARKET } from '../lib/market'
-import { SUPPORT_EMAIL } from '../lib/legal'
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
+import { waLink } from '../lib/whatsapp'
 import { isAndroid, isStandalone } from '../lib/pwa'
 import type { Prices } from '../lib/types'
 import { AgendaClean, BarsArt, ChatChaos, HeroPhone, Ico, NightArt, Phone, ScreenAgenda, ScreenCreate, ScreenShare, StarsArt } from './landing/Demos'
@@ -53,6 +54,9 @@ const FAQ: [string, string][] = faqData.order.map((k) => {
   const [q, a] = own[k] ?? common[k]
   return [tx(q), tx(a)]
 })
+
+/** Chat de soporte de Citora por WhatsApp, con el saludo ya escrito */
+const supportWa = () => waLink(SUPPORT_WHATSAPP, tx('Hola, tengo una pregunta sobre Citora'))
 
 /** Moneda de la mensualidad en esta versión: CUP (Cuba) o USD (internacional) */
 const PAY = IS_INT ? 'USD' : 'CUP'
@@ -709,11 +713,11 @@ function Faq() {
       <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionHead id="preguntas-titulo" title={tx('Lo que todos preguntan antes de empezar')} />
-          {IS_INT && (
-            <p className="mt-5 text-slate-600">
-              {tx('¿Otra duda?')} <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-slate-900 underline decoration-[#f0532e] decoration-2 underline-offset-4">{tx('Escríbenos')}</a>
-            </p>
-          )}
+          <p className="mt-5 text-slate-600">
+            {tx('¿Otra duda?')}{' '}
+            <a href={supportWa()} target="_blank" rel="noopener noreferrer" className="font-bold text-slate-900 underline decoration-[#f0532e] decoration-2 underline-offset-4">{tx('Escríbenos por WhatsApp')}</a>
+            {IS_INT && <>{' '}<a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-slate-900 underline decoration-[#f0532e] decoration-2 underline-offset-4">{tx('o por correo')}</a></>}
+          </p>
         </div>
         <ul className="divide-y divide-slate-200 border-y border-slate-200">
           {FAQ.map(([q, a], i) => {
@@ -810,13 +814,14 @@ function Footer() {
             {showApk() && <li><a href={APK_URL} download="Citora.apk" className={link}>{tx('App para Android')}</a></li>}
           </ul>
         </nav>
-        <nav aria-label={tx('Legal')}>
-          <p className="font-bold">{tx('Legal')}</p>
+        <nav aria-label={tx('Legal y contacto')}>
+          <p className="font-bold">{tx('Legal y contacto')}</p>
           <ul className="mt-2">
             <li><Link to="/terminos" className={link}>{tx('Términos de uso')}</Link></li>
             <li><Link to="/privacidad" className={link}>{tx('Privacidad')}</Link></li>
             {IS_INT && <li><Link to="/reembolsos" className={link}>{tx('Reembolsos')}</Link></li>}
             {IS_INT && <li><a href={`mailto:${SUPPORT_EMAIL}`} className={`${link} break-all`}>{SUPPORT_EMAIL}</a></li>}
+            <li><a href={supportWa()} target="_blank" rel="noopener noreferrer" className={link}>WhatsApp {SUPPORT_WHATSAPP}</a></li>
           </ul>
         </nav>
       </div>
