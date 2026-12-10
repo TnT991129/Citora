@@ -267,6 +267,19 @@ cinta de logos (`landing.css` y `motion.ts`), pero nada en 3D.
   y comprobar que la portada sigue cargando rápido (medirlo antes y después).
 - No toca la base de datos ni el panel de los negocios: se puede lanzar sola, cuando se quiera.
 
+## 5. Logo nuevo en todas partes
+
+La web nueva usa el logo "Citora." (Plus Jakarta Sans 800, punto en #f0532e). La app y la pestaña
+siguen con el calendario, así que en esta actualización hay que cambiarlo todo a la vez:
+
+- Icono de la app con el monograma "C." blanco y punto naranja sobre #111827:
+  `public/_android/icon-192.png`, `icon-512.png` e `icon-maskable-512.png`.
+- Icono de la pestaña: `public/favicon.svg`.
+- Logo dentro de la app: `CitoraLogo` en `src/components/ui.tsx`.
+- Imagen al compartir el enlace: `public/og-image.png`.
+- Redes: en TikTok, poner de foto de perfil `redes/citora-perfil-monograma.png` cuando salga esta
+  actualización.
+
 ## Orden propuesto
 
 0. **Semana del 16 de noviembre:** el rediseño de la sección 0. Por partes: alta y bienvenida →
