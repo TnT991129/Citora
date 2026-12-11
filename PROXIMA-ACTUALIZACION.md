@@ -325,7 +325,7 @@ en el panel, Más → "Próximamente", cada una con un candado y sin poder abrir
   fidelidad bloqueada. Usa las mismas acciones de siempre. El tutorial del ordenador la explica. En el
   móvil el inicio sigue siendo Hoy hasta la parte 4.
 - [x] Parte 3 · Clientes en dos columnas (lista y ficha).
-- [ ] Parte 4 · Móvil: tira de días, resumen y línea de tiempo en la Agenda; repaso final.
+- [x] Parte 4 · Móvil: tira de días, resumen y línea de tiempo en la Agenda; repaso final.
 
 Elegido el 11 de diciembre de 2026, entre 3 propuestas, como el modelo que más gustó. **Referencia
 visual:** `prototipo/panel-c.html` (abrir en el navegador; se puede navegar entero y tiene un

@@ -4,7 +4,7 @@ import { InstallReminder } from '../../components/InstallReminder'
 import { Alert, Button, Modal, WhatsAppIcon } from '../../components/ui'
 import { buildMessage, fetchAppointments, fetchUnmarked, isActive, servicesText } from '../../lib/appointments'
 import { errorMessage } from '../../lib/errors'
-import { addDays, dateKey, money, timeOf, todayKey, dayTitle } from '../../lib/format'
+import { addDays, dateKey, money, timeOf, todayKey, dayTitle, weekdayOf, WEEKDAYS_SHORT } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
 import { supabase } from '../../lib/supabase'
 import type { Appointment } from '../../lib/types'
@@ -18,29 +18,30 @@ import { NewAppointment } from './NewAppointment'
 import { RateCard } from './RateCard'
 import { demoDay, demoSlots } from './tutorial'
 import { serverNow } from '../../lib/clockSkew'
-import { t as tx } from '../../lib/i18n'
+import { t as tx, tn } from '../../lib/i18n'
+import { charged } from '../../lib/payment'
+import { Ficha, YourDay } from './DeskAgenda'
 import { IS_INT } from '../../lib/market'
 
 export default function Today() {
-  const { business, status, services, link, tutorial } = usePanel()
+  const { business, status, staff, services, link, tutorial } = usePanel()
   const tz = business.timezone
   const today = todayKey(tz)
   const tomorrow = addDays(today, 1)
   const [params, setParams] = useSearchParams()
   const [real, setReal] = useState<Appointment[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState<Appointment | null>(null)
-  // Abierta con "Vino" de las citas sin marcar: empieza ya en el cobro de Completada
-  const [openDone, setOpenDone] = useState(false)
+  // La cita abierta en la hoja de abajo (su ficha) y, si hace falta, la ventana completa de siempre
+  const [selected, setSelected] = useState<string | null>(null)
+  const [modal, setModal] = useState<{ a: Appointment; complete?: boolean; move?: boolean } | null>(null)
   const [unmarked, setUnmarked] = useState<Appointment[]>([])
-  const [noShow, setNoShow] = useState<string | null>(null)
   const [adding, setAdding] = useState<{ date: string; time: string } | null>(null)
-  const [tab, setTab] = useState<'hoy' | 'mañana'>('hoy')
+  const [day, setDay] = useState(today)
+  const [who, setWho] = useState('')
+  const [yourDay, setYourDay] = useState(false)
   const [publishing, setPublishing] = useState(false)
-  const [remind, setRemind] = useState(false)
   const [confirming, setConfirming] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
-  const day = tab === 'hoy' ? today : tomorrow
   const realSlots = useDaySlots(day, refresh)
   const stepsVisible = useFirstStepsVisible()
 
@@ -49,7 +50,10 @@ export default function Today() {
   const [demoList, setDemoList] = useState<Appointment[]>([])
   useEffect(() => {
     if (demo) {
-      setTab('hoy')
+      setDay(today)
+      setWho('')
+      setSelected(null)
+      setYourDay(false)
       setDemoList(demoDay(today, tz, services, business.id))
     }
   }, [demo, today, tz, services, business.id])
@@ -68,7 +72,7 @@ export default function Today() {
     load()
   }, [load])
 
-  // "Nueva cita" del menú lateral del ordenador: ?nueva=1
+  // "Nueva cita" del menú: ?nueva=1
   useEffect(() => {
     if (params.get('nueva') !== '1') return
     params.delete('nueva')
@@ -79,29 +83,26 @@ export default function Today() {
   const list = demo ? demoList : real
   const slots = useMemo(() => (demo ? demoSlots() : realSlots), [demo, realSlots])
 
-  if (error && !demo) return <Alert>{error}</Alert>
+  if (error && !demo && !list) return <Alert>{error}</Alert>
   if (!list) return <TodaySkeleton />
 
-  const todays = list.filter((a) => dateKey(a.starts_at, tz) === today)
-  const tomorrows = list.filter((a) => dateKey(a.starts_at, tz) === tomorrow && isActive(a))
+  const team = staff.filter((s) => s.active)
   const now = serverNow()
+  const ofDay = list.filter((a) => dateKey(a.starts_at, tz) === day)
+  const activeDay = ofDay.filter(isActive)
   // Por confirmar: solo las que aún no han pasado (las pasadas salen en "¿Vinieron?")
   const pending = list.filter((a) => a.status === 'pendiente' && new Date(a.ends_at).getTime() > now)
-  const activeToday = todays.filter(isActive)
-  const expected = activeToday.reduce((s, a) => s + Number(a.total), 0)
-  const next = activeToday.find((a) => new Date(a.ends_at).getTime() > now)
+  const pendingDay = activeDay.filter((a) => a.status === 'pendiente' && new Date(a.ends_at).getTime() > now)
+  const expected = activeDay.reduce((s, a) => s + Number(a.total), 0)
+  const collected = activeDay.filter((a) => a.status === 'completada').reduce((s, a) => s + charged(a), 0)
   const canWhatsApp = hasModule(status.effective_plan, 'whatsapp')
-  const dayCount = (tab === 'hoy' ? activeToday : tomorrows).length
+  const tomorrows = list.filter((a) => dateKey(a.starts_at, tz) === tomorrow && isActive(a))
+  const toDo = pending.length + (demo ? 0 : unmarked.length) + (canWhatsApp && tomorrows.length > 0 && !demo ? 1 : 0)
+  const next = day === today ? activeDay.find((a) => (a.status === 'pendiente' || a.status === 'confirmada') && new Date(a.ends_at).getTime() > now) : undefined
+  const shown = who ? ofDay.filter((a) => a.staff_id === who) : ofDay
   const freeCount = slots?.filter((s) => s.available).length ?? 0
-  const changed = () => { setOpen(null); setOpenDone(false); setAdding(null); load() }
-
-  const markNoShow = async (a: Appointment) => {
-    setNoShow(a.id)
-    const { error } = await supabase.from('appointments').update({ status: 'no_asistio' }).eq('id', a.id)
-    setNoShow(null)
-    if (error) setError(errorMessage(error))
-    else load()
-  }
+  const sel = selected ? [...list, ...unmarked].find((a) => a.id === selected) || null : null
+  const changed = () => { setModal(null); setAdding(null); load() }
 
   const confirm = async (a: Appointment) => {
     if (demo) {
@@ -114,36 +115,60 @@ export default function Today() {
     if (error) setError(errorMessage(error))
     else load()
   }
+  const setStatus = async (a: Appointment, s: 'no_asistio' | 'cancelada') => {
+    const { error } = await supabase.from('appointments').update({ status: s }).eq('id', a.id)
+    if (error) setError(errorMessage(error))
+    else load()
+  }
 
-  const openAppt = (a: Appointment, done = false) => {
+  const openAppt = (a: Appointment) => {
     if (demo) return
-    setOpenDone(done)
-    setOpen(a)
+    setYourDay(false)
+    setSelected(a.id)
   }
   const newAppt = (time = '') => !demo && setAdding({ date: day, time })
+  const pickDay = (d: string) => {
+    if (demo) return
+    setDay(d)
+  }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {!stepsVisible && !demo && <InstallReminder appName={business.name} pushLink={link('ajustes')} />}
 
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0" data-tour="resumen">
-          <p className="text-sm font-medium text-slate-500">{greeting(tz)}</p>
-          <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{dayTitle(today)}</h1>
-          <p className="mt-1 text-[15px] text-slate-500">
-            <b className="text-slate-900">{activeToday.length === 1 ? tx('1 cita') : tx('{length} citas', { length: activeToday.length })}</b>
-            {pending.length > 0 && <> · <b className="text-amber-700">{pending.length} {tx('por confirmar')}</b></>}
-            {expected > 0 && <> · {money(expected, business.currency)} {tx('previstos')}</>}
-          </p>
-        </div>
-        <Button onClick={() => newAppt()} className="hidden shrink-0 lg:inline-flex" data-tour="fab">
-          <Icon name="plus" className="h-4 w-4" /> {tx('Nueva cita')}
-        </Button>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-slate-500">{day === today ? greeting(tz) : day === tomorrow ? tx('Mañana') : tx('Próximamente')}</p>
+        <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{dayTitle(day)}</h1>
       </div>
+
+      <DayStrip today={today} day={day} list={list} onDay={pickDay} />
+
+      {/* El resumen del día: al tocarlo se abre «Tu día» */}
+      <button
+        type="button"
+        onClick={() => !demo && setYourDay(true)}
+        data-tour="resumen"
+        className="card flex w-full items-center gap-3 p-3.5 text-left"
+        aria-haspopup="dialog"
+      >
+        <span className="min-w-0 flex-1 text-[15px] text-slate-500">
+          <b className="text-slate-900">{tn(activeDay.length, '{n} cita', '{n} citas')}</b>
+          {pendingDay.length > 0 && <> · <b className="text-amber-700">{tn(pendingDay.length, '{n} por confirmar', '{n} por confirmar')}</b></>}
+          {' · '}
+          {day <= today
+            ? <><b className="text-emerald-700">{money(collected, business.currency)}</b> {tx('cobrado')}</>
+            : <>{money(expected, business.currency)} {tx('previstos')}</>}
+        </span>
+        {toDo > 0 && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white" aria-label={tx('{n} cosas pendientes de ti', { n: toDo })}>{toDo}</span>}
+        <span className="shrink-0 text-sm font-semibold text-brand">{tx('Tu día')}</span>
+        <Icon name="chevron" className="h-4 w-4 shrink-0 text-slate-400" />
+      </button>
 
       {!demo && <FirstSteps />}
 
       <RateCard />
+
+      {error && <Alert>{error}</Alert>}
 
       {next && (
         <button
@@ -162,40 +187,11 @@ export default function Today() {
         </button>
       )}
 
-      {unmarked.length > 0 && !demo && (
-        <section aria-labelledby="sin-marcar">
-          <h2 id="sin-marcar" className="font-extrabold tracking-tight">{tx('¿Vinieron?')}</h2>
-          <p className="mb-2.5 text-sm text-slate-500">
-            {unmarked.length === 1 ? tx('1 cita ya pasó y está sin marcar.') : tx('{n} citas ya pasaron y están sin marcar.', { n: unmarked.length })}{' '}
-            {tx('Márcalas para que tus cobros y estadísticas estén al día. Si no, cuentan como que vinieron.')}
-          </p>
-          <div className="space-y-2">
-            {unmarked.map((a) => (
-              <div key={a.id} className="card flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-3.5">
-                <button onClick={() => openAppt(a)} className="flex min-w-0 flex-1 basis-48 items-center gap-3 text-left">
-                  <span aria-hidden className="h-10 w-1 shrink-0 rounded-full bg-amber-400" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{a.customer_name}</span>
-                    <span className="block truncate text-sm text-slate-500">
-                      {dateKey(a.starts_at, tz) === today ? tx('Hoy') : dayTitle(dateKey(a.starts_at, tz))}, {timeOf(a.starts_at, tz, true)} · {servicesText(a)}
-                    </span>
-                  </span>
-                </button>
-                <div className="flex shrink-0 gap-2">
-                  <Button size="sm" onClick={() => openAppt(a, true)}>{tx('Vino')}</Button>
-                  <Button size="sm" variant="secondary" onClick={() => markNoShow(a)} loading={noShow === a.id}>{tx('No vino')}</Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {pending.length > 0 && (
         <section>
           <h2 className="mb-2.5 font-extrabold tracking-tight">{tx('Por confirmar')}</h2>
           <div className="space-y-2">
-            {pending.map((a, i) => (
+            {pending.slice(0, 3).map((a, i) => (
               <div key={a.id} className="card flex items-center gap-3 p-3 sm:p-3.5">
                 <button onClick={() => openAppt(a)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <span aria-hidden className="h-10 w-1 shrink-0 rounded-full bg-amber-400" />
@@ -212,38 +208,48 @@ export default function Today() {
               </div>
             ))}
           </div>
+          {pending.length > 3 && (
+            <button type="button" onClick={() => setYourDay(true)} className="mt-2 text-sm font-semibold text-brand">
+              {tx('Ver las {n} por confirmar', { n: pending.length })}
+            </button>
+          )}
         </section>
       )}
 
       <section>
         <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-full bg-slate-100 p-1" role="tablist" aria-label={tx('Día')}>
-            {(['hoy', 'mañana'] as const).map((t) => (
+          <p className="min-w-0 text-sm text-slate-500">
+            {slots && slots.length > 0
+              ? <b className="text-emerald-700">{tn(freeCount, '{n} hueco libre', '{n} huecos libres')}</b>
+              : tx('Sin horario abierto')}
+            {slots && freeCount > 0 && tx(' · toca uno para añadir una cita')}
+          </p>
+          {(day === today || day === tomorrow) && (
+            <Button size="sm" variant="ghost" onClick={() => !demo && setPublishing(true)} disabled={!slots} className="shrink-0 text-brand">
+              <Icon name="sparkles" className="h-4 w-4" /> {tx('Publicar huecos')}
+            </Button>
+          )}
+        </div>
+        {team.length > 1 && (
+          <div className="no-scrollbar -mx-4 mb-2.5 flex gap-1.5 overflow-x-auto px-4" role="group" aria-label={tx('Profesional')}>
+            {[{ id: '', name: tx('Todos') }, ...team.map((s) => ({ id: s.id, name: s.name }))].map((s) => (
               <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => !demo && setTab(t)}
-                className={`rounded-full px-4 py-1.5 text-sm font-bold capitalize transition ${tab === t ? 'bg-white text-slate-900 shadow' : 'text-slate-500'}`}
+                key={s.id || 'all'}
+                type="button"
+                aria-pressed={who === s.id}
+                onClick={() => !demo && setWho(s.id)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${who === s.id ? 'bg-brand text-white shadow-md shadow-brand/30' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
               >
-                {t}
+                {s.name}
               </button>
             ))}
           </div>
-          <Button size="sm" variant="ghost" onClick={() => !demo && setPublishing(true)} disabled={!slots} className="shrink-0 text-brand">
-            <Icon name="sparkles" className="h-4 w-4" /> {tx('Publicar huecos')}
-          </Button>
-        </div>
-        <p className="mb-2.5 text-sm text-slate-500">
-          {dayCount === 1 ? tx('1 cita') : tx('{dayCount} citas', { dayCount: dayCount })}
-          {slots && slots.length > 0 && <> · <b className="text-emerald-700">{freeCount === 1 ? tx('1 hueco libre') : tx('{freeCount} huecos libres', { freeCount: freeCount })}</b></>}
-          {slots && freeCount > 0 && tx(' · toca uno para añadir una cita')}
-        </p>
+        )}
         <div data-tour="dia">
           <DayTimeline
             day={day}
-            isToday={tab === 'hoy'}
-            list={list}
+            isToday={day === today}
+            list={shown}
             slots={slots}
             onOpen={openAppt}
             onPick={(time) => newAppt(time)}
@@ -251,23 +257,70 @@ export default function Today() {
         </div>
       </section>
 
-      {canWhatsApp && tab === 'hoy' && tomorrows.length > 0 && !demo && (
-        remind ? <TomorrowReminders list={tomorrows} onClose={() => setRemind(false)} /> : (
-          <button onClick={() => setRemind(true)} className="card flex w-full items-center gap-3 text-left transition hover:bg-slate-50">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#25D366]/15 text-[#128C7E]"><WhatsAppIcon className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{tx('Mañana tienes')}{' '}{tomorrows.length === 1 ? tx('1 cita') : tx('{length} citas', { length: tomorrows.length })}</span>
-              <span className="block truncate text-sm text-slate-500">{tx('Recuérdaselas por WhatsApp, una detrás de otra')}</span>
-            </span>
-            <span className="shrink-0 rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-[#05301a]">{tx('Avisar')}</span>
+      {yourDay && (
+        <Modal open onClose={() => setYourDay(false)} title={tx('Tu día')}>
+          <YourDay
+            list={list}
+            unmarked={demo ? [] : unmarked}
+            canWhatsApp={canWhatsApp}
+            onOpen={openAppt}
+            onConfirm={confirm}
+            onCame={(a) => { setYourDay(false); setModal({ a, complete: true }) }}
+            onNoShow={(a) => setStatus(a, 'no_asistio')}
+            demo={demo}
+          />
+        </Modal>
+      )}
+      {sel && !modal && (
+        <Modal open onClose={() => setSelected(null)} title={sel.customer_name}>
+          <Ficha
+            key={sel.id}
+            a={sel}
+            bare
+            onClose={() => setSelected(null)}
+            onConfirm={() => confirm(sel)}
+            onCharge={() => setModal({ a: sel, complete: true })}
+            onMove={() => setModal({ a: sel, move: true })}
+            onNoShow={() => setStatus(sel, 'no_asistio')}
+            onCancel={async () => { await setStatus(sel, 'cancelada'); setSelected(null) }}
+            onFull={() => setModal({ a: sel })}
+          />
+        </Modal>
+      )}
+      {modal && <AppointmentModal appointment={modal.a} complete={modal.complete} move={modal.move} onClose={() => setModal(null)} onChanged={() => { setSelected(null); changed() }} />}
+      {adding && <NewAppointment defaultDate={adding.date} defaultTime={adding.time} defaultStaff={who || null} onClose={() => setAdding(null)} onCreated={changed} />}
+      {publishing && slots && <PublishFreeSlots when={day === today ? 'hoy' : 'mañana'} slots={slots} onClose={() => setPublishing(false)} />}
+      {demo && tutorial.step?.sheet === 'nueva' && <DemoNewSheet />}
+    </div>
+  )
+}
+
+/** La tira de días: hoy y las dos semanas siguientes, con un punto si hay citas */
+function DayStrip({ today, day, list, onDay }: { today: string; day: string; list: Appointment[]; onDay: (d: string) => void }) {
+  const { business } = usePanel()
+  const tz = business.timezone
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i))
+  const count = (d: string) => list.filter((a) => isActive(a) && dateKey(a.starts_at, tz) === d).length
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5" role="group" aria-label={tx('Elige el día')}>
+      {days.map((d) => {
+        const n = count(d)
+        const on = d === day
+        return (
+          <button
+            key={d}
+            type="button"
+            onClick={() => onDay(d)}
+            aria-pressed={on}
+            aria-label={`${d === today ? tx('Hoy') : dayTitle(d)} · ${tn(n, '{n} cita', '{n} citas')}`}
+            className={`flex w-[52px] shrink-0 flex-col items-center rounded-2xl py-2 transition ${on ? 'bg-brand text-white shadow-md shadow-brand/30' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
+          >
+            <span className={`text-[11px] font-semibold uppercase ${on ? 'text-white/80' : 'text-slate-500'}`}>{d === today ? tx('Hoy') : WEEKDAYS_SHORT[weekdayOf(d)]}</span>
+            <span className="text-lg font-extrabold leading-tight tabular-nums">{Number(d.slice(8, 10))}</span>
+            <span aria-hidden className={`mt-0.5 h-1.5 w-1.5 rounded-full ${n ? (on ? 'bg-white' : 'bg-brand') : 'bg-transparent'}`} />
           </button>
         )
-      )}
-
-      {open && <AppointmentModal appointment={open} complete={openDone} onClose={() => { setOpen(null); setOpenDone(false) }} onChanged={changed} />}
-      {adding && <NewAppointment defaultDate={adding.date} defaultTime={adding.time} onClose={() => setAdding(null)} onCreated={changed} />}
-      {publishing && slots && <PublishFreeSlots when={tab} slots={slots} onClose={() => setPublishing(false)} />}
-      {demo && tutorial.step?.sheet === 'nueva' && <DemoNewSheet />}
+      })}
     </div>
   )
 }

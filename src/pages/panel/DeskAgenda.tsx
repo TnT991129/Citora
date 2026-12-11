@@ -1,8 +1,7 @@
 // Agenda del ordenador (modelo C, «la agenda manda»): una columna por profesional con la raya de la
 // hora actual, colores por estado y huecos que se tocan para apuntar una cita; a la derecha, «Tu día»
-// (sustituye a la pantalla Hoy) y, al tocar una cita, su ficha en ese mismo sitio. En el móvil sigue
-// la pantalla Hoy (Home decide). Las acciones son las mismas de siempre (AppointmentModal, Today):
-// no cambia nada de lo que se guarda.
+// (sustituye a la pantalla Hoy) y, al tocar una cita, su ficha en ese mismo sitio. En el móvil, Today usa
+// «Tu día» y la ficha en hojas que suben desde abajo. Las acciones son las mismas de siempre: no cambia nada de lo que se guarda.
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { InstallReminder } from '../../components/InstallReminder'
@@ -454,7 +453,7 @@ function Avatar({ name, photo, size = 30 }: { name: string; photo: string | null
 // ---------------------------------------------------------------------------------------------------
 // «Tu día»: lo de hoy, lo que te toca hacer y tu enlace
 
-function YourDay({ list, unmarked, canWhatsApp, onOpen, onConfirm, onCame, onNoShow, demo }: {
+export function YourDay({ list, unmarked, canWhatsApp, onOpen, onConfirm, onCame, onNoShow, demo }: {
   list: Appointment[] | null
   unmarked: Appointment[]
   canWhatsApp: boolean
@@ -594,8 +593,10 @@ function YourDay({ list, unmarked, canWhatsApp, onOpen, onConfirm, onCame, onNoS
 // ---------------------------------------------------------------------------------------------------
 // La ficha de la cita, en el sitio de «Tu día»
 
-function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCancel, onFull }: {
+export function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCancel, onFull, bare = false }: {
   a: Appointment
+  /** Dentro de una ventana (móvil): sin tarjeta, sin nombre repetido ni botón de cerrar propio */
+  bare?: boolean
   onClose: () => void
   onConfirm: () => void
   onCharge: () => void
@@ -621,15 +622,15 @@ function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCancel, on
   }
 
   return (
-    <section className="card space-y-4">
+    <section className={bare ? 'space-y-4' : 'card space-y-4'}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{tx('Cita')}</p>
-          <h2 className="truncate text-lg font-extrabold tracking-tight">{a.customer_name}</h2>
+          {!bare && <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{tx('Cita')}</p>}
+          {!bare && <h2 className="truncate text-lg font-extrabold tracking-tight">{a.customer_name}</h2>}
           <p className="text-sm font-semibold text-brand">{dayTitle(dateKey(a.starts_at, tz))} · {timeOf(a.starts_at, tz, true)} – {timeOf(a.ends_at, tz, true)}</p>
           {who && <p className="text-sm text-slate-500">{tx('Con')} <b className="text-slate-800">{who.name}</b></p>}
         </div>
-        <button type="button" onClick={onClose} className="pn-ibtn -mr-2 -mt-2" aria-label={tx('Volver a Tu día')}><Icon name="x" className="h-4 w-4" /></button>
+        {!bare && <button type="button" onClick={onClose} className="pn-ibtn -mr-2 -mt-2" aria-label={tx('Volver a Tu día')}><Icon name="x" className="h-4 w-4" /></button>}
       </div>
 
       <div className="rounded-xl bg-slate-50 p-3 text-sm">

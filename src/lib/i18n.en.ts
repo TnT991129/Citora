@@ -2469,4 +2469,11 @@ export const EN: Record<string, string> = {
   "Gasto medio": "Average spend",
   "Última visita": "Last visit",
   "Próxima cita": "Next appointment",
+  "cobrado": "collected",
+  "{n} cosas pendientes de ti": "{n} things waiting for you",
+  "Ver las {n} por confirmar": "See all {n} to confirm",
+  "Sin horario abierto": "No opening hours",
+  "Elige el día": "Pick a day",
+  "{n} hueco libre": "{n} free slot",
+  "{n} huecos libres": "{n} free slots",
 }
