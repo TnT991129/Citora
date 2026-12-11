@@ -1,4 +1,4 @@
-import type { PlanKey } from './types'
+import type { PlanKey, Prices } from './types'
 import { t } from './i18n'
 import { IS_INT } from './market'
 
@@ -94,4 +94,11 @@ export function includedIn(plan: PaidPlan, intl: boolean = IS_INT): ModuleKey[] 
 /** El plan más barato de esta versión que incluye el módulo (para decir "está en el plan Pro") */
 export function cheapestPlanWith(module: ModuleKey): PaidPlan {
   return PAID_PLANS.find((p) => hasModule(p, module)) || 'ultra'
+}
+
+/** Días de prueba gratis de una versión: Cuba e internacional tienen los suyos (ver get_public_prices).
+ *  Si la base aún no manda los de la internacional, valen los de Cuba, como hasta ahora. */
+export function trialDaysOf(p: Pick<Prices, 'trial_days' | 'trial_days_int'> | null | undefined, intl: boolean = IS_INT): number | undefined {
+  if (!p) return undefined
+  return intl ? p.trial_days_int ?? p.trial_days : p.trial_days
 }

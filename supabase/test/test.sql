@@ -1272,6 +1272,36 @@ do $$ begin
 end $$;
 update platform_settings set default_timezone = 'Etc/GMT+4';
 delete from auth.users where id in ('33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444');
+
+-- Días de prueba aparte para Cuba y la versión internacional
+insert into auth.users (id, email) values
+  ('35353535-3535-3535-3535-353535353535', 'prueba-cu@test.com'),
+  ('36363636-3636-3636-3636-363636363636', 'prueba-int@test.com'),
+  ('37373737-3737-3737-3737-373737373737', 'prueba-int2@test.com');
+update platform_settings set trial_days = 4, trial_days_int = null;
+do $$ begin
+  assert (get_public_prices()->>'trial_days_int')::int = 4, 'sin días propios: los de Cuba';
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '37373737-3737-3737-3737-373737373737';
+select create_business('Prueba Int Igual', 'prueba-int-igual', 'otro', '13055550199', null, '#0ea5e9', '[]', '[]', 'USD', false, null, 'int', 'America/New_York');
+reset role;
+update platform_settings set trial_days_int = 10;
+set role authenticated;
+set request.jwt.claim.sub = '35353535-3535-3535-3535-353535353535';
+select create_business('Prueba Cuba', 'prueba-cuba', 'otro', '55550190', null, '#0ea5e9', '[]', '[]');
+set request.jwt.claim.sub = '36363636-3636-3636-3636-363636363636';
+select create_business('Prueba Int', 'prueba-int', 'otro', '13055550190', null, '#0ea5e9', '[]', '[]', 'USD', false, null, 'int', 'America/New_York');
+reset role;
+do $$ begin
+  assert (select trial_ends_at from businesses where slug = 'prueba-cuba') between now() + interval '4 days' - interval '1 minute' and now() + interval '4 days' + interval '1 minute', 'Cuba: sus 4 días';
+  assert (select trial_ends_at from businesses where slug = 'prueba-int') between now() + interval '10 days' - interval '1 minute' and now() + interval '10 days' + interval '1 minute', 'internacional: sus 10 días';
+  assert (select trial_ends_at from businesses where slug = 'prueba-int-igual') between now() + interval '4 days' - interval '1 minute' and now() + interval '4 days' + interval '1 minute', 'internacional sin días propios: los de Cuba';
+  assert (get_public_prices()->>'trial_days')::int = 4 and (get_public_prices()->>'trial_days_int')::int = 10, 'la portada recibe los dos';
+end $$;
+select expect_error($$update platform_settings set trial_days_int = 61$$, 'check');
+update platform_settings set trial_days = 3, trial_days_int = null;
+delete from auth.users where id in ('35353535-3535-3535-3535-353535353535', '36363636-3636-3636-3636-363636363636', '37373737-3737-3737-3737-373737373737');
 set role authenticated;
 
 -- ===== Aviso de que se acaba la prueba gratis =====

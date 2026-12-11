@@ -14,7 +14,7 @@ import { errorMessage } from '../lib/errors'
 import { cleanPhone, currencyFields, currencyOptions, duration, money, price, slugify, WEEKDAYS_SHORT } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { BUSINESS_TYPES, businessType } from '../lib/templates'
-import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE } from '../lib/plans'
+import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, trialDaysOf } from '../lib/plans'
 import type { Prices } from '../lib/types'
 import { IS_INT, isCubanPhone, marketBase } from '../lib/market'
 import { panelPath, publicUrl, siteUrl } from '../lib/url'
@@ -252,7 +252,7 @@ export default function Create() {
     }
   }
 
-  if (done) return <Welcome id={done.id} slug={done.slug} draft={draft} trialDays={prices.trial_days ?? null} />
+  if (done) return <Welcome id={done.id} slug={done.slug} draft={draft} trialDays={trialDaysOf(prices) ?? null} />
 
   if (existing && session) {
     return (
@@ -616,7 +616,7 @@ export default function Create() {
             <p className="text-sm text-slate-700">
               <b>{draft.name}</b> · {draft.services.filter((s) => s.name.trim()).length} {tx('servicios · desde')}{' '}{money(Math.min(...draft.services.filter((s) => s.name.trim()).map((s) => s.price)), main)}
             </p>
-            <p className="mt-1 text-sm text-slate-600">{prices.trial_days ? tx('Tendrás {trial_days} días gratis con todo incluido.', { trial_days: prices.trial_days }) : tx('Empiezas con una prueba gratis con todo incluido.')} {IS_INT
+            <p className="mt-1 text-sm text-slate-600">{trialDaysOf(prices) ? tx('Tendrás {trial_days} días gratis con todo incluido.', { trial_days: trialDaysOf(prices) }) : tx('Empiezas con una prueba gratis con todo incluido.')} {IS_INT
                 ? tx('Después eliges: Básico ({basic}/mes), Pro ({pro}/mes) o Equipo, si trabajas con más personas ({team}/mes).', { basic: money(prices.int_inicio ?? 7.99, 'USD'), pro: money(prices.int_basico ?? 12.99, 'USD'), team: money(prices.int_ultra ?? 23.5, 'USD') })
                 : <>{tx('Después eliges: Solo (')}{money(prices.basico, 'CUP')}{tx('/mes) o Equipo, si trabajas con más personas (')}{money(prices.ultra, 'CUP')}{tx('/mes).')}</>}</p>
           </div>

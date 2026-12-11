@@ -36,6 +36,13 @@ export function usePushOnThisDevice(): boolean | null {
   return on
 }
 
+/** Herramientas anunciadas que aún no se pueden usar: salen bloqueadas, sin enlace (ver
+ *  PROXIMA-ACTUALIZACION.md). Cuando estén hechas, pasan a TOOLS (lib/onboarding.ts). */
+const COMING_SOON = [
+  { id: 'temas', label: tx('Tienda de temas'), desc: tx('Diseños listos para tu página de reservas, con un toque'), icon: 'palette' },
+  { id: 'fidelidad', label: tx('Tarjetas de fidelidad'), desc: tx('Tarjetas de sellos para tus clientes: premia a quien vuelve'), icon: 'ticket' },
+] as const
+
 export default function More() {
   const { business, status, link, onboarding, updateOnboarding, showTour, showNews, tutorial } = usePanel()
   const tools = activeTools(onboarding)
@@ -94,6 +101,24 @@ export default function More() {
           </RowList>
         </div>
       )}
+
+      <div>
+        <SectionTitle right={<span className="text-xs text-slate-400">{tx('Llegan en la próxima actualización')}</span>}>{tx('Próximamente')}</SectionTitle>
+        <RowList>
+          {COMING_SOON.map((t) => (
+            <div key={t.id} className="flex items-center gap-3 px-4 py-3.5" aria-disabled="true">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Icon name={t.icon} className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1 opacity-70">
+                <span className="block font-semibold">{t.label}</span>
+                <span className="block text-sm text-slate-500">{t.desc}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500">
+                <Icon name="lock" className="h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">{tx('Próximamente')}</span>
+              </span>
+            </div>
+          ))}
+        </RowList>
+      </div>
 
       <ReferralCard code={business.code} />
 

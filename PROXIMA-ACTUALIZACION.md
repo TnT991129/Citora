@@ -267,6 +267,144 @@ cinta de logos (`landing.css` y `motion.ts`), pero nada en 3D.
   y comprobar que la portada sigue cargando rápido (medirlo antes y después).
 - No toca la base de datos ni el panel de los negocios: se puede lanzar sola, cuando se quiera.
 
+## 5. Días de prueba gratis aparte para Cuba y la versión internacional — ✅ hecho el 11 de diciembre de 2026 (sin publicar)
+
+Pedido por el dueño de Citora: poder dar, por ejemplo, 3 días de prueba en Cuba y 14 fuera.
+Está en la rama `claude/dias-prueba-por-version` (sale de `main`, sin el rediseño de noche).
+
+- **Ajustes del administrador → Prueba y descuentos:** dos campos, "Prueba gratis · Cuba" (el de
+  siempre) y "Prueba gratis · Internacional". Vacío = los mismos días que Cuba.
+- Solo cuenta para los negocios que se crean después; los que ya están en prueba no cambian.
+- La portada, el asistente de crear la app y las páginas de temas enseñan los días de su versión.
+- **Base de datos:** una columna nueva y vacía, `platform_settings.trial_days_int` (0 a 60 días);
+  `create_business` y `get_public_prices` la usan. Al aplicarla no cambia nada para nadie hasta
+  que se ponga un número. Probado con `supabase/test/test.sql` y aplicándola sobre una base con datos.
+
+**Para publicarlo, en este orden:**
+
+1. Unir la rama a `main` (se publica la web). Si la web sale antes que la base, todo sigue como
+   hoy y el campo "Internacional" sale desactivado con un aviso.
+2. GitHub → Actions → "Aplicar schema.sql a Supabase" → destino `oficial`.
+3. Poner los días de la versión internacional en Ajustes → Prueba y descuentos.
+4. Cuando se publique el rediseño de noche (portada, asistente y páginas de temas), usar en él
+   `trialDaysOf(prices)` en lugar de `prices.trial_days`.
+
+## 6. Para la actualización siguiente (no esta): tienda de temas y tarjetas de fidelidad
+
+Decidido el 11 de diciembre de 2026. **En esta actualización solo salen anunciadas y bloqueadas**:
+en el panel, Más → "Próximamente", cada una con un candado y sin poder abrirse (`COMING_SOON` en
+`panel/More.tsx`). Cuando estén hechas, pasan a `TOOLS` (`lib/onboarding.ts`) y se quitan de ahí.
+
+- **Tienda de temas:** diseños listos para la página de reservas del negocio, que se aplican con un
+  toque (sobre lo que ya guarda Apariencia).
+- **Tarjetas de fidelidad:** tarjetas de sellos para los clientes, que premian a quien vuelve.
+  Ojo: ya existe una versión sencilla, "Tarjeta de cliente fiel" en Reglas de reserva (cada N
+  visitas, un premio; `loyalty_enabled`, `loyalty_every`, `loyalty_reward`). **No se toca ni se
+  bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
+  que cada negocio tenga configurado.
+
+## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — sin hacer
+
+Elegido el 11 de diciembre de 2026, entre 3 propuestas, como el modelo que más gustó. **Referencia
+visual:** `prototipo/panel-c.html` (abrir en el navegador; se puede navegar entero y tiene un
+selector «¿Dónde está…?» que dice dónde queda cada opción). **Copiar el diseño de ahí.** Mantiene
+la paleta de noche de la app (fondo `#0b0908`, texto `#f4efe9`, naranja `#ff6b1a` solo para lo que
+pide acción). Conserva **todas** las opciones del panel actual; solo cambia dónde están. La web de
+los clientes no cambia y no hace falta tocar la base de datos para la estructura.
+
+**Ordenador**
+- **Barra de iconos a la izquierda:** Agenda (con el número de citas por confirmar), Clientes,
+  Dinero, Mi página, Atraer, Equipo; abajo y apartadas, Cuenta y Ayuda.
+- Cada sección con varias opciones abre su **menú propio** al lado:
+  - Dinero: Caja del día, Estadísticas, Gastos, Ingresos extra, Inversiones.
+  - Mi página: Enlace y compartir, Servicios y precios, Horario, Apariencia, Galería, Opiniones,
+    Tienda de temas (bloqueada, «Pronto»).
+  - Atraer: Recordatorios, Lista de espera, Cupones, Bonos, Tarjetas de fidelidad (bloqueada).
+  - Equipo: Equipo, Reglas de reserva.
+  - Cuenta: Mensualidad, Ajustes y avisos, Respaldo, Invita y gana meses, Instalar el panel.
+  - Ayuda: Tutorial, Hablar con una persona, Grupo de Citora, Novedades.
+- **Barra de arriba:** buscador «Buscar o ir a…» (también con Ctrl K / ⌘K) que encuentra
+  opciones, clientes y acciones; botón «Mi página»; botón **«+ Nuevo»** con menú: Cita, Cerrar un
+  día u hora, Cliente, Gasto, Ingreso extra, Cupón.
+- **Agenda (pantalla de inicio):**
+  - Una columna por profesional, con su foto/inicial y lo ocupado que está ese día.
+  - Línea naranja de la hora actual.
+  - Colores por estado: confirmada = naranja, por confirmar = borde punteado con etiqueta,
+    hecha = verde con ✓, descanso = rayado.
+  - Tocar un hueco vacío abre «Nueva cita» con esa hora y ese profesional ya puestos.
+  - Filtro por profesional y vista Día / Semana; flechas y botón «Hoy».
+- **Panel derecho «Tu día»** (sustituye a la pantalla Hoy): citas e ingresos del día con barra de
+  lo cobrado frente a lo previsto, quién está ahora y quién viene después, **pendiente de ti**
+  (confirmar citas, ¿vinieron?, avisar a los de mañana) y el enlace para compartir.
+- **Al tocar una cita**, ese panel pasa a ser su ficha: hora, profesional, servicio y precio;
+  botón principal según el estado (Confirmar / Cobrar / Cobrada); WhatsApp, Mover, No vino,
+  Cancelar; nota del cliente; «Ver ficha completa»; tarjeta de fidelidad bloqueada.
+- **Clientes:** lista a la izquierda (buscador y filtros Todos / Fieles / No vuelven / Nuevos) y
+  ficha a la derecha (visitas, gastado, última visita, gasto medio, próxima cita, notas, historial).
+
+**Móvil**
+- Arriba: negocio, fecha y lupa (abre el mismo buscador).
+- Agenda: tira de días, resumen «9 citas · 2 por confirmar · $118 cobrado» que abre «Tu día»,
+  filtro por profesional y las citas en **línea de tiempo** con la marca «Ahora».
+- Tocar una cita abre su ficha desde abajo (mismas acciones que en ordenador).
+- Barra de abajo: Agenda, Clientes, **+** (Nueva cita, cerrar un hueco, gasto, ingreso, cupón),
+  Dinero (con sus opciones en pestañas), Más (buscador y el resto de secciones en cuadrícula).
+
+**Cuidado al hacerlo**
+- Hacerlo por partes y probar cada una en `staging` antes de publicar; no cambiar ninguna función
+  de la base de datos ni lo que guarda cada opción, solo la navegación y las pantallas.
+- Todas las rutas actuales del panel deben seguir abriendo (redirigir las viejas a su sitio nuevo)
+  para que no se rompan enlaces ni el tutorial.
+- Tienda de temas y Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
+- El tutorial paso a paso tendrá que señalar los sitios nuevos.
+
+## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — sin hacer
+
+Elegido el 11 de diciembre de 2026, entre 3 propuestas. **Referencia visual:**
+`prototipo/panel-admin-c.html` (se navega entero, en ordenador y móvil, con Cuba e Internacional, y
+tiene un selector «¿Dónde está…?»). **Copiar el diseño de ahí.** Es el mismo modelo que el panel
+del dueño nuevo (sección 7), para que los dos se manejen igual, con la paleta de noche de la app.
+Conserva **todas** las opciones del panel actual (`src/pages/admin/`); solo cambia dónde están y
+cómo se ven. No hace falta tocar la base de datos para la estructura.
+
+**Ordenador**
+- **Barra de iconos a la izquierda:** Inicio (con el número de cosas para hoy), Negocios, Cobros
+  (con los comprobantes por revisar), Números, Mensajes; abajo y apartados, Ajustes y Salir.
+- Cada sección con varias opciones abre su **menú propio** al lado:
+  - Negocios: Negocios, Cuentas sin negocio.
+  - Cobros: Comprobantes, Pagos registrados, Registrar pago a mano.
+  - Números: Dinero, Negocios y prueba (embudo del registro al pago, tipos, nuevos por mes),
+    Reservas, Invitaciones, Visitas y tráfico.
+  - Mensajes: Encuestas, Avisos en este dispositivo.
+  - Ajustes: Dónde te pagan, Mensualidades, Prueba y descuentos, Contacto, Negocios nuevos,
+    Técnico. Botón «Guardar cambios» arriba de cada uno.
+- **Barra de arriba:** buscador (también Ctrl K / ⌘K) que encuentra negocios por nombre o código
+  y cualquier opción; el cambio **Cuba / Internacional** siempre a la vista, cada uno con su número
+  de comprobantes pendientes.
+- **Inicio:** 4 cifras (cobrado este mes, pagando, en prueba, activación), cobrado por mes y embudo
+  de 30 días; a la derecha el panel **«Para hoy»** (comprobantes, pruebas que acaban, atascados y
+  vencidos, cada uno con su botón) y los últimos pagos.
+- **Negocios:** buscador, orden y filtros con su número (Todos, En prueba, Pagando, Vencidos,
+  Atascados, Cortesía, Sin negocio); tabla con negocio y aviso debajo, estado, primeros pasos x/6
+  y reservas en 30 días. **Al tocar un negocio su ficha se abre al lado sin salir de la tabla:**
+  aviso de su estado, 3 cifras, mensaje por WhatsApp con tipo, Registrar pago, Dar días, Su
+  página y, plegado en «Más opciones», cortesía, zona horaria, contraseña provisional, cambiar de
+  versión, inhabilitar y eliminar.
+- **Comprobantes:** tarjetas con la captura, importe, meses y nota, Aprobar / Rechazar / WhatsApp.
+
+**Móvil**
+- Arriba: Citora Admin, lupa y el cambio Cuba / Internacional.
+- Barra de abajo: Inicio, Negocios, Cobros (con número), Números y Más (Mensajes y Ajustes, con
+  buscador).
+- Las opciones de cada sección, en pestañas deslizables; la ficha de un negocio se abre a pantalla
+  completa con «‹ Negocios».
+
+**Cuidado al hacerlo**
+- Las mismas funciones de la base de datos que hoy (`admin_stats_for`, `admin_business_activity`,
+  etc.): no cambiar lo que guardan ni cómo se aprueban los pagos.
+- Probarlo en `staging` antes de publicar; las confirmaciones de borrar, inhabilitar y cambiar de
+  versión se quedan como están.
+
 ## Orden propuesto
 
 0. **Semana del 16 de noviembre:** el rediseño de la sección 0. Por partes: alta y bienvenida →
@@ -274,8 +412,10 @@ cinta de logos (`landing.css` y `motion.ts`), pero nada en 3D.
    administrador. La sección 0 ya incluye "Escribirle" a clientes que no vienen (punto 2 de la
    sección 3); "Avisar a todos" (punto 1) ya está hecho.
 1. Mejoras rápidas de la sección 3: pedir opiniones.
-2. Agenda en columnas por profesional.
-3. Ausencias por profesional.
-4. Dividir en Solo / Equipo y lanzar.
-5. Después, por este orden: resto de la sección 3, comisiones, precio por profesional, cuentas de
+2. **Paneles nuevos (secciones 7 y 8), con la misma estructura:** primero el del dueño (ya trae
+   la agenda en columnas por profesional, el punto 3 de esta lista), después el de administrador.
+3. Agenda en columnas por profesional (sale con el panel del dueño nuevo).
+4. Ausencias por profesional.
+5. Dividir en Solo / Equipo y lanzar.
+6. Después, por este orden: resto de la sección 3, comisiones, precio por profesional, cuentas de
    trabajadores, productos y sucursales.

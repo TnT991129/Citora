@@ -7,7 +7,7 @@ import { track } from '../lib/analytics'
 import { setBrandColor } from '../lib/brand'
 import { money } from '../lib/format'
 import { approx, visitorCurrency } from '../lib/fx'
-import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS } from '../lib/plans'
+import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS, trialDaysOf } from '../lib/plans'
 import { supabase } from '../lib/supabase'
 import { IS_INT } from '../lib/market'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
@@ -73,7 +73,7 @@ export default function Landing() {
     supabase.rpc('get_public_prices').then(({ data }) => data && setPrices(data as Prices))
   }, [])
 
-  const trial = prices.trial_days ?? 5
+  const trial = trialDaysOf(prices) ?? 5
   const price = IS_INT ? prices.int_basico ?? 12.99 : prices.basico
   const basicPrice = prices.int_inicio ?? 7.99
   const teamPrice = IS_INT ? prices.int_ultra ?? 22.99 : prices.ultra || DEFAULT_TEAM_PRICE

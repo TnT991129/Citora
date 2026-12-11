@@ -2361,4 +2361,10 @@ export const EN: Record<string, string> = {
   "Tú cierras a las 8. Tu agenda no.": "You close at 8. Your calendar doesn't.",
   "Mientras descansas, tus clientes eligen hora y reservan solos.": "While you rest, your clients pick a time and book on their own.",
   "Cada mensaje que no contestas a tiempo es una cita que se lleva otro. Con Citora ven tus horas libres, eligen servicio y reservan desde un enlace, en segundos. Mañana abres con la agenda llena.": "Every message you don't answer in time is a booking someone else gets. With Citora they see your free times, pick a service and book from a link in seconds. Tomorrow you open with a full calendar.",
+  'Llegan en la próxima actualización': 'Coming in the next update',
+  'Próximamente': 'Coming soon',
+  'Tienda de temas': 'Theme store',
+  'Diseños listos para tu página de reservas, con un toque': 'Ready-made designs for your booking page, in one tap',
+  'Tarjetas de fidelidad': 'Loyalty cards',
+  'Tarjetas de sellos para tus clientes: premia a quien vuelve': 'Stamp cards for your clients: reward the ones who come back',
 }
