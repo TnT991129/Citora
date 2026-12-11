@@ -12,7 +12,7 @@ import { supabase } from '../lib/supabase'
 import { SITE_BASE } from '../lib/market'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
 import { waLink } from '../lib/whatsapp'
-import { ThemeToggle } from '../components/ThemeToggle'
+import { NightBackdrop } from '../components/NightBackdrop'
 import topicsData from './landing/topics.json'
 import NotFound from './NotFound'
 import './landing/landing.css'
@@ -70,7 +70,8 @@ export default function TopicPage() {
   const other = TOPICS.filter((t) => t.group !== topic.group)
 
   return (
-    <div className="lp min-h-dvh" lang="es">
+    <div className="lp lpx-app min-h-dvh" lang="es">
+      <NightBackdrop />
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-slate-900 focus:px-4 focus:py-3 focus:font-bold focus:text-white">Saltar al contenido</a>
       <header className="border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
@@ -78,9 +79,8 @@ export default function TopicPage() {
             <span className="lp-h">Citora<span className="text-[#f0532e]">.</span></span>
           </a>
           <div className="flex items-center gap-2">
-            <ThemeToggle className="hidden sm:flex" />
-            <a href={href('entrar')} className="flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">Entrar</a>
-            <a href={href('crear')} className="flex min-h-11 items-center whitespace-nowrap rounded-full bg-slate-900 px-5 text-sm font-bold text-white transition hover:bg-slate-700">Crear mi app</a>
+            <a href={href('entrar')} className="flex min-h-11 items-center whitespace-nowrap rounded-[10px] px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">Entrar</a>
+            <a href={href('crear')} className="flex min-h-11 items-center whitespace-nowrap lpx-btn rounded-[10px] px-5 text-sm font-semibold">Crear mi app</a>
           </div>
         </div>
       </header>
@@ -94,14 +94,14 @@ export default function TopicPage() {
             <h1 id="tema-titulo" className="lp-h mt-4 text-[2.6rem] sm:text-6xl">{topic.h1}</h1>
             <p className="mt-6 text-lg leading-relaxed text-slate-600 sm:text-xl">{topic.intro}</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <a href={href('crear')} className="lp-cta inline-flex min-h-14 items-center justify-center rounded-2xl px-8 text-[1.15rem] font-bold">Crear mi app gratis</a>
+              <a href={href('crear')} className="lp-cta inline-flex min-h-14 items-center justify-center rounded-[10px] px-8 text-[1.15rem] font-bold">Crear mi app gratis</a>
               <p className="text-sm font-medium text-slate-600">{trial} días gratis · Sin tarjeta · Lista en 5 minutos</p>
             </div>
           </div>
         </section>
 
-        <section className="bg-[#fafafa] px-4 py-14" aria-labelledby="incluye-titulo">
-          <div className="mx-auto max-w-3xl">
+        <section className="px-4 py-8" aria-labelledby="incluye-titulo">
+          <div className="lpx-frost mx-auto max-w-3xl rounded-[24px] px-6 py-10 sm:px-10">
             <h2 id="incluye-titulo" className="lp-h text-3xl sm:text-4xl">Lo que incluye</h2>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {topic.points.map((p) => (
@@ -114,8 +114,8 @@ export default function TopicPage() {
           </div>
         </section>
 
-        <section className="px-4 py-14" aria-label="Cómo te ayuda Citora">
-          <div className="mx-auto max-w-3xl space-y-10">
+        <section className="px-4 py-8" aria-label="Cómo te ayuda Citora">
+          <div className="lpx-frost mx-auto max-w-3xl space-y-10 rounded-[24px] px-6 py-10 sm:px-10">
             {topic.sections.map((s) => (
               <div key={s.h2}>
                 <h2 className="lp-h text-3xl sm:text-4xl">{s.h2}</h2>
@@ -141,8 +141,8 @@ export default function TopicPage() {
           </div>
         </section>
 
-        <section className="bg-[#fafafa] px-4 py-14" aria-labelledby="faq-titulo">
-          <div className="mx-auto max-w-3xl">
+        <section className="px-4 py-8" aria-labelledby="faq-titulo">
+          <div className="lpx-frost mx-auto max-w-3xl rounded-[24px] px-6 py-10 sm:px-10">
             <h2 id="faq-titulo" className="lp-h text-3xl sm:text-4xl">Preguntas frecuentes</h2>
             <div className="mt-6 divide-y divide-slate-200 border-y border-slate-200">
               {topic.faq.map(([q, a]) => (
@@ -169,7 +169,7 @@ export default function TopicPage() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-[#fafafa] px-4 py-12 text-sm">
+      <footer className="mt-8 border-t border-slate-200 bg-[rgb(11_9_8/0.85)] px-4 py-12 text-sm backdrop-blur">
         <div className="mx-auto grid max-w-6xl gap-8 sm:grid-cols-3">
           <nav aria-label={topic.group === 'negocio' ? 'Otros negocios' : 'Según tu país'}>
             <p className="font-bold">{topic.group === 'negocio' ? 'Otros negocios' : 'También te puede interesar'}</p>

@@ -9,6 +9,7 @@ import { CitoraLogo } from '../components/ui'
 import { setBrandColor } from '../lib/brand'
 import { IS_EN, t } from '../lib/i18n'
 import { IS_INT } from '../lib/market'
+import { NightBackdrop } from '../components/NightBackdrop'
 import { LEGAL_UPDATED, REFUND_DAYS, SUPPORT_EMAIL, TRIAL_PURGE_DAYS } from '../lib/legal'
 
 const updated = new Date(`${LEGAL_UPDATED}T12:00:00`).toLocaleDateString(IS_EN ? 'en-US' : 'es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -21,14 +22,15 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   }, [title])
 
   return (
-    <div className="min-h-dvh bg-white">
-      <header className="border-b border-slate-100">
+    <div className="lp lpx-app min-h-dvh">
+      <NightBackdrop />
+      <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <CitoraLogo className="text-lg text-slate-900" />
           <Link to="/" className="text-sm font-semibold text-slate-500 hover:text-slate-700">{t('Volver')}</Link>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-10 leading-relaxed text-slate-700">
+      <main className="lpx-frost mx-auto my-10 max-w-2xl space-y-4 rounded-[24px] px-6 py-10 leading-relaxed text-slate-700 sm:px-10">
         <h1 className="text-2xl font-extrabold text-slate-900">{title}</h1>
         <p className="text-sm text-slate-400">{IS_EN ? `Last updated: ${updated}` : `Última actualización: ${updated}`}</p>
         {children}

@@ -1,9 +1,7 @@
-// Portada de Citora, versión «premium» (prueba): mucho blanco, una sola palabra enorme, el producto encima
-// del título con luz de estudio y sombra real, datos en las esquinas, una barra de vidrio y un solo
-// movimiento (el móvil que flota despacio). Sin flechas en los botones, sin puntos entre palabras, sin
-// rótulos sobre los títulos, sin cursivas, sin tarjetas, sin iconos de adorno, sin secciones numeradas
-// y sin nada que aparezca al bajar.
-import { useEffect, useState } from 'react'
+// Portada de Citora, versión oscura (prueba): negro cálido con naranja, el nombre enorme detrás del móvil,
+// sombras naranjas y bordes que brillan, objetos 3D que flotan (three.js, ver landing/Scene3D.tsx) y
+// textos de venta. Sin flechas en los botones ni puntos entre palabras.
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { track } from '../lib/analytics'
 import { setBrandColor } from '../lib/brand'
@@ -21,8 +19,8 @@ import faqData from './landing/faq.json'
 import topicsData from './landing/topics.json'
 import './landing/landing.css'
 import { t as tx } from '../lib/i18n'
-import { LangSwitch } from '../components/LangSwitch'
-import { ThemeToggle } from '../components/ThemeToggle'
+
+const Scene3D = lazy(() => import('./landing/Scene3D'))
 
 const NAV = [
   { id: 'como-funciona', label: tx('Cómo funciona') },
@@ -33,20 +31,20 @@ const NAV = [
 ]
 
 const STEPS = [
-  { title: tx('Crea tu app en 5 minutos'), text: tx('Eliges tu tipo de negocio y te damos los servicios, precios y horarios ya puestos. Solo ajustas lo tuyo: nombre, colores y logo. Sin saber nada de tecnología.') },
-  { title: tx('Comparte tu enlace'), text: tx('Ponlo en tu estado de WhatsApp, en tu Instagram o mándalo por mensaje. Tus clientes reservan desde ahí, sin instalar nada y sin crearse una cuenta.') },
-  { title: tx('Las reservas llegan solas'), text: tx('Te avisa el móvil con cada cita nueva. Ves tu día de un vistazo, confirmas con un toque y Citora le recuerda la cita al cliente para que no falte.') },
+  { title: tx('Crea tu app en 5 minutos'), text: tx('Eliges tu tipo de negocio y te la damos lista, con servicios, precios y horarios de ejemplo. Tú pones tu nombre, tu logo y tus colores.') },
+  { title: tx('Compártela donde ya están tus clientes'), text: tx('Tu enlace va en tu estado de WhatsApp, en tu Instagram o en un mensaje. Reservan en segundos, sin descargar nada ni crear cuentas.') },
+  { title: tx('Recibe citas mientras trabajas'), text: tx('Las reservas entran solas, tu móvil te avisa de cada una y Citora se encarga de recordársela al cliente.') },
 ]
 
 const FEATURES = [
-  [tx('Tu agenda, siempre al día'), tx('Las reservas entran solas en tu calendario. Confirmas con un toque y ves tu día de un vistazo.')],
-  [tx('Recordatorios automáticos'), tx('El día antes, tus clientes reciben el aviso de su cita. Menos ausencias.')],
-  [tx('Sabes cuánto ganas'), tx('Ingresos, gastos y tus servicios estrella, sin sumar a mano.')],
-  [tx('Reservas a cualquier hora'), tx('Tu web no cierra: tus clientes reservan de noche, en fin de semana o mientras atiendes.')],
-  [tx('Opiniones y galería'), tx('Tus mejores fotos y lo que dicen tus clientes, en tu propia web.')],
-  [tx('Tu equipo'), tx('Cada profesional con su agenda, sus servicios y su propio enlace. El cliente elige con quién.')],
-  [tx('Cupones y bonos'), tx('Promociones y paquetes de sesiones para que vuelvan más seguido.')],
-  [tx('Tu web con tu marca'), tx('Tu logo, tus colores y tu enlace propio. Tus clientes reservan en tu web, no en la de otro.')],
+  [tx('Abierta las 24 horas'), tx('Tus clientes reservan de noche, en fin de semana o mientras atiendes. Tu agenda nunca cierra.')],
+  [tx('Menos citas perdidas'), tx('Cada cliente recibe su recordatorio el día antes. Menos huecos vacíos, más ingresos.')],
+  [tx('Aviso de cada reserva'), tx('Tu móvil suena con cada cita nueva. La confirmas con un toque y sigues trabajando.')],
+  [tx('Tu web, tu marca'), tx('Tu logo, tus colores y tu propio enlace. Tus clientes reservan contigo, no en la web de otro.')],
+  [tx('Opiniones que venden'), tx('Las reseñas y las fotos de tus trabajos convencen a los clientes nuevos antes de llegar.')],
+  [tx('Clientes que vuelven'), tx('Cupones, bonos y lista de espera para llenar los huecos y que repitan más a menudo.')],
+  [tx('Tus números claros'), tx('Ingresos, gastos y tus servicios estrella siempre al día. Sin libretas ni hojas de cálculo.')],
+  [tx('Tu equipo, en orden'), tx('Cada profesional con su agenda, sus servicios y su enlace. El cliente elige con quién.')],
 ]
 
 // Las preguntas viven en landing/faq.json: de ahí salen también el HTML para buscadores y el JSON-LD (scripts/seo.mjs)
@@ -65,9 +63,6 @@ const PAY = IS_INT ? 'USD' : 'CUP'
 /** La mensualidad escrita sin dudas: «12,99 USD» (con «$12,99» un mexicano o un colombiano pensaría en pesos) */
 const pay = (n: number) => money(n, PAY, false)
 
-/** Botón principal: tinta, redondo, sin flecha ni brillo */
-const BTN = 'inline-flex min-h-14 items-center justify-center rounded-full bg-slate-900 px-8 text-[1.05rem] font-semibold text-white transition-colors hover:bg-slate-700'
-
 export default function Landing() {
   const [prices, setPrices] = useState<Prices>({ basico: DEFAULT_PRICE, plus: DEFAULT_PRICE, ultra: DEFAULT_TEAM_PRICE, trial_days: 5 })
 
@@ -83,11 +78,14 @@ export default function Landing() {
   const basicPrice = prices.int_inicio ?? 7.99
   const teamPrice = IS_INT ? prices.int_ultra ?? 22.99 : prices.ultra || DEFAULT_TEAM_PRICE
 
+  useScrollFade()
+
   return (
-    <div className="lp lp-pr min-h-dvh">
-      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-slate-900 focus:px-4 focus:py-3 focus:font-bold focus:text-white">{tx('Saltar al contenido')}</a>
+    <div className="lpx relative min-h-dvh">
+      <Suspense fallback={null}><Scene3D variant="page" /></Suspense>
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-[#ff6b1a] focus:px-4 focus:py-3 focus:font-bold focus:text-[#140a04]">{tx('Saltar al contenido')}</a>
       <GlassBar trial={trial} />
-      <main id="contenido" tabIndex={-1} className="outline-none">
+      <main id="contenido" tabIndex={-1} className="relative z-10 outline-none">
         <Hero trial={trial} from={IS_INT ? basicPrice : price} />
         <Statement />
         <HowItWorks />
@@ -104,80 +102,217 @@ export default function Landing() {
 
 /* ================================================================== */
 
+/** Los textos con data-fade aparecen al entrar en pantalla y se desvanecen al salir. Sin JavaScript o con
+ *  "reducir movimiento" se ven siempre: la clase lpx-fx (que los esconde) solo se pone aquí */
+function useScrollFade() {
+  useEffect(() => {
+    const root = document.querySelector('.lpx')
+    if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    root.classList.add('lpx-fx')
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.target.classList.toggle('is-in', e.isIntersecting)),
+      { rootMargin: '-6% 0px -6% 0px', threshold: 0.12 },
+    )
+    root.querySelectorAll('[data-fade]').forEach((n) => io.observe(n))
+    return () => {
+      io.disconnect()
+      root.classList.remove('lpx-fx')
+    }
+  }, [])
+}
+
+/** Retraso del fundido, para que los elementos de una fila entren uno detrás de otro */
+const delay = (i: number) => ({ ['--d' as string]: `${i * 90}ms` })
+
 function Logo({ className = '' }: { className?: string }) {
-  return <span className={`lp-h ${className}`}>Citora<span className="text-[#f0532e]">.</span></span>
+  return <span className={`lp-h ${className}`}>Citora<span className="text-[#ff6b1a]">.</span></span>
 }
 
-/** Título de sección: grande y solo (sin rótulo encima) */
 function Title({ id, children, center }: { id?: string; children: string; center?: boolean }) {
-  return <h2 id={id} className={`lp-h max-w-3xl text-4xl sm:text-[3.4rem] ${center ? 'mx-auto text-center' : ''}`}>{children}</h2>
+  return <h2 id={id} data-fade className={`lp-h max-w-3xl text-4xl text-[#f7f2ec] sm:text-[3.3rem] ${center ? 'mx-auto text-center' : ''}`}>{children}</h2>
 }
 
-/** La única barra: de vidrio, flotando arriba. El logo, entrar y empezar; nada más */
+function Sub({ children, center }: { children: string; center?: boolean }) {
+  return <p data-fade style={delay(1)} className={`mt-6 max-w-2xl text-lg leading-relaxed text-[#a8a29e] ${center ? 'mx-auto text-center' : ''}`}>{children}</p>
+}
+
+/** Menú: barra de vidrio que flota arriba. En pantallas grandes, las secciones a la vista y la que estás
+ *  leyendo marcada en naranja; en el móvil, un botón abre la lista. Al bajar, el vidrio se oscurece un poco */
 function GlassBar({ trial }: { trial: number }) {
+  const [scrolled, setScrolled] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState('')
+  const links = NAV.filter((n) => n.id !== 'calculadora')
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      { rootMargin: '-45% 0px -50% 0px' },
+    )
+    NAV.forEach((n) => {
+      const el = document.getElementById(n.id)
+      if (el) io.observe(el)
+    })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      io.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:pt-4">
-      <div className="lp-glass mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-full py-1.5 pl-5 pr-1.5">
-        <Link to="/" className="flex min-h-11 items-center text-xl" aria-label="Citora"><Logo /></Link>
-        <div className="flex items-center gap-1">
-          <Link to="/entrar" className="flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold text-slate-700 transition-colors hover:text-slate-900">{tx('Entrar')}</Link>
-          <Link to="/crear" className="flex min-h-11 items-center whitespace-nowrap rounded-full bg-slate-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-slate-700">
-            <span className="sm:hidden">{tx('Crear mi app')}</span>
-            <span className="hidden sm:inline">{tx('Empieza tus {trial} días gratis', { trial })}</span>
-          </Link>
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+      <nav aria-label={tx('Principal')} className="lpx-nav mx-auto max-w-6xl rounded-[14px]" data-scrolled={scrolled || open ? '' : undefined} data-menu={open ? '' : undefined}>
+        <div className="flex h-14 items-center justify-between gap-3 pl-5 pr-2 sm:h-[60px]">
+          <Link to="/" className="flex min-h-11 items-center text-xl text-[#f7f2ec]" aria-label="Citora"><Logo /></Link>
+          <ul className="hidden items-center gap-1 lg:flex">
+            {links.map((n) => (
+              <li key={n.id}>
+                <a href={`#${n.id}`} className="lpx-navlink" aria-current={active === n.id ? 'location' : undefined}>{n.label}</a>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-1.5">
+            <Link to="/entrar" className="hidden min-h-10 items-center px-3 text-sm font-medium text-[#d6d3d1] transition-colors hover:text-white sm:flex">{tx('Entrar')}</Link>
+            <Link to="/crear" className="lpx-btn flex min-h-10 items-center whitespace-nowrap rounded-[10px] px-4 text-sm font-semibold">
+              <span className="sm:hidden">{tx('Pruébala gratis')}</span>
+              <span className="hidden sm:inline">{tx('Empieza tus {trial} días gratis', { trial })}</span>
+            </Link>
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu-movil" aria-label={open ? tx('Cerrar menú') : tx('Abrir menú')} className="lpx-burger flex h-10 w-10 items-center justify-center rounded-[10px] lg:hidden" data-open={open ? '' : undefined}>
+              <span aria-hidden />
+            </button>
+          </div>
         </div>
-      </div>
+        <div id="menu-movil" className="lpx-acc lg:hidden" data-open={open ? '' : undefined}>
+          <div>
+            <ul className="border-t border-white/10 px-3 pb-3 pt-2">
+              {NAV.map((n) => (
+                <li key={n.id}><a href={`#${n.id}`} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-[10px] px-3 text-[17px] font-medium text-[#f7f2ec] hover:bg-white/5">{n.label}</a></li>
+              ))}
+              <li><Link to="/entrar" className="flex min-h-12 items-center rounded-[10px] px-3 text-[17px] font-medium text-[#a8a29e] hover:bg-white/5">{tx('Entrar a mi panel')}</Link></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
     </header>
   )
 }
 
-/** Un dato para una esquina: la cifra y lo que significa, en dos líneas */
 function Corner({ value, label, className = '' }: { value: string; label: string; className?: string }) {
   return (
     <p className={`text-sm leading-snug ${className}`}>
-      <span className="block font-semibold text-slate-900">{value}</span>
-      <span className="block text-slate-600">{label}</span>
+      <span className="block font-semibold text-[#f7f2ec]">{value}</span>
+      <span className="block text-[#a8a29e]">{label}</span>
     </p>
   )
 }
 
-/* ---- Portada: el producto en la luz de estudio, encima de una palabra enorme ---- */
+/* ---- Portada: de noche, con el local cerrado, las reservas siguen llegando ---- */
+// Tres citas para mañana que llegan volando al móvil; cada una se enciende también en el reloj 3D
+const BASE_HOURS = [9, 10, 11.5, 1, 3]
+const INCOMING_HOURS = [4, 5, 6]
+
+/** Cuántas de las citas nuevas han llegado ya, y cuál está volando ahora. Sin movimiento: todas, quietas */
+function useIncoming(count: number) {
+  const [added, setAdded] = useState(0)
+  const [flying, setFlying] = useState<number | null>(null)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAdded(count)
+      return
+    }
+    let timers: number[] = []
+    const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms))
+    const run = () => {
+      timers = []
+      let t = 1600
+      for (let i = 0; i < count; i++) {
+        at(t, () => setFlying(i))
+        at(t + 2250, () => setAdded(i + 1))
+        at(t + 2800, () => setFlying(null))
+        t += 3600
+      }
+      at(t + 4200, () => setAdded(0))
+      at(t + 4800, run)
+    }
+    run()
+    return () => timers.forEach(clearTimeout)
+  }, [count])
+  return { added, flying }
+}
+
 function Hero({ trial, from }: { trial: number; from: number }) {
+  const incoming = [
+    { name: 'Andrés M.', service: tx('Corte y barba'), at: '4:00', when: '23:41', side: 'l' },
+    { name: 'Luis T.', service: tx('Barba'), at: '5:00', when: '23:52', side: 'r' },
+    { name: 'Jorge C.', service: tx('Corte'), at: '6:00', when: '00:07', side: 'l' },
+  ]
+  const { added, flying } = useIncoming(incoming.length)
+  const card = flying === null ? null : incoming[flying]
   return (
-    <section className="lp-studio relative overflow-hidden px-4 pb-10 pt-24 sm:pb-14 sm:pt-24" aria-labelledby="portada-titulo">
-      {/* Datos en las esquinas (en pantallas anchas, las cuatro) */}
-      <Corner value={tx('Reservas online')} label={tx('las 24 horas')} className="absolute left-8 top-28 hidden lg:block" />
-      <Corner value={tx('Lista en 5 minutos')} label={tx('sin saber de tecnología')} className="absolute right-8 top-28 hidden text-right lg:block" />
+    <section className="lpx-hero relative overflow-hidden px-4 pb-10 pt-24 sm:pb-12" aria-labelledby="portada-titulo">
+      <Suspense fallback={null}><Scene3D variant="hero" booked={[...BASE_HOURS, ...INCOMING_HOURS.slice(0, added)]} /></Suspense>
 
-      <div className="relative mx-auto flex max-w-6xl flex-col items-center text-center">
-        {/* El producto: el móvil del dueño con su agenda del día, encima del título */}
-        <div className="-mb-[127px] origin-top scale-[0.76] sm:-mb-[190px] sm:scale-[0.66]" aria-hidden>
-          <div className="lp-device">
-            <Phone>
-              <ScreenAgenda full />
-              <span className="lp-glare" />
-            </Phone>
+      {/* De noche: el local cerró, la agenda no */}
+      <p className="absolute left-8 top-28 z-10 hidden text-sm leading-snug lg:block">
+        <span className="flex items-center gap-2 font-semibold tabular-nums text-[#f7f2ec]"><span className="lpx-live" aria-hidden />23:47</span>
+        <span className="block text-[#a8a29e]">{tx('Tu local, cerrado. Tu agenda, abierta.')}</span>
+      </p>
+      <Corner value={tx('Lista en 5 minutos')} label={tx('sin saber de tecnología')} className="absolute right-8 top-28 z-10 hidden text-right lg:block" />
+
+      <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center text-center">
+        {/* El nombre, enorme y detrás; el móvil delante, con la agenda de mañana llenándose */}
+        <div className="relative flex w-full justify-center">
+          <span aria-hidden className="lpx-giant pointer-events-none absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 select-none">Citora</span>
+          <div className="relative -mb-[127px] origin-top scale-[0.76] sm:-mb-[176px] sm:scale-[0.685]" aria-hidden>
+            <div className="lpx-device">
+              <Phone>
+                <ScreenAgenda added={added} day={tx('Mañana')} />
+                <span className="lp-glare" />
+              </Phone>
+            </div>
+            <div className="lpx-contact" />
           </div>
-          <div className="lp-contact" />
+          {card && (
+            <div key={flying} className="lpx-fly" data-side={card.side} aria-hidden>
+              <div className="lpx-notif rounded-2xl px-3.5 py-3 text-left">
+                <div className="flex items-center justify-between gap-3 text-[11px]">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#ff8a3d]"><span className="lpx-live" />{tx('Nueva reserva')}</span>
+                  <span className="tabular-nums text-[#a8a29e]">{card.when}</span>
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-[#f7f2ec]">{card.name}</p>
+                <p className="text-xs text-[#a8a29e]">{card.service} · {tx('mañana a las {h}', { h: card.at })}</p>
+              </div>
+            </div>
+          )}
         </div>
 
-        <h1 id="portada-titulo" className="relative">
-          <span className="lp-giant block text-slate-900">Citora</span>
-          <span className="mt-4 block text-2xl font-semibold tracking-tight text-slate-900 sm:text-[2rem]">{tx('Tu agenda se llena sola')}</span>
+        <h1 id="portada-titulo" className="lp-h mt-8 max-w-4xl text-[2.5rem] leading-[1.04] text-[#f7f2ec] sm:text-6xl">
+          {tx('Llena tu agenda sin contestar un solo mensaje')}
         </h1>
-        <div className="mt-9 flex flex-col items-center gap-5 sm:flex-row">
-          <Link to="/crear" className={BTN}>{tx('Empieza tus {trial} días gratis', { trial })}</Link>
-          <a href="#como-funciona" className="inline-flex min-h-11 items-center font-semibold text-slate-900 underline decoration-slate-300 decoration-1 underline-offset-[6px] transition-colors hover:decoration-slate-900">{tx('Ver cómo funciona')}</a>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#a8a29e] sm:text-xl">
+          {tx('Tu propia app de reservas, lista en 5 minutos. Tus clientes reservan solos a cualquier hora y Citora les recuerda la cita para que no falten.')}
+        </p>
+        <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+          <Link to="/crear" className="lpx-btn inline-flex min-h-[52px] items-center justify-center rounded-[10px] px-7 text-base font-semibold">{tx('Empieza tus {trial} días gratis', { trial })}</Link>
+          <a href="#como-funciona" className="lpx-link inline-flex min-h-11 items-center font-semibold">{tx('Ver cómo funciona')}</a>
         </div>
+        <p className="mt-4 text-sm text-[#a8a29e]">{tx('Sin tarjeta. Cancela cuando quieras.')}</p>
         {showApk() && (
-          <a href={APK_URL} download="Citora.apk" className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4">
-            {tx('Descargar la app para Android')}
-          </a>
+          <a href={APK_URL} download="Citora.apk" className="lpx-link mt-5 inline-flex min-h-11 items-center text-sm font-semibold">{tx('Descargar la app para Android')}</a>
         )}
       </div>
 
-      {/* Las dos de abajo: también en el móvil */}
-      <div className="relative mx-auto mt-14 flex max-w-6xl justify-between gap-6 text-left lg:absolute lg:inset-x-8 lg:bottom-10 lg:mt-0 lg:max-w-none">
+      <div className="relative z-10 mx-auto mt-12 flex max-w-6xl justify-between gap-6 text-left lg:absolute lg:inset-x-8 lg:bottom-10 lg:mt-0 lg:max-w-none">
         <Corner value={tx('{trial} días gratis', { trial })} label={tx('Sin tarjeta')} />
         <Corner value={`${tx('Desde')} ${pay(from)}`} label={tx('al mes')} className="text-right" />
       </div>
@@ -185,30 +320,33 @@ function Hero({ trial, from }: { trial: number; from: number }) {
   )
 }
 
-/* ---- Lo que hace, en una frase; y para quién ---- */
+/* ---- El problema, en una frase ---- */
 function Statement() {
   return (
     <section className="px-4 py-28 sm:py-40" aria-label={tx('Lo que hace Citora por ti')}>
-      <div className="mx-auto max-w-4xl">
-        <p className="lp-h text-3xl leading-[1.12] sm:text-5xl">{tx('Tus clientes reservan solos, a cualquier hora, desde un enlace. Tú solo atiendes.')}</p>
-        <p className="mt-10 max-w-2xl text-lg leading-relaxed text-slate-600">{tx('Tu negocio tiene su propia app de reservas: tus clientes eligen servicio, día y hora desde un enlace, y a ti se te enciende el móvil con cada cita.')}</p>
-        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-slate-600">{tx('Para barberías, peluquerías, uñas, cejas y pestañas, spa y masajes, maquillaje, tatuajes y consultas.')}</p>
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-5xl">
+        <p data-fade className="lp-h text-4xl leading-[1.08] text-[#f7f2ec] sm:text-6xl">
+          {tx('Tú cierras a las 8. Tu agenda no.').replace('las 8', 'las\u00a08')}{' '}
+          <span className="mt-3 block text-[#ff7a2a]">{tx('Mientras descansas, tus clientes eligen hora y reservan solos.')}</span>
+        </p>
+        <p data-fade style={delay(1)} className="mt-10 max-w-2xl text-lg leading-relaxed text-[#a8a29e]">{tx('Cada mensaje que no contestas a tiempo es una cita que se lleva otro. Con Citora ven tus horas libres, eligen servicio y reservan desde un enlace, en segundos. Mañana abres con la agenda llena.')}</p>
+        <p data-fade style={delay(2)} className="mt-4 max-w-2xl text-lg leading-relaxed text-[#a8a29e]">{tx('Para barberías, peluquerías, uñas, cejas y pestañas, spa y masajes, maquillaje, tatuajes y consultas.')}</p>
       </div>
     </section>
   )
 }
 
-/* ---- Cómo funciona: tres columnas de texto, sin números ---- */
 function HowItWorks() {
   return (
     <section id="como-funciona" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="como-titulo">
-      <div className="mx-auto max-w-6xl">
-        <Title id="como-titulo">{tx('De cero a recibir reservas, hoy mismo')}</Title>
-        <ol className="mt-20 grid gap-14 md:grid-cols-3 md:gap-10">
-          {STEPS.map((s) => (
-            <li key={s.title} className="border-t border-slate-200 pt-7">
-              <h3 className="text-xl font-semibold tracking-tight">{s.title}</h3>
-              <p className="mt-3 leading-relaxed text-slate-600">{s.text}</p>
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+        <Title id="como-titulo">{tx('Lista hoy. Llena esta semana.')}</Title>
+        <Sub>{tx('Sin instalar nada, sin saber de tecnología y sin cambiar tu forma de trabajar.')}</Sub>
+        <ol className="mt-16 grid gap-12 md:grid-cols-3 md:gap-10">
+          {STEPS.map((s, i) => (
+            <li key={s.title} data-fade style={delay(i)} className="lpx-rule pt-8">
+              <h3 className="text-xl font-semibold tracking-tight text-[#f7f2ec]">{s.title}</h3>
+              <p className="mt-3 leading-relaxed text-[#a8a29e]">{s.text}</p>
             </li>
           ))}
         </ol>
@@ -217,20 +355,17 @@ function HowItWorks() {
   )
 }
 
-/* ---- Funciones: una lista limpia, sin tarjetas ni iconos ---- */
 function Features() {
   return (
     <section id="funciones" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="funciones-titulo">
-      <div className="mx-auto grid max-w-6xl gap-16 lg:grid-cols-[0.9fr_1.1fr]">
-        <div>
-          <Title id="funciones-titulo">{tx('Todo lo que tu negocio necesita, en un solo sitio')}</Title>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">{tx('Tu agenda, tus clientes, tus cobros y tu web. Sin hojas de cálculo ni libretas.')}</p>
-        </div>
-        <dl className="grid gap-x-10 sm:grid-cols-2">
-          {FEATURES.map(([title, text]) => (
-            <div key={title} className="border-t border-slate-200 py-6">
-              <dt className="font-semibold">{title}</dt>
-              <dd className="mt-1.5 text-slate-600">{text}</dd>
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+        <Title id="funciones-titulo">{tx('Todo lo que necesitas para vender más citas')}</Title>
+        <Sub>{tx('Tu agenda, tus clientes, tus cobros y tu web, en una sola app que cabe en tu bolsillo.')}</Sub>
+        <dl className="mt-16 grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map(([title, text], i) => (
+            <div key={title} data-fade style={delay(i % 4)} className="lpx-rule pt-7">
+              <dt className="font-semibold text-[#f7f2ec]">{title}</dt>
+              <dd className="mt-2 leading-relaxed text-[#a8a29e]">{text}</dd>
             </div>
           ))}
         </dl>
@@ -239,7 +374,6 @@ function Features() {
   )
 }
 
-/* ---- Calculadora: cuánto dinero se escapa sin reservas online ---- */
 function Calculator({ price, trial }: { price: number; trial: number }) {
   const [lost, setLost] = useState(4)
   const [avg, setAvg] = useState(IS_INT ? 30 : 1200)
@@ -248,32 +382,33 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
 
   return (
     <section id="calculadora" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="calc-titulo">
-      <div className="mx-auto max-w-6xl">
-        <Title id="calc-titulo">{tx('¿Cuánto dinero se te escapa cada mes?')}</Title>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">{tx('Clientes que escribieron y no contestaste a tiempo, que no encontraron hueco o que reservaron en otro sitio.')}</p>
-        <div className="mt-20 grid items-end gap-16 lg:grid-cols-2">
-          <div className="space-y-12">
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+        <Title id="calc-titulo">{tx('¿Cuánto te cuestan los mensajes que no contestas?')}</Title>
+        <Sub>{tx('Clientes que escribieron y no contestaste a tiempo, que no encontraron hueco o que reservaron en otro sitio.')}</Sub>
+        <div className="lpx-rule mt-16 grid items-end gap-14 pt-12 lg:grid-cols-2">
+          <div data-fade className="space-y-12">
             <label className="block">
-              <span className="flex items-baseline justify-between gap-3 font-semibold">
-                {tx('Clientes que pierdes por semana')} <b className="lp-num text-2xl font-semibold">{lost}</b>
+              <span className="flex items-baseline justify-between gap-3 font-semibold text-[#f7f2ec]">
+                {tx('Clientes que pierdes por semana')} <b className="lp-num text-2xl">{lost}</b>
               </span>
               <input type="range" min={1} max={20} value={lost} onChange={(e) => setLost(Number(e.target.value))} className="mt-5 w-full" />
             </label>
             <label className="block">
-              <span className="flex items-baseline justify-between gap-3 font-semibold">
-                {tx('Precio medio de tu servicio')} <b className="lp-num text-2xl font-semibold">{money(avg, PAY)}</b>
+              <span className="flex items-baseline justify-between gap-3 font-semibold text-[#f7f2ec]">
+                {tx('Precio medio de tu servicio')} <b className="lp-num text-2xl">{money(avg, PAY)}</b>
               </span>
               <input type="range" min={IS_INT ? 5 : 200} max={IS_INT ? 200 : 6000} step={IS_INT ? 5 : 100} value={avg} onChange={(e) => setAvg(Number(e.target.value))} className="mt-5 w-full" />
             </label>
           </div>
-          <div>
-            <p className="text-slate-600">{tx('Pierdes cada mes, más o menos')}</p>
-            <p className="lp-h lp-num mt-2 text-6xl sm:text-8xl" aria-live="polite">{money(monthly, PAY)}</p>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">
-              {tx('Citora cuesta')} <b className="text-slate-900">{pay(price)} {tx('al mes')}</b>{tx(': se paga sola con')}{' '}
-              <b className="text-slate-900">{paysWith === 1 ? tx('una sola cita') : tx('{paysWith} citas', { paysWith })}</b> {tx('que antes se te escapaban.')}
+          <div data-fade style={delay(1)}>
+            <p className="text-[#a8a29e]">{tx('Pierdes cada mes, más o menos')}</p>
+            <p className="lp-h lp-num lpx-num-glow mt-2 text-6xl text-[#ff7a2a] sm:text-8xl" aria-live="polite">{money(monthly, PAY)}</p>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-[#a8a29e]">
+              {tx('Citora cuesta')} <b className="text-[#f7f2ec]">{pay(price)} {tx('al mes')}</b>{tx(': se paga sola con')}{' '}
+              <b className="text-[#f7f2ec]">{paysWith === 1 ? tx('una sola cita') : tx('{paysWith} citas', { paysWith })}</b> {tx('que antes se te escapaban.')}
             </p>
-            <Link to="/crear" className={`${BTN} mt-9`}>{tx('Empieza tus {trial} días gratis', { trial })}</Link>
+            <Link to="/crear" className="lpx-btn mt-9 inline-flex min-h-[52px] items-center justify-center rounded-[10px] px-7 font-semibold">{tx('Deja de perder clientes')}</Link>
+            <p className="mt-3 text-sm text-[#a8a29e]">{tx('{trial} días gratis, sin tarjeta', { trial })}</p>
           </div>
         </div>
       </div>
@@ -281,9 +416,7 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
   )
 }
 
-/* ---- Precio: columnas separadas por un filo, sin tarjetas ---- */
 function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; teamPrice: number; basicPrice: number; trial: number; fx?: Record<string, number> }) {
-  // Precio aproximado en la moneda de quien mira (solo internacional; se cobra en USD)
   const [localCur] = useState(() => (IS_INT ? visitorCurrency() : null))
   const local = (n: number) => (IS_INT ? approx(n, localCur, fx) : null)
   const team = [tx('Tu equipo: cada persona con sus servicios y su horario'), tx('Tus clientes eligen con quién reservar'), tx('Cada persona con su enlace: su agenda y sus números'), tx('Repartes los servicios del salón entre tu equipo'), tx('Tú lo ves todo desde tu panel')]
@@ -306,35 +439,33 @@ function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; t
 
   return (
     <section id="precio" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="precio-titulo">
-      <div className="mx-auto max-w-6xl">
-        <Title id="precio-titulo" center>{IS_INT ? tx('Tres planes. Sin sorpresas.') : tx('Dos planes. Todo incluido.')}</Title>
-        <p className="mx-auto mt-6 max-w-2xl text-center text-lg leading-relaxed text-slate-600">{tx('Sin módulos escondidos ni cobros sorpresa. Pruébalo {trial} días gratis con todo, equipo incluido.', { trial })}</p>
-        <div className={`mx-auto mt-20 grid gap-14 md:gap-0 ${IS_INT ? 'md:grid-cols-3' : 'max-w-4xl md:grid-cols-2'}`}>
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+        <Title id="precio-titulo" center>{tx('Un precio claro, sin sorpresas')}</Title>
+        <Sub center>{tx('Pruébalo todo {trial} días gratis, equipo incluido. Sin tarjeta y sin permanencia.', { trial })}</Sub>
+        <div className={`mx-auto mt-16 grid items-stretch gap-14 lg:gap-10 ${IS_INT ? 'lg:grid-cols-3' : 'max-w-4xl md:grid-cols-2'}`}>
           {plans.map((p, i) => (
-            <div key={p.key} className={`flex flex-col md:px-9 ${i > 0 ? 'md:border-l md:border-slate-200' : 'md:pl-0'} ${i === plans.length - 1 ? 'md:pr-0' : ''}`}>
-              <div className={`border-t-2 pt-7 ${p.highlight ? 'border-[#f0532e]' : 'border-slate-900'}`}>
-                <h3 className="text-2xl font-semibold tracking-tight">{p.name}</h3>
-                <p className="mt-1 text-slate-600">{p.who}</p>
-              </div>
-              <p className="lp-h lp-num mt-8 text-5xl">{pay(p.price)}</p>
-              <p className="mt-2 text-sm text-slate-600">
+            <div key={p.key} data-fade style={delay(i)} className={`lpx-rule flex flex-col pt-8 ${p.highlight ? 'lpx-rule-strong' : ''}`}>
+              <h3 className="text-2xl font-semibold tracking-tight text-[#f7f2ec]">{p.name}</h3>
+              <p className="mt-1 text-[#a8a29e]">{p.who}</p>
+              <p className={`lp-h lp-num mt-8 text-5xl ${p.highlight ? 'text-[#ff7a2a]' : 'text-[#f7f2ec]'}`}>{pay(p.price)}</p>
+              <p className="mt-2 text-sm text-[#a8a29e]">
                 {tx('al mes, unos')} {pay(IS_INT ? Math.round((p.price / 30) * 100) / 100 : Math.round(p.price / 30))} {tx('al día')}
               </p>
-              {local(p.price) && <p className="mt-1 text-sm text-slate-600">{tx('unos {v} al mes', { v: local(p.price) })}</p>}
-              <ul className="mt-8 flex-1 space-y-3 text-[15px] text-slate-700">
+              {local(p.price) && <p className="mt-1 text-sm text-[#a8a29e]">{tx('unos {v} al mes', { v: local(p.price) })}</p>}
+              <ul className="mt-8 flex-1 space-y-3 text-[15px] text-[#d6d3d1]">
                 {p.items.map((name) => <li key={name}>{name}</li>)}
               </ul>
-              <Link to="/crear" className={`mt-10 inline-flex min-h-12 items-center justify-center rounded-full px-6 font-semibold transition-colors ${p.highlight ? 'bg-slate-900 text-white hover:bg-slate-700' : 'text-slate-900 ring-1 ring-slate-300 hover:ring-slate-900'}`}>
+              <Link to="/crear" className={`mt-10 inline-flex min-h-12 items-center justify-center rounded-[10px] px-6 font-semibold ${p.highlight ? 'lpx-btn' : 'lpx-btn-ghost'}`}>
                 {tx('Empieza tus {trial} días gratis', { trial })}
               </Link>
             </div>
           ))}
         </div>
-        <div className="mx-auto mt-20 max-w-3xl space-y-3 text-center text-slate-600">
+        <div data-fade className="mx-auto mt-16 max-w-3xl space-y-3 text-center text-[#a8a29e]">
           <p>{IS_INT ? tx('Y en todos los planes') : tx('Y en los dos planes también')}: {both.join(', ')}.</p>
-          <p>{tx('Sin tarjeta y sin permanencia. Al acabar la prueba eliges el plan que te va mejor.')} {IS_INT ? tx('Pagas con PayPal o con tarjeta') : tx('Pagas por Transfermóvil o EnZona')}.</p>
+          <p>{tx('Al acabar la prueba eliges el plan que te va mejor.')} {IS_INT ? tx('Pagas con PayPal o con tarjeta') : tx('Pagas por Transfermóvil o EnZona')}.</p>
           {local(price) && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs">
               {tx('Los precios en {cur} son aproximados, con el cambio del día de', { cur: localCur })}{' '}
               <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">ExchangeRate-API</a>.{' '}
               {tx('Se cobra en USD: PayPal te enseña el cambio exacto antes de pagar.')}
@@ -346,33 +477,32 @@ function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; t
   )
 }
 
-/* ---- Preguntas ---- */
 function Faq() {
   const [open, setOpen] = useState<number | null>(0)
   return (
     <section id="preguntas" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="preguntas-titulo">
-      <div className="mx-auto grid max-w-6xl gap-14 lg:grid-cols-[0.8fr_1.2fr]">
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto grid max-w-6xl gap-14 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <Title id="preguntas-titulo">{tx('Lo que todos preguntan antes de empezar')}</Title>
-          <p className="mt-6 text-slate-600">
+          <p data-fade style={delay(1)} className="mt-6 text-[#a8a29e]">
             {tx('¿Otra duda?')}{' '}
-            <a href={supportWa()} target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900">{tx('Escríbenos por WhatsApp')}</a>
-            {IS_INT && <>{' '}<a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900">{tx('o por correo')}</a></>}
+            <a href={supportWa()} target="_blank" rel="noopener noreferrer" className="lpx-link font-semibold">{tx('Escríbenos por WhatsApp')}</a>
+            {IS_INT && <>{' '}<a href={`mailto:${SUPPORT_EMAIL}`} className="lpx-link font-semibold">{tx('o por correo')}</a></>}
           </p>
         </div>
-        <ul className="border-b border-slate-200">
+        <ul className="border-b border-white/10">
           {FAQ.map(([q, a], i) => {
             const isOpen = open === i
             return (
-              <li key={q} className="border-t border-slate-200">
+              <li key={q} data-fade style={delay(i % 3)} className="border-t border-white/10">
                 <h3>
-                  <button type="button" aria-expanded={isOpen} aria-controls={`faq-${i}`} onClick={() => setOpen(isOpen ? null : i)} className="flex min-h-16 w-full items-center justify-between gap-6 py-5 text-left text-lg font-semibold">
+                  <button type="button" aria-expanded={isOpen} aria-controls={`faq-${i}`} onClick={() => setOpen(isOpen ? null : i)} className="flex min-h-16 w-full items-center justify-between gap-6 py-5 text-left text-lg font-semibold text-[#f7f2ec]">
                     {q}
-                    <span aria-hidden className="text-2xl font-light leading-none text-slate-500">{isOpen ? '−' : '+'}</span>
+                    <span aria-hidden className={`text-2xl font-light leading-none transition-colors ${isOpen ? 'text-[#ff7a2a]' : 'text-[#a8a29e]'}`}>{isOpen ? '−' : '+'}</span>
                   </button>
                 </h3>
-                <div id={`faq-${i}`} hidden={!isOpen}>
-                  <p className="pb-7 pr-12 leading-relaxed text-slate-600">{a}</p>
+                <div id={`faq-${i}`} className="lpx-acc" data-open={isOpen ? '' : undefined}>
+                  <div><p className="pb-7 pr-12 leading-relaxed text-[#a8a29e]">{a}</p></div>
                 </div>
               </li>
             )
@@ -383,38 +513,34 @@ function Faq() {
   )
 }
 
-/* ---- Cierre: una frase, un botón y mucho aire ---- */
 function FinalCta({ trial }: { trial: number }) {
   return (
-    <section className="px-4 py-32 sm:py-48" aria-labelledby="cierre-titulo">
-      <div className="mx-auto max-w-4xl text-center">
-        <h2 id="cierre-titulo" className="lp-h text-4xl sm:text-6xl">{tx('Tu próxima cita puede reservarse sola esta noche')}</h2>
-        <Link to="/crear" className={`${BTN} mt-12`}>{tx('Empieza tus {trial} días gratis', { trial })}</Link>
-        <p className="mt-5 text-sm text-slate-600">{tx('{trial} días gratis, sin tarjeta', { trial })}</p>
+    <section className="relative overflow-hidden px-4 py-36 sm:py-48" aria-labelledby="cierre-titulo">
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 relative z-10 mx-auto max-w-4xl text-center">
+        <h2 id="cierre-titulo" data-fade className="lp-h text-4xl text-[#f7f2ec] sm:text-6xl">{tx('Ahora mismo alguien está buscando hora. Que te encuentre a ti.')}</h2>
+        <p data-fade style={delay(1)} className="mx-auto mt-6 max-w-xl text-lg text-[#a8a29e]">{tx('Crea tu app hoy y recibe tu primera reserva esta misma noche.')}</p>
+        <Link to="/crear" data-fade style={delay(2)} className="lpx-btn mt-10 inline-flex min-h-[52px] items-center justify-center rounded-[10px] px-7 text-base font-semibold">{tx('Empieza tus {trial} días gratis', { trial })}</Link>
+        <p className="mt-4 text-sm text-[#a8a29e]">{tx('Sin tarjeta. Cancela cuando quieras.')}</p>
       </div>
     </section>
   )
 }
 
 function Footer() {
-  const link = 'inline-flex min-h-11 items-center text-slate-600 transition-colors hover:text-slate-900'
+  const link = 'inline-flex min-h-11 items-center text-[#a8a29e] transition-colors hover:text-white'
   return (
-    <footer className="border-t border-slate-200 pb-12 pt-16 text-sm">
+    <footer className="relative z-10 border-t border-white/10 bg-[#0b0908]/80 pb-12 pt-16 text-sm backdrop-blur-sm">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 sm:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
         <div className="col-span-2 sm:col-span-3 lg:col-span-1">
-          <Logo className="text-3xl" />
-          <p className="mt-3 max-w-xs text-slate-600">{IS_INT ? tx('La app de reservas para barberías, salones, uñas, spas y cualquier negocio que trabaje con citas.') : tx('La app de reservas para barberías, salones, uñas, spas y cualquier negocio que trabaje con citas en Cuba.')}</p>
-          <div className="mt-5 flex items-center gap-2">
-            <LangSwitch />
-            <ThemeToggle />
-          </div>
+          <Logo className="text-3xl text-[#f7f2ec]" />
+          <p className="mt-3 max-w-xs text-[#a8a29e]">{IS_INT ? tx('La app de reservas para barberías, salones, uñas, spas y cualquier negocio que trabaje con citas.') : tx('La app de reservas para barberías, salones, uñas, spas y cualquier negocio que trabaje con citas en Cuba.')}</p>
         </div>
         <nav aria-label={tx('Producto')}>
-          <p className="font-semibold">{tx('Producto')}</p>
+          <p className="font-semibold text-[#f7f2ec]">{tx('Producto')}</p>
           <ul className="mt-2">{NAV.map((n) => <li key={n.id}><a href={`#${n.id}`} className={link}>{n.label}</a></li>)}</ul>
         </nav>
         <nav aria-label={tx('Tu cuenta')}>
-          <p className="font-semibold">{tx('Tu cuenta')}</p>
+          <p className="font-semibold text-[#f7f2ec]">{tx('Tu cuenta')}</p>
           <ul className="mt-2">
             <li><Link to="/crear" className={link}>{tx('Crear mi app')}</Link></li>
             <li><Link to="/entrar" className={link}>{tx('Entrar a mi panel')}</Link></li>
@@ -422,7 +548,7 @@ function Footer() {
           </ul>
         </nav>
         <nav aria-label={tx('Legal y contacto')}>
-          <p className="font-semibold">{tx('Legal y contacto')}</p>
+          <p className="font-semibold text-[#f7f2ec]">{tx('Legal y contacto')}</p>
           <ul className="mt-2">
             <li><Link to="/terminos" className={link}>{tx('Términos de uso')}</Link></li>
             <li><Link to="/privacidad" className={link}>{tx('Privacidad')}</Link></li>
@@ -432,16 +558,15 @@ function Footer() {
           </ul>
         </nav>
       </div>
-      {/* Páginas para búsquedas de Google (ver Topic.tsx): en español, solo en la internacional */}
       {IS_INT && (
         <nav aria-label={tx('Citora según tu negocio')} className="mx-auto mt-12 max-w-6xl px-4">
-          <p className="font-semibold">{tx('Citora según tu negocio')}</p>
+          <p className="font-semibold text-[#f7f2ec]">{tx('Citora según tu negocio')}</p>
           <ul className="mt-2 flex flex-wrap gap-x-5">
             {topicsData.topics.map((t) => <li key={t.slug}><a href={`${import.meta.env.BASE_URL}app/${t.slug}`} className={link}>{t.h1}</a></li>)}
           </ul>
         </nav>
       )}
-      <div className="mx-auto mt-12 flex max-w-6xl flex-col items-center justify-between gap-2 border-t border-slate-200 px-4 pt-6 text-xs text-slate-600 sm:flex-row">
+      <div className="mx-auto mt-12 flex max-w-6xl flex-col items-center justify-between gap-2 border-t border-white/10 px-4 pt-6 text-xs text-[#a8a29e] sm:flex-row">
         <p>© {new Date().getFullYear()} {tx('Citora. Todos los derechos reservados.')}</p>
         <p>{IS_INT ? tx('Hecha para negocios como el tuyo') : tx('Hecha para negocios en Cuba')}</p>
       </div>
@@ -449,8 +574,5 @@ function Footer() {
   )
 }
 
-/** APK de Citora para Android (ver citora-android/crear-apk.mjs). Abre el panel del dueño. */
 const APK_URL = `${import.meta.env.BASE_URL}descargas/citora.apk`
-
-/** El APK solo se ofrece en Android, en la versión de Cuba, y no dentro de la propia app ya instalada */
 const showApk = () => !IS_INT && isAndroid() && !isStandalone()

@@ -20,8 +20,8 @@ import { IS_INT, isCubanPhone, marketBase } from '../lib/market'
 import { panelPath, publicUrl, siteUrl } from '../lib/url'
 import { t as tx } from '../lib/i18n'
 import { LangSwitch } from '../components/LangSwitch'
-import { ThemeToggle } from '../components/ThemeToggle'
 import './landing/landing.css'
+import { NightBackdrop } from '../components/NightBackdrop'
 import { prefersReducedMotion } from './landing/motion'
 
 const STEPS = [tx('Tipo'), tx('Negocio'), tx('Moneda'), tx('Servicios'), tx('Horario'), tx('Cuenta')]
@@ -675,7 +675,7 @@ function brandVars(hex: string | null | undefined): CSSProperties {
   const rgb: [number, number, number] = m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [240, 83, 46]
   return { ['--brand-rgb' as string]: rgb.join(' '), ['--brand-ink-rgb' as string]: inkRgb(rgb).join(' ') } as CSSProperties
 }
-const CITORA_VARS = brandVars('#f0532e')
+const CITORA_VARS = brandVars('#ff6b1a')
 
 function Logo() {
   return <span className="lp-h text-2xl">Citora<span className="text-[#f0532e]">.</span></span>
@@ -684,14 +684,13 @@ function Logo() {
 /** Marco del asistente: en ordenador, el formulario a la izquierda y la vista previa en vivo a la derecha */
 function Shell({ children, preview }: { children: ReactNode; preview?: ReactNode }) {
   return (
-    <div className="lp relative min-h-dvh">
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.6),transparent)]" />
+    <div className="lp lpx-app relative min-h-dvh">
+      <NightBackdrop />
       <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
           <Link to="/" className="flex min-h-11 items-center" aria-label="Citora"><Logo /></Link>
           <div className="flex items-center gap-2">
             <LangSwitch />
-            <ThemeToggle />
             <span className="hidden text-sm text-slate-600 sm:inline">{tx('¿Ya tienes cuenta?')}</span>
             <Link to="/entrar" className="flex min-h-11 items-center rounded-full px-4 text-sm font-bold text-slate-900 hover:bg-slate-100">{tx('Entrar')}</Link>
           </div>
@@ -700,7 +699,7 @@ function Shell({ children, preview }: { children: ReactNode; preview?: ReactNode
       <div className={`relative mx-auto max-w-6xl px-4 ${preview ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-20' : ''}`}>
         <main className={`ui-page w-full max-w-xl py-8 sm:py-12 ${preview ? 'mx-auto lg:mx-0' : 'mx-auto'}`} style={CITORA_VARS}>{children}</main>
         {preview && (
-          <aside className="hidden lg:block">
+          <aside className="lpx-keep hidden lg:block">
             <div className="sticky top-20 py-12">{preview}</div>
           </aside>
         )}
@@ -877,16 +876,16 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
   }
 
   return (
-    <div className="lp relative min-h-dvh">
+    <div className="lp lpx-app relative min-h-dvh">
+      <NightBackdrop />
       <Confetti />
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.6),transparent)]" />
       <header className="relative border-b border-slate-100">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5"><span className="flex min-h-11 items-center"><Logo /></span><ThemeToggle /></div>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5"><span className="flex min-h-11 items-center"><Logo /></span></div>
       </header>
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 py-12 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-20 lg:py-16">
         <div style={CITORA_VARS}>
           <svg viewBox="0 0 64 64" className="lp-pop h-16 w-16" aria-hidden>
-            <circle cx="32" cy="32" r="32" fill="#d9461f" />
+            <circle cx="32" cy="32" r="32" fill="#ff6b1a" />
             <path className="cr-draw" d="M19 33l9 9 18-20" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <h1 className="lp-h mt-7 text-4xl sm:text-6xl">
@@ -918,7 +917,7 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
             </div>
           </div>
         </div>
-        <div className="lp-fade-in" style={{ ['--i' as string]: 2 }}>
+        <div className="lpx-keep lp-fade-in" style={{ ['--i' as string]: 2 }}>
           <LivePreview draft={draft} slots={slots} main={main} step={-1} url={url} />
         </div>
       </div>
@@ -927,7 +926,7 @@ function Welcome({ id, slug, draft, trialDays }: { id: string; slug: string; dra
 }
 
 /** Confeti al terminar: cae una vez, en los colores de Citora (no se ve con «reducir movimiento») */
-const CONFETTI_COLORS = ['#f0532e', '#ffb199', '#111827', '#ffd166', '#0e7490', '#d9461f']
+const CONFETTI_COLORS = ['#ff6b1a', '#ffb07a', '#f7f2ec', '#ffd166', '#ff8a3d', '#c2410c']
 function Confetti() {
   const pieces = useMemo(
     () => Array.from({ length: 42 }, (_, i) => ({

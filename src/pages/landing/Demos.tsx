@@ -271,20 +271,21 @@ export function Mark({ n, big = false }: { n: number; big?: boolean }) {
 }
 
 /** Agenda de hoy. Con "marks", lleva los números de las notas de Funciones junto a lo que explican */
-export function ScreenAgenda({ marks = false, full = false }: { marks?: boolean; full?: boolean }) {
-  const rows = full ? AGENDA_FULL : AGENDA
+export function ScreenAgenda({ marks = false, full = false, added, day }: { marks?: boolean; full?: boolean; added?: number; day?: string }) {
+  // Con "added", la agenda empieza con las cinco primeras y se llena con las que van llegando (portada)
+  const rows = added !== undefined ? AGENDA_FULL.slice(0, AGENDA.length + added).map((r, i) => (i >= AGENDA.length ? [r[0], r[1], r[2], 'nueva'] : r)) : full ? AGENDA_FULL : AGENDA
   return (
     <div className="h-full bg-[#faf9f7] px-4 pt-10 text-left">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-lg font-extrabold">{tx('Hoy')}</p>
+        <p className="text-lg font-extrabold">{day ?? tx('Hoy')}</p>
         <span className="flex items-center gap-1.5">
           {marks && <Mark n={1} />}
-          <span className="rounded-full bg-[#d4f2e1] px-2 py-0.5 text-[10px] font-bold text-[#0b5531]">{full ? tx('{length} citas', { length: rows.length }) : IS_INT ? tx('5 citas · 130 USD') : tx('5 citas · 3.900 CUP')}</span>
+          <span className="rounded-full bg-[#d4f2e1] px-2 py-0.5 text-[10px] font-bold text-[#0b5531]">{full || added !== undefined ? tx('{length} citas', { length: rows.length }) : IS_INT ? tx('5 citas · 130 USD') : tx('5 citas · 3.900 CUP')}</span>
         </span>
       </div>
       <div className="mt-3 space-y-2">
         {rows.map(([h, n, s, st], i) => (
-          <div key={h} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-[#ecebe7]">
+          <div key={h} className={`flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-[#ecebe7] ${added !== undefined && i >= AGENDA.length ? 'lpx-row-in' : ''}`}>
             <span className="w-10 text-xs font-bold tabular-nums text-[#62657a]">{h}</span>
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex items-center gap-1.5 text-sm font-semibold">{n}{marks && i === 0 && <Mark n={2} />}</span>
