@@ -324,7 +324,7 @@ en el panel, Más → "Próximamente", cada una con un candado y sin poder abrir
   WhatsApp, Mover, No vino, Cancelar (pide confirmación), notas, «Ver ficha completa» y la tarjeta de
   fidelidad bloqueada. Usa las mismas acciones de siempre. El tutorial del ordenador la explica. En el
   móvil el inicio sigue siendo Hoy hasta la parte 4.
-- [ ] Parte 3 · Clientes en dos columnas (lista y ficha).
+- [x] Parte 3 · Clientes en dos columnas (lista y ficha).
 - [ ] Parte 4 · Móvil: tira de días, resumen y línea de tiempo en la Agenda; repaso final.
 
 Elegido el 11 de diciembre de 2026, entre 3 propuestas, como el modelo que más gustó. **Referencia

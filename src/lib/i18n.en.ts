@@ -2462,4 +2462,11 @@ export const EN: Record<string, string> = {
   ", del tamaño de lo que dura su cita. Toca un": ", as long as their appointment. Tap an",
   "hueco vacío": "empty slot",
   "para apuntar una cita a esa hora.": "to add an appointment at that time.",
+  // ----- Clientes en dos columnas -----
+  "No vuelven": "Not coming back",
+  "Ficha del cliente": "Client profile",
+  "Elige un cliente para ver su ficha.": "Pick a client to see their profile.",
+  "Gasto medio": "Average spend",
+  "Última visita": "Last visit",
+  "Próxima cita": "Next appointment",
 }

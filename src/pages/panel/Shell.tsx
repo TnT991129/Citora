@@ -81,6 +81,18 @@ function useRunAction() {
   return { run, hidden }
 }
 
+/** true en pantallas de ordenador (desde 1024 px, como lg de Tailwind) */
+export function useWide(): boolean {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const on = () => setWide(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return wide
+}
+
 /** La parte de la ruta que va después de /panel-admin/ */
 function useSub(): string {
   const { base } = usePanel()
@@ -130,7 +142,7 @@ export function PanelShell({ blocked, banners, children }: { blocked: boolean; b
         <DeskTop blocked={blocked} status={status} onSearch={() => setPalette(true)} />
         <MobileTop blocked={blocked} onSearch={() => setPalette(true)} />
         {banners}
-        <main className={`mx-auto px-4 py-5 lg:px-8 lg:py-7 ${sub === '' ? 'max-w-5xl lg:max-w-none' : sub === 'agenda' ? 'max-w-5xl' : 'max-w-4xl'}`}>
+        <main className={`mx-auto px-4 py-5 lg:px-8 lg:py-7 ${sub === '' ? 'max-w-5xl lg:max-w-none' : sub === 'clientes' ? 'max-w-4xl lg:max-w-6xl' : sub === 'agenda' ? 'max-w-5xl' : 'max-w-4xl'}`}>
           {!blocked && section && section.items.length > 1 && <MobileTabs section={section} sub={sub} />}
           {children}
         </main>

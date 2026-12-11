@@ -38,7 +38,7 @@ import Schedule from './Schedule'
 import Services from './Services'
 import Settings from './Settings'
 import Stats from './Stats'
-import { PanelShell } from './Shell'
+import { PanelShell, useWide } from './Shell'
 import './panel-night.css'
 import '../landing/night-theme.css'
 import { SurveyBanner } from './Survey'
@@ -356,13 +356,7 @@ const NEWS_KEY = 'citora:novedades-vistas'
 
 /** Inicio del panel: en el ordenador, la agenda por profesional con «Tu día»; en el móvil, Hoy */
 function Home() {
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)')
-    const on = () => setWide(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
+  const wide = useWide()
   return wide ? <DeskAgenda /> : <Today />
 }
 
