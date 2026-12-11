@@ -358,6 +358,53 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
 - Tienda de temas y Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
 - El tutorial paso a paso tendrá que señalar los sitios nuevos.
 
+## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — sin hacer
+
+Elegido el 11 de diciembre de 2026, entre 3 propuestas. **Referencia visual:**
+`prototipo/panel-admin-c.html` (se navega entero, en ordenador y móvil, con Cuba e Internacional, y
+tiene un selector «¿Dónde está…?»). **Copiar el diseño de ahí.** Es el mismo modelo que el panel
+del dueño nuevo (sección 7), para que los dos se manejen igual, con la paleta de noche de la app.
+Conserva **todas** las opciones del panel actual (`src/pages/admin/`); solo cambia dónde están y
+cómo se ven. No hace falta tocar la base de datos para la estructura.
+
+**Ordenador**
+- **Barra de iconos a la izquierda:** Inicio (con el número de cosas para hoy), Negocios, Cobros
+  (con los comprobantes por revisar), Números, Mensajes; abajo y apartados, Ajustes y Salir.
+- Cada sección con varias opciones abre su **menú propio** al lado:
+  - Negocios: Negocios, Cuentas sin negocio.
+  - Cobros: Comprobantes, Pagos registrados, Registrar pago a mano.
+  - Números: Dinero, Negocios y prueba (embudo del registro al pago, tipos, nuevos por mes),
+    Reservas, Invitaciones, Visitas y tráfico.
+  - Mensajes: Encuestas, Avisos en este dispositivo.
+  - Ajustes: Dónde te pagan, Mensualidades, Prueba y descuentos, Contacto, Negocios nuevos,
+    Técnico. Botón «Guardar cambios» arriba de cada uno.
+- **Barra de arriba:** buscador (también Ctrl K / ⌘K) que encuentra negocios por nombre o código
+  y cualquier opción; el cambio **Cuba / Internacional** siempre a la vista, cada uno con su número
+  de comprobantes pendientes.
+- **Inicio:** 4 cifras (cobrado este mes, pagando, en prueba, activación), cobrado por mes y embudo
+  de 30 días; a la derecha el panel **«Para hoy»** (comprobantes, pruebas que acaban, atascados y
+  vencidos, cada uno con su botón) y los últimos pagos.
+- **Negocios:** buscador, orden y filtros con su número (Todos, En prueba, Pagando, Vencidos,
+  Atascados, Cortesía, Sin negocio); tabla con negocio y aviso debajo, estado, primeros pasos x/6
+  y reservas en 30 días. **Al tocar un negocio su ficha se abre al lado sin salir de la tabla:**
+  aviso de su estado, 3 cifras, mensaje por WhatsApp con tipo, Registrar pago, Dar días, Su
+  página y, plegado en «Más opciones», cortesía, zona horaria, contraseña provisional, cambiar de
+  versión, inhabilitar y eliminar.
+- **Comprobantes:** tarjetas con la captura, importe, meses y nota, Aprobar / Rechazar / WhatsApp.
+
+**Móvil**
+- Arriba: Citora Admin, lupa y el cambio Cuba / Internacional.
+- Barra de abajo: Inicio, Negocios, Cobros (con número), Números y Más (Mensajes y Ajustes, con
+  buscador).
+- Las opciones de cada sección, en pestañas deslizables; la ficha de un negocio se abre a pantalla
+  completa con «‹ Negocios».
+
+**Cuidado al hacerlo**
+- Las mismas funciones de la base de datos que hoy (`admin_stats_for`, `admin_business_activity`,
+  etc.): no cambiar lo que guardan ni cómo se aprueban los pagos.
+- Probarlo en `staging` antes de publicar; las confirmaciones de borrar, inhabilitar y cambiar de
+  versión se quedan como están.
+
 ## Orden propuesto
 
 0. **Semana del 16 de noviembre:** el rediseño de la sección 0. Por partes: alta y bienvenida →
