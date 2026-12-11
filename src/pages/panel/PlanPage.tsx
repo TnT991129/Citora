@@ -65,12 +65,15 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   const [months, setMonths] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const [proofPath, setProofPath] = useState<string | null>(null)
+  const [another, setAnother] = useState(false)
   const [proofPreview, setProofPreview] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
+  // La declaración pendiente más reciente: para que el dueño vea claro que ya nos llegó
+  const sentClaim = claims.find((c) => c.status === 'pendiente') || null
   const loadClaims = () =>
     supabase.from('payment_claims').select('*').order('created_at', { ascending: false }).limit(10).then(({ data }) => setClaims((data as PaymentClaim[]) || []))
 
@@ -164,6 +167,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
     flash(t('Pago declarado, lo revisamos pronto'))
     removeProof()
     setNote('')
+    setAnother(false)
     loadClaims()
   }
 
@@ -394,7 +398,17 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
       <section className="card space-y-3">
         <h2 className="font-bold">{t('4. Declara tu pago')}</h2>
         <p className="text-sm text-slate-500">{t('Sube la captura')}{' '}{intl ? t('del pago') : t('de la transferencia')}{t('. La revisamos y activamos tu mes en cuanto la confirmemos.')}</p>
-        <Alert kind="info">{t('Demoramos un máximo de 24 horas en confirmar tu pago.')}</Alert>
+        {sentClaim ? (
+          <Alert kind="success">
+            <b>{t('Pago enviado.')}</b>{' '}{t('Ya nos llegó tu declaración de {money}: la revisamos en menos de 24 horas y te activamos el mes.', { money: money(sentClaim.amount ?? 0, sentClaim.currency || cur) })}
+          </Alert>
+        ) : (
+          <Alert kind="info">{t('Demoramos un máximo de 24 horas en confirmar tu pago.')}</Alert>
+        )}
+        {/* Ya declarado: el formulario se recoge para no declararlo dos veces sin querer */}
+        {sentClaim && !another ? (
+          <Button variant="ghost" size="sm" onClick={() => setAnother(true)}>{t('Declarar otro pago')}</Button>
+        ) : (<>
         {proofPreview ? (
           <div className="flex items-center gap-3">
             <img src={proofPreview} alt="" className="h-20 w-20 rounded-xl object-cover ring-1 ring-slate-200" />
@@ -415,11 +429,17 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
           }}
         />
         <input className="input" placeholder={intl ? t('Nota (opcional, ej. el nombre o correo de quien pagó)') : t('Nota (opcional, ej. últimos dígitos de la tarjeta)')} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-        {!proofPath && <p className="text-sm text-amber-700">{t('Sube la captura para poder declarar el pago.')}</p>}
+        {proofPath ? (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800 ring-1 ring-amber-200">{t('Último paso: pulsa «Declarar pago» para enviarnos la captura. Si no lo pulsas, no nos llega.')}</p>
+        ) : (
+          <p className="text-sm text-amber-700">{t('Sube la captura para poder declarar el pago.')}</p>
+        )}
         <Button block size="lg" onClick={submitClaim} loading={submitting} disabled={!proofPath}>{t('Declarar pago de')}{' '}{money(amount, cur)}</Button>
-        {info.admin_whatsapp && (
+        </>)}
+        {/* WhatsApp no declara el pago: se ofrece después de declararlo, o si declararlo falla */}
+        {info.admin_whatsapp && (sentClaim || error) && (
           <LinkButton href={waLink(info.admin_whatsapp, message)} variant="ghost" size="sm" newTab>
-            <WhatsAppIcon className="h-4 w-4" /> {t('O avísanos por WhatsApp')}
+            <WhatsAppIcon className="h-4 w-4" /> {sentClaim ? t('Avísanos también por WhatsApp (opcional)') : t('¿No puedes declararlo? Escríbenos por WhatsApp')}
           </LinkButton>
         )}
       </section>
