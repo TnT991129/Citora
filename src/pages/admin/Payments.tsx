@@ -165,14 +165,14 @@ export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => 
                       <p className="text-xs font-semibold text-amber-700">Menos de lo que cuesta ({money(claimCost(c), c.currency || 'CUP')}): revísalo</p>
                     )}
                     {c.note && <p className="truncate text-sm text-slate-600" title={c.note}>"{c.note}"</p>}
-                    <div className="mt-auto grid grid-cols-[1fr_1fr_40px] gap-2 pt-3">
-                      <Button size="sm" onClick={() => approve(c)} loading={busy === c.id} className="!bg-emerald-600 !bg-none !shadow-emerald-600/25">
+                    <div className="mt-auto grid grid-cols-[minmax(0,1fr)_44px] gap-2 pt-3">
+                      <Button size="sm" onClick={() => approve(c)} loading={busy === c.id} className="col-span-2 !bg-emerald-600 !bg-none !shadow-emerald-600/25">
                         <Icon name="check" className="h-4 w-4" /> Aprobar
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => setRejecting(c)} disabled={busy === c.id}>Rechazar</Button>
                       {c.businesses?.whatsapp ? (
                         <a href={waLink(c.businesses.whatsapp, 'Hola, te escribo de Citora sobre el comprobante que enviaste.')} target="_blank" rel="noreferrer"
-                          className="flex items-center justify-center rounded-btn bg-[#25D366] text-[#05301a]" aria-label="Escribir por WhatsApp">
+                          className="flex min-h-[36px] items-center justify-center rounded-btn bg-[#25D366] text-[#05301a]" aria-label="Escribir por WhatsApp">
                           <WhatsAppIcon className="h-4 w-4" />
                         </a>
                       ) : <span />}

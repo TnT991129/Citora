@@ -290,7 +290,7 @@ export default function Admin() {
           <RefreshButton onImage />
         </header>
 
-        <main className={`mx-auto px-4 py-5 lg:px-8 lg:py-7 ${tab === 'negocios' ? 'max-w-6xl' : 'max-w-5xl'}`}>
+        <main className={`mx-auto px-4 py-5 lg:px-8 lg:py-7 ${tab === 'negocios' || tab === 'inicio' ? 'max-w-6xl' : 'max-w-5xl'}`}>
           <div className="mb-4 lg:hidden"><MarketPicker value={market} onChange={setMarket} pending={pending} /></div>
           {withSub && (
             <nav className="pn-tabs flex lg:hidden" aria-label={section.label}>

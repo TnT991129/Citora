@@ -380,14 +380,14 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
 - Tienda de temas y Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
 - El tutorial paso a paso tendrá que señalar los sitios nuevos.
 
-## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — en marcha
+## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — publicado
 
 - [x] Parte 1 · Barra de iconos, menú de cada sección que baja a su parte, buscador (negocios y
   opciones, Ctrl K), Cuba / Internacional arriba con sus comprobantes, Mensajes (Encuestas y Avisos,
   antes en Ajustes) y, en el móvil, barra abajo con «Más». Todas las pantallas, las de siempre.
 - [ ] Parte 2 · Inicio con «Para hoy» a la derecha (comprobantes, pruebas que acaban, atascados y
   vencidos, cada uno con su botón), las 4 cifras, cobrado por mes y embudo.
-- [ ] Parte 3 · Negocios: tabla con la ficha al lado sin salir de ella; «Más opciones» plegado.
+- [x] Parte 3 · Negocios: tabla con la ficha al lado sin salir de ella; «Más opciones» plegado.
 - [ ] Parte 4 · Comprobantes en tarjetas, Números con embudo, móvil (ficha a pantalla completa) y
   repaso final.
 

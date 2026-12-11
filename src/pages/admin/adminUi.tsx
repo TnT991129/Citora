@@ -115,30 +115,42 @@ export function FilterPills<T extends string>({ options, value, onChange }: {
  * Ficha que se abre al tocar algo: en el móvil sube desde abajo y en el ordenador sale por la
  * derecha. Las ventanas de confirmar (Modal) se abren por encima.
  */
-export function Drawer({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: ReactNode }) {
+/**
+ * La ficha de un negocio. En el ordenador (side) va al lado de la tabla, sin taparla; en el móvil ocupa
+ * toda la pantalla, con «‹ Negocios» para volver. Escape la cierra.
+ */
+export function Drawer({ open, onClose, label, side = false, back = 'Volver', children }: { open: boolean; onClose: () => void; label: string; side?: boolean; back?: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role="dialog"][aria-modal="true"]:not([data-ficha])') && onClose()
     document.addEventListener('keydown', onKey)
-    // Sin dejar el menú de abajo a media pantalla en iPhone (ver scrollLock.ts)
-    const unlock = lockScroll()
+    // A pantalla completa: sin que la página de detrás se mueva (ver scrollLock.ts)
+    const unlock = side ? () => {} : lockScroll()
     return () => {
       document.removeEventListener('keydown', onKey)
       unlock()
     }
-  }, [open, onClose])
+  }, [open, onClose, side])
 
   if (!open) return null
-  return createPortal(
-    <div className="fixed inset-0 z-40 flex items-end lg:items-stretch lg:justify-end" role="dialog" aria-modal="true" aria-label={label}>
-      <button aria-label="Cerrar" className="ui-fade absolute inset-0 cursor-default bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="ui-sheet relative flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl lg:h-full lg:max-h-none lg:w-[440px] lg:rounded-none">
-        <div className="flex justify-center pt-2.5 lg:hidden" aria-hidden><span className="h-1.5 w-10 rounded-full bg-slate-200" /></div>
-        <button onClick={onClose} className="absolute right-3 top-3 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Cerrar">
+  if (side) {
+    return (
+      <aside className="card ui-fade sticky top-[82px] max-h-[calc(100dvh-100px)] overflow-y-auto overscroll-contain p-5 sm:p-5" aria-label={label}>
+        <button onClick={onClose} className="absolute right-3 top-3 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Cerrar la ficha">
           <Icon name="x" className="h-5 w-5" />
         </button>
-        <div className="safe-bottom min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-3 lg:p-6">{children}</div>
+        {children}
+      </aside>
+    )
+  }
+  return createPortal(
+    <div className="ui-fade fixed inset-0 z-40 flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={label} data-ficha>
+      <div className="flex shrink-0 items-center border-b border-slate-100 px-2 py-2">
+        <button onClick={onClose} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-brand" aria-label={`Cerrar y volver a ${back}`}>
+          <Icon name="chevron" className="h-4 w-4 rotate-180" /> {back}
+        </button>
       </div>
+      <div className="safe-bottom min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-4">{children}</div>
     </div>,
     document.body,
   )
