@@ -350,6 +350,22 @@ function BottomNav({ sub }: { sub: string }) {
   const sec = sectionOf(sub)?.id
   // Lo que no está en la barra (Mi página, Atraer, Equipo, Cuenta, Ayuda) cuelga de «Más»
   const inMore = sub === 'mas' || (!!sec && !['agenda', 'clientes', 'dinero'].includes(sec))
+  // Altura real de la barra (con la franja de abajo del iPhone), para que las barras de «Guardar» de
+  // algunas pantallas se pongan justo encima: bottom-[var(--pn-bnav-h)]. En pantallas grandes no se ve: 0
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = navRef.current
+    if (!el) return
+    const root = document.documentElement.style
+    const set = () => root.setProperty('--pn-bnav-h', `${el.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el, { box: 'border-box' })
+    return () => {
+      ro.disconnect()
+      root.removeProperty('--pn-bnav-h')
+    }
+  }, [])
   const tab = (to: string, label: string, icon: string, on: boolean, tour?: string, badge?: number) => (
     <Link to={to} className="pn-bl" aria-current={on ? 'page' : undefined} data-tour={tour}>
       <span className="pn-pill relative">
@@ -361,7 +377,7 @@ function BottomNav({ sub }: { sub: string }) {
   )
   return (
     <>
-      <nav className="pn-bnav safe-bottom grid lg:hidden" aria-label={t('Secciones del panel')}>
+      <nav ref={navRef} className="pn-bnav safe-bottom grid lg:hidden" aria-label={t('Secciones del panel')}>
         {tab(link(''), t('Agenda'), 'calendar', sec === 'agenda', 'nav-agenda', pending)}
         {tab(link('clientes'), t('Clientes'), 'users', sec === 'clientes', 'nav-clientes')}
         <button type="button" className="pn-bl" onClick={() => !tutorial.active && setSheet(true)} aria-label={t('Nuevo')} data-tour="fab">

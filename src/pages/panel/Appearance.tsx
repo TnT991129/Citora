@@ -300,7 +300,7 @@ export default function Appearance() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-16 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:bottom-0">
+      <div className="fixed inset-x-0 bottom-[var(--pn-bnav-h,64px)] z-20 border-t border-slate-200 bg-white px-4 py-3 lg:bottom-0">
         {error && <div className="mx-auto mb-2 max-w-4xl"><Alert>{error}</Alert></div>}
         <div className="mx-auto flex max-w-4xl items-center justify-end gap-3">
           {changed && <span className="text-sm text-slate-500">{t('Tienes cambios sin guardar')}</span>}

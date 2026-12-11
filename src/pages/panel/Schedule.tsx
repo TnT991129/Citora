@@ -113,7 +113,7 @@ export default function Schedule() {
   if (!days) return <PageLoader />
 
   return (
-    <div className="space-y-5 pb-16">
+    <div className="space-y-5 pb-24">
       <h1 className="text-2xl font-extrabold">{t('Horario')}</h1>
 
 
@@ -238,7 +238,7 @@ export default function Schedule() {
       {error && <Alert>{error}</Alert>}
 
       {dirty && (
-        <div className="fixed inset-x-0 bottom-16 z-30 px-4 md:bottom-4">
+        <div className="fixed inset-x-0 bottom-[calc(var(--pn-bnav-h,64px)+8px)] z-30 px-4 lg:bottom-4">
           <div className="mx-auto max-w-4xl">
             <Button block size="lg" onClick={save} loading={busy} className="shadow-xl">{t('Guardar cambios')}</Button>
           </div>
