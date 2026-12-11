@@ -267,6 +267,28 @@ cinta de logos (`landing.css` y `motion.ts`), pero nada en 3D.
   y comprobar que la portada sigue cargando rápido (medirlo antes y después).
 - No toca la base de datos ni el panel de los negocios: se puede lanzar sola, cuando se quiera.
 
+## 5. Días de prueba gratis aparte para Cuba y la versión internacional — ✅ hecho el 11 de diciembre de 2026 (sin publicar)
+
+Pedido por el dueño de Citora: poder dar, por ejemplo, 3 días de prueba en Cuba y 14 fuera.
+Está en la rama `claude/dias-prueba-por-version` (sale de `main`, sin el rediseño de noche).
+
+- **Ajustes del administrador → Prueba y descuentos:** dos campos, "Prueba gratis · Cuba" (el de
+  siempre) y "Prueba gratis · Internacional". Vacío = los mismos días que Cuba.
+- Solo cuenta para los negocios que se crean después; los que ya están en prueba no cambian.
+- La portada, el asistente de crear la app y las páginas de temas enseñan los días de su versión.
+- **Base de datos:** una columna nueva y vacía, `platform_settings.trial_days_int` (0 a 60 días);
+  `create_business` y `get_public_prices` la usan. Al aplicarla no cambia nada para nadie hasta
+  que se ponga un número. Probado con `supabase/test/test.sql` y aplicándola sobre una base con datos.
+
+**Para publicarlo, en este orden:**
+
+1. Unir la rama a `main` (se publica la web). Si la web sale antes que la base, todo sigue como
+   hoy y el campo "Internacional" sale desactivado con un aviso.
+2. GitHub → Actions → "Aplicar schema.sql a Supabase" → destino `oficial`.
+3. Poner los días de la versión internacional en Ajustes → Prueba y descuentos.
+4. Cuando se publique el rediseño de noche (portada, asistente y páginas de temas), usar en él
+   `trialDaysOf(prices)` en lugar de `prices.trial_days`.
+
 ## Orden propuesto
 
 0. **Semana del 16 de noviembre:** el rediseño de la sección 0. Por partes: alta y bienvenida →
