@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addDays, dayTitle, MONTHS, time12, WEEKDAYS_SHORT, weekdayOf } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { errorMessage } from '../lib/errors'
-import { Alert, Spinner } from './ui'
+import { Alert, LoadError, Spinner } from './ui'
 import { t } from '../lib/i18n'
 
 interface CalendarProps {
@@ -131,6 +131,7 @@ interface SlotPickerProps {
 export function SlotPicker({ slug, date, duration, value, onChange, staff, serviceIds, whenFull, excludeToken }: SlotPickerProps) {
   const [slots, setSlots] = useState<{ slot: string; available: boolean }[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -151,9 +152,10 @@ export function SlotPicker({ slug, date, duration, value, onChange, staff, servi
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- serviceIds se compara por contenido, no por referencia
-  }, [slug, date, duration, staff, serviceIds?.join(','), excludeToken])
+  }, [slug, date, duration, staff, serviceIds?.join(','), excludeToken, attempt])
 
-  if (error) return <Alert>{error}</Alert>
+  // Sin conexión (o se cortó): se dice y se puede reintentar sin perder lo ya elegido
+  if (error) return <LoadError what={t('las horas libres')} detail={error} onRetry={() => setAttempt((n) => n + 1)} />
   if (!slots) return <div className="flex justify-center py-6 text-slate-400"><Spinner /></div>
   if (!slots.some((s) => s.available)) {
     return (

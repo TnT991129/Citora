@@ -4,7 +4,7 @@
 // Internacional), cada una en su moneda; las visitas a la portada son de las dos.
 import { useEffect, useState, type ReactNode } from 'react'
 import { BarChart, RankBars } from '../../components/BarChart'
-import { Alert, PageLoader } from '../../components/ui'
+import { LoadError, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { MONTHS, money } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
@@ -59,11 +59,13 @@ export default function AdminStats({ market }: { market: Market }) {
   const [s, setS] = useState<AdminStatsData | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    setError(null)
     supabase.rpc('admin_stats_for', { p_market: market }).then(({ data, error }) => (error ? setError(errorMessage(error)) : setS(data as AdminStatsData)))
-  }, [market])
+  }, [market, attempt])
 
-  if (error) return <Alert>{error}</Alert>
+  if (error) return <LoadError detail={error} onRetry={() => setAttempt((n) => n + 1)} />
   if (!s) return <PageLoader />
 
   const t = s.totals

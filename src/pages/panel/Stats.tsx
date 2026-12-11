@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart, RankBars } from '../../components/BarChart'
-import { Alert, Button, Field, Modal, PageLoader } from '../../components/ui'
+import { Alert, Button, Field, LoadError, Modal, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { addDays, dateKey, dayTitle, money, shortDate, time12, todayKey, WEEKDAYS, WEEKDAYS_SHORT } from '../../lib/format'
 import { owed, parseAmount, pctChange, previousRange } from '../../lib/payment'
@@ -71,7 +71,7 @@ export default function Stats() {
         ))}
       </div>
 
-      {error && <Alert>{error}</Alert>}
+      {error && <LoadError detail={error} onRetry={() => setReload((n) => n + 1)} />}
       {!s && !error && <PageLoader />}
       {s && <MonthGoal cur={cur} reload={reload} />}
       {s && <Debts cur={cur} reload={reload} onChanged={() => setReload((n) => n + 1)} />}

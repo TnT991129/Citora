@@ -121,6 +121,20 @@ export function Alert({ kind = 'error', children }: { kind?: 'error' | 'success'
   )
 }
 
+/** No se pudieron cargar unos datos (sin conexión, la red se cortó…): lo dice y deja reintentar,
+ *  en vez de enseñar la pantalla vacía como si no hubiera nada */
+export function LoadError({ onRetry, what, detail }: { onRetry: () => void; /** Qué no se cargó (ej. «tus pagos») */ what?: string; detail?: string | null }) {
+  return (
+    <Alert>
+      <p className="font-semibold">{what ? t('No se pudieron cargar {what}.', { what }) : t('No se pudo cargar.')}</p>
+      <p className="mt-0.5">{detail || t('Revisa tu conexión y vuelve a intentarlo.')}</p>
+      <button type="button" onClick={onRetry} className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-white px-3 text-sm font-bold text-red-700 ring-1 ring-red-200 hover:bg-red-50">
+        {t('Reintentar')}
+      </button>
+    </Alert>
+  )
+}
+
 export function Modal({ open, onClose, title, children, footer }: {
   open: boolean
   onClose: () => void

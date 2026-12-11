@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, CopyButton, LinkButton, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
+import { Alert, Button, CopyButton, LinkButton, LoadError, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { daysLeft, fullDateFromIso, money } from '../../lib/format'
 import { shrinkImage, imageExt } from '../../lib/image'
@@ -74,13 +74,27 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
 
   // La declaración pendiente más reciente: para que el dueño vea claro que ya nos llegó
   const sentClaim = claims.find((c) => c.status === 'pendiente') || null
+  // Si algo no carga (conexión lenta), se dice y se puede reintentar: sin «Tus declaraciones» el dueño
+  // podría creer que su pago no llegó
+  const [loadFailed, setLoadFailed] = useState<{ info?: boolean; lists?: boolean }>({})
   const loadClaims = () =>
-    supabase.from('payment_claims').select('*').order('created_at', { ascending: false }).limit(10).then(({ data }) => setClaims((data as PaymentClaim[]) || []))
+    supabase.from('payment_claims').select('*').order('created_at', { ascending: false }).limit(10).then(({ data, error }) => {
+      if (error) return setLoadFailed((f) => ({ ...f, lists: true }))
+      setClaims((data as PaymentClaim[]) || [])
+    })
+  const loadAll = () => {
+    setLoadFailed({})
+    supabase.rpc('get_payment_info').then(({ data, error }) => (error ? setLoadFailed((f) => ({ ...f, info: true })) : setInfo(data as PaymentInfo)))
+    supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(12).then(({ data, error }) => {
+      if (error) return setLoadFailed((f) => ({ ...f, lists: true }))
+      setHistory((data as PaymentRow[]) || [])
+    })
+    loadClaims()
+  }
 
   useEffect(() => {
-    supabase.rpc('get_payment_info').then(({ data, error }) => (error ? setError(errorMessage(error)) : setInfo(data as PaymentInfo)))
-    supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(12).then(({ data }) => setHistory((data as PaymentRow[]) || []))
-    loadClaims()
+    loadAll()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Versión internacional: si un pago con PayPal se quedó a medias (PayPal cobró pero se cortó la
@@ -98,8 +112,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
     })
   }, [info, business.timezone, reloadBusiness])
 
-  if (error) return <Alert>{error}</Alert>
-  if (!info) return <PageLoader />
+  if (!info) return loadFailed.info ? <LoadError onRetry={loadAll} /> : <PageLoader />
 
   // Moneda de la mensualidad: CUP en Cuba, USD en la versión internacional (citora-app.com)
   const cur = info.currency || 'CUP'
@@ -434,6 +447,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
         ) : (
           <p className="text-sm text-amber-700">{t('Sube la captura para poder declarar el pago.')}</p>
         )}
+        {error && <Alert>{error}</Alert>}
         <Button block size="lg" onClick={submitClaim} loading={submitting} disabled={!proofPath}>{t('Declarar pago de')}{' '}{money(amount, cur)}</Button>
         </>)}
         {/* WhatsApp no declara el pago: se ofrece después de declararlo, o si declararlo falla */}
@@ -444,6 +458,8 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
         )}
       </section>
       )}
+
+      {loadFailed.lists && <LoadError what={t('tus pagos y declaraciones')} onRetry={loadAll} />}
 
       {claims.length > 0 && (
         <section className="card">

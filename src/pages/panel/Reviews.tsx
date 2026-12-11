@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, PageLoader, flash } from '../../components/ui'
+import { Alert, Button, LoadError, PageLoader, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { dateKey, shortDate } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
@@ -19,7 +19,10 @@ export default function Reviews() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('reviews').select('*').order('created_at', { ascending: false })
     if (error) setError(errorMessage(error))
-    else setList(data as Review[])
+    else {
+      setError(null)
+      setList(data as Review[])
+    }
   }, [])
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export default function Reviews() {
   }, [allowed, load])
 
   if (!allowed) return <Locked module="opiniones" />
-  if (error) return <Alert>{error}</Alert>
+  if (error && !list) return <LoadError what={t('tus opiniones')} detail={error} onRetry={() => { setError(null); load() }} />
   if (!list) return <PageLoader />
 
   const visible = list.filter((r) => !r.hidden)

@@ -248,6 +248,76 @@ export default function AdminSettings({ market }: { market: Market }) {
   )
 }
 
+const NUDGE_KEY = 'citora:admin-avisos-luego'
+
+/** En Inicio: avisa si no te va a llegar ningún aviso (pago declarado, negocio nuevo…), porque el
+ *  servidor de avisos no está configurado o porque este dispositivo no los tiene activados.
+ *  «Ahora no» lo esconde una semana en este dispositivo. */
+export function AdminPushNudge({ onConfigure }: { onConfigure: () => void }) {
+  const [state, setState] = useState<'server' | 'device' | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    supabase.from('platform_settings').select('push_function_url').eq('id', 1).single().then(async ({ data, error }) => {
+      if (!alive || error) return
+      if (!(data as { push_function_url: string | null }).push_function_url) return setState('server')
+      if (!pushSupported()) return
+      try {
+        const later = Number(localStorage.getItem(NUDGE_KEY) || 0)
+        if (later > Date.now()) return
+      } catch {
+        /* sin almacenamiento: se enseña */
+      }
+      const on = await isPushSubscribed()
+      if (alive && !on) setState('device')
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  if (!state) return null
+
+  if (state === 'server') {
+    return (
+      <section className="card space-y-2 ring-1 ring-amber-300" aria-label="Avisos sin configurar">
+        <p className="font-bold">No te llegará ningún aviso</p>
+        <p className="text-sm text-slate-500">El servidor de avisos no está configurado: no te enterarás al momento de los pagos declarados ni de los negocios nuevos.</p>
+        <button type="button" onClick={onConfigure} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white">Configurar en Ajustes</button>
+      </section>
+    )
+  }
+
+  const activate = async () => {
+    setBusy(true)
+    const res = await subscribeAdminPush()
+    setBusy(false)
+    if (res !== true) return flash(pushProblemMessage(res))
+    setState(null)
+    flash('Avisos activados en este dispositivo')
+  }
+  const later = () => {
+    try {
+      localStorage.setItem(NUDGE_KEY, String(Date.now() + 7 * 86400000))
+    } catch {
+      /* sin almacenamiento */
+    }
+    setState(null)
+  }
+
+  return (
+    <section className="card space-y-2 ring-1 ring-amber-300" aria-label="Avisos desactivados">
+      <p className="font-bold">Avisos desactivados en este dispositivo</p>
+      <p className="text-sm text-slate-500">Actívalos para enterarte al momento cuando un negocio declare un pago o se registre.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={activate} disabled={busy} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60">{busy ? 'Activando…' : 'Activar avisos'}</button>
+        <button type="button" onClick={later} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100">Ahora no</button>
+      </div>
+    </section>
+  )
+}
+
 export function AdminPushSection() {
   const [on, setOn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
