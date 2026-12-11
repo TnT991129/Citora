@@ -412,8 +412,10 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
    administrador. La sección 0 ya incluye "Escribirle" a clientes que no vienen (punto 2 de la
    sección 3); "Avisar a todos" (punto 1) ya está hecho.
 1. Mejoras rápidas de la sección 3: pedir opiniones.
-2. Agenda en columnas por profesional.
-3. Ausencias por profesional.
-4. Dividir en Solo / Equipo y lanzar.
-5. Después, por este orden: resto de la sección 3, comisiones, precio por profesional, cuentas de
+2. **Paneles nuevos (secciones 7 y 8), con la misma estructura:** primero el del dueño (ya trae
+   la agenda en columnas por profesional, el punto 3 de esta lista), después el de administrador.
+3. Agenda en columnas por profesional (sale con el panel del dueño nuevo).
+4. Ausencias por profesional.
+5. Dividir en Solo / Equipo y lanzar.
+6. Después, por este orden: resto de la sección 3, comisiones, precio por profesional, cuentas de
    trabajadores, productos y sucursales.
