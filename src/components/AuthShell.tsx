@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { t } from '../lib/i18n'
 import { LangSwitch } from './LangSwitch'
-import { ThemeToggle } from './ThemeToggle'
+import { NightBackdrop } from './NightBackdrop'
 import '../pages/landing/landing.css'
 
 const POINTS = [t('Tus clientes reservan solos, a cualquier hora'), t('Recordatorios automáticos para que no falten'), t('Tu agenda, tus clientes y tus números en el móvil')]
@@ -17,20 +17,20 @@ function Logo({ className = '' }: { className?: string }) {
  */
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="lp min-h-dvh lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-slate-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div aria-hidden className="pointer-events-none absolute -bottom-48 -right-32 h-[34rem] w-[34rem] rounded-full bg-[radial-gradient(closest-side,rgb(240_83_46/0.45),transparent)]" />
+    <div className="lp lpx-app min-h-dvh lg:grid lg:grid-cols-[1.05fr_1fr]">
+      <NightBackdrop />
+      <aside className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <Link to="/" className="relative flex min-h-11 w-fit items-center text-white"><Logo className="text-3xl" /></Link>
         <div className="relative">
           <p className="lp-h text-5xl xl:text-6xl">
             {t('Tu agenda')}
             <br />
-            <span className="text-[#ff8a6b]">{t('se llena sola.')}</span>
+            <span className="text-[#ff7a2a]">{t('se llena sola.')}</span>
           </p>
           <ul className="mt-9 space-y-3.5 text-slate-300">
             {POINTS.map((p, i) => (
               <li key={p} className="lp-fade-in flex items-center gap-3" style={{ ['--i' as string]: i }}>
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f0532e] text-slate-900">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ff6b1a] text-[#140a04]">
                   <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
                 </span>
                 {p}
@@ -42,13 +42,11 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       </aside>
 
       <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
-        <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(255_209_190/0.55),transparent)] lg:hidden" />
         <div className="absolute right-3 top-3 flex items-center gap-1">
           <LangSwitch />
-          <ThemeToggle />
         </div>
         <Link to="/" className="relative mb-8 flex min-h-11 items-center lg:hidden"><Logo className="text-3xl" /></Link>
-        <div className="ui-page relative w-full max-w-sm">
+        <div className="ui-page lpx-frost relative w-full max-w-md rounded-[24px] px-6 py-10 sm:px-10">
           <h1 className="lp-h text-4xl">{title}</h1>
           {subtitle && <p className="mt-2 text-slate-600">{subtitle}</p>}
           <div className="mt-8">{children}</div>

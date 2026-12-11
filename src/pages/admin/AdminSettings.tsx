@@ -23,6 +23,8 @@ interface Settings {
   price_plus: number
   price_ultra: number
   trial_days: number
+  /** Días de prueba de la internacional; null = los de Cuba. Falta si la base es anterior (ver schema.sql). */
+  trial_days_int?: number | null
   price_int_inicio: number
   price_int_basico: number
   price_int_ultra: number
@@ -156,10 +158,30 @@ export default function AdminSettings({ market }: { market: Market }) {
           </>
         )}
 
-        <SettingsGroup title="Prueba y descuentos" desc="Valen para las dos versiones, Cuba e internacional. La prueba gratis es con Equipo.">
-          <div className="card grid gap-4 sm:grid-cols-3">
-            <Field label="Prueba gratis" hint="Para los negocios nuevos.">
+        <SettingsGroup title="Prueba y descuentos" desc="Cada versión tiene sus días de prueba gratis; los descuentos valen para las dos. La prueba gratis es con Equipo y solo cambia para los negocios que se crean después.">
+          <div className="card grid gap-4 sm:grid-cols-2">
+            <Field label="Prueba gratis · Cuba" hint="Para los negocios nuevos de Cuba.">
               <SuffixInput value={s.trial_days} suffix="días" min={0} max={60} onChange={(v) => setS({ ...s, trial_days: v })} />
+            </Field>
+            <Field
+              label="Prueba gratis · Internacional"
+              hint={'trial_days_int' in s ? 'Para los negocios nuevos de fuera de Cuba. Vacío: los mismos que Cuba.' : 'Para separarla de Cuba, aplica antes el último schema.sql a la base de datos.'}
+            >
+              <div className="flex items-center rounded-xl border border-slate-300 bg-white pr-3.5 shadow-sm shadow-slate-900/[0.03] transition focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
+                <input
+                  className="w-full min-w-0 rounded-xl bg-transparent px-3.5 py-2.5 text-base outline-none disabled:text-slate-400"
+                  type="number"
+                  inputMode="numeric"
+                  step={1}
+                  min={0}
+                  max={60}
+                  disabled={!('trial_days_int' in s)}
+                  placeholder={String(s.trial_days)}
+                  value={s.trial_days_int ?? ''}
+                  onChange={(e) => setS({ ...s, trial_days_int: e.target.value === '' ? null : Number(e.target.value) })}
+                />
+                <span className="shrink-0 text-slate-400">días</span>
+              </div>
             </Field>
             <Field label="Pagando 3 meses o más" hint="0 = sin descuento.">
               <SuffixInput value={s.discount_3m ?? 10} suffix="%" min={0} max={50} onChange={(v) => setS({ ...s, discount_3m: v })} />

@@ -545,6 +545,8 @@ export interface Prices {
   plus: number
   ultra: number
   trial_days?: number
+  /** Días de prueba de la versión internacional (los de Cuba si no tiene propios). Falta si la base es anterior. */
+  trial_days_int?: number
   /** Versión internacional: precios en USD (int_inicio = Básico, int_basico = Pro, int_ultra = Equipo) */
   int_inicio?: number
   int_basico?: number
