@@ -14,6 +14,9 @@
 /** Primeras partes de la dirección que son páginas de Citora, no el enlace de un negocio */
 const PAGES = new Set(['', 'crear', 'entrar', 'restablecer', 'terminos', 'privacidad', 'reembolsos', 'panel', 'admin', 'assets', 'descargas', 'app', 'index.html', '404.html'])
 
+/** Direcciones escritas a mano que llevan a una página de Citora */
+const ALIASES: Record<string, string> = { login: 'entrar', registro: 'crear' }
+
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
 export type Start =
@@ -28,6 +31,15 @@ export function startRoute(loc: { pathname: string; search: string; hash: string
   const { pathname, search, hash } = loc
   const rel = pathname.startsWith(siteBase) ? pathname.slice(siteBase.length) : pathname.replace(/^\//, '')
   const first = rel.split('/')[0]
+
+  // Nombres que la gente escribe a mano (/login, /cu/registro…): la página de Citora que buscan.
+  // Están reservados en la base (is_reserved_slug), así que ningún negocio puede llamarse así
+  const parts = rel.split('/')
+  const at = parts[0] === 'cu' ? 1 : 0
+  if (Object.prototype.hasOwnProperty.call(ALIASES, parts[at])) {
+    parts[at] = ALIASES[parts[at]]
+    return { go: `${siteBase}${parts.join('/')}${search}${hash}` }
+  }
 
   // La internacional de antes: ahora en la raíz
   if (first === 'int') return { go: `${siteBase}${rel.slice(4)}${search}${hash}` }
