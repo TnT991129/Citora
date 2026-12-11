@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ThemeToggle } from '../../components/ThemeToggle'
-import { LangSwitch } from '../../components/LangSwitch'
 import { WhatsNew } from '../../components/WhatsNew'
-import { Alert, BusinessAvatar, Button, CitoraLogo, Modal, PageLoader } from '../../components/ui'
+import { Alert, Button, CitoraLogo, Modal, PageLoader } from '../../components/ui'
 import { useSession } from '../../lib/auth'
 import { setBrandColor } from '../../lib/brand'
 import { setAppManifest } from '../../lib/pwa'
@@ -17,7 +15,7 @@ import { APP_VERSION } from '../../lib/version'
 import { dateKey, daysLeft, fullDateFromIso, hoursLeft, timeOf, todayKey } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Business, MyStatus, Service, Staff } from '../../lib/types'
-import { panelPath, publicUrl } from '../../lib/url'
+import { panelPath } from '../../lib/url'
 import Agenda from './Agenda'
 import Appearance from './Appearance'
 import { PanelContext } from './context'
@@ -29,7 +27,7 @@ import Expenses from './Expenses'
 import Gallery from './Gallery'
 import Incomes from './Incomes'
 import Investments from './Investments'
-import More from './More'
+import More, { Help, Invite } from './More'
 import MyBusiness from './MyBusiness'
 import Packages from './Packages'
 import PlanPage from './PlanPage'
@@ -40,13 +38,17 @@ import Schedule from './Schedule'
 import Services from './Services'
 import Settings from './Settings'
 import Stats from './Stats'
+import { PanelShell, useWide } from './Shell'
+import './panel-night.css'
+import '../landing/night-theme.css'
 import { SurveyBanner } from './Survey'
 import Team from './Team'
 import Waitlist from './Waitlist'
 import Today from './Today'
+import DeskAgenda from './DeskAgenda'
 import { WaBusinessCatcher } from './WaBusiness'
 import { GuidedTour, isMobileScreen, tourSteps, DEMO_PENDING_NAME } from './tutorial'
-import { LANG, LOCALE, t, tn } from '../../lib/i18n'
+import { LANG, LOCALE, t } from '../../lib/i18n'
 import { cachePut, cacheUse, isNetworkError, useOffline } from '../../lib/offline'
 
 export default function Panel() {
@@ -287,41 +289,25 @@ export default function Panel() {
         tutorial: { active: tourIndex !== null, step },
       }}
     >
-      <div className={`min-h-dvh pb-24 md:pb-8 ${blocked ? '' : 'lg:pb-10 lg:pl-64'}`}>
-        {/* Ordenador: menú lateral fijo con las secciones principales */}
-        {!blocked && <Sidebar business={business} status={status} base={base} link={link} />}
-
-        <header className={`sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-lg ${blocked ? '' : 'lg:hidden'}`}>
-          <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-2.5">
-            <BusinessAvatar name={business.name} logo={business.logo_url} size={36} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-bold leading-tight">{business.name}</p>
-              <p className="truncate text-xs text-slate-500">{t('Código')}{' '}{business.code}</p>
-            </div>
-            <nav className="hidden gap-1 md:flex">
-              {!blocked && NAV.map((n) => <TopLink key={n.sub} base={base} to={link(n.sub)} label={n.label} />)}
-              {blocked && <TopLink base={base} to={link('plan')} label={t('Plan')} />}
-            </nav>
-            {!blocked && <PlanChip status={status} to={link('plan')} />}
-            <LangSwitch />
-            <ThemeToggle />
-          </div>
-        </header>
-
-        <OfflineBanner />
-        <StatusBanner status={status} planLink={link('plan')} />
-        {!blocked && <SurveyBanner />}
-
-        <main className="mx-auto max-w-4xl px-4 py-5 lg:px-8 lg:py-8">
-          {/* key: cada pantalla entra con una transición suave */}
-          <div key={location.pathname} className="ui-page">
+      <PanelShell
+        blocked={blocked}
+        banners={
+          <>
+            <OfflineBanner />
+            <StatusBanner status={status} planLink={link('plan')} />
+            {!blocked && <SurveyBanner />}
+          </>
+        }
+      >
+        {/* key: cada pantalla entra con una transición suave */}
+        <div key={location.pathname} className="ui-page">
           {blocked ? (
             <Routes>
               <Route path="*" element={<PlanPage blocked />} />
             </Routes>
           ) : (
             <Routes>
-              <Route index element={<Today />} />
+              <Route index element={<Home />} />
               <Route path="agenda" element={<Agenda />} />
               <Route path="negocio" element={<MyBusiness />} />
               <Route path="servicios" element={<Services />} />
@@ -343,20 +329,17 @@ export default function Panel() {
               <Route path="bonos" element={<Packages />} />
               <Route path="respaldo" element={<Backup />} />
               <Route path="mas" element={<More />} />
+              <Route path="ayuda" element={<Help />} />
+              <Route path="invita" element={<Invite />} />
               <Route path="politicas" element={<Policies />} />
               <Route path="plan" element={<PlanPage />} />
+              {/* En inglés, «Clientes» llevaba a /clients: que también abra */}
+              <Route path="clients" element={<Navigate to={link('clientes')} replace />} />
               <Route path="*" element={<Navigate to={base} replace />} />
             </Routes>
           )}
-          </div>
-        </main>
-
-        {!blocked && (
-          <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/90 backdrop-blur-lg safe-bottom [transform:translateZ(0)] md:hidden">
-            {NAV.map((n) => <BottomLink key={n.sub} base={base} to={link(n.sub)} label={n.label} icon={n.icon} tour={n.tour} />)}
-          </nav>
-        )}
-      </div>
+        </div>
+      </PanelShell>
       {!blocked && tourIndex !== null && (
         <GuidedTour steps={steps} index={tourIndex} onNext={nextTutorial} onPrev={prevTutorial} onExit={exitTutorial} onFinish={finishTutorial} />
       )}
@@ -371,112 +354,10 @@ export default function Panel() {
 
 const NEWS_KEY = 'citora:novedades-vistas'
 
-const NAV = [
-  { sub: '', label: t('Hoy'), icon: 'home', tour: 'nav-hoy' },
-  { sub: 'agenda', label: t('Agenda'), icon: 'calendar', tour: 'nav-agenda' },
-  { sub: t('clientes'), label: t('Clientes'), icon: 'users', tour: 'nav-clientes' },
-  { sub: t('negocio'), label: t('Mi negocio'), icon: 'store', tour: 'nav-negocio' },
-  { sub: 'mas', label: t('Más'), icon: 'grid', tour: 'nav-mas' },
-] as const
-
-// Pantallas que cuelgan de "Mi negocio" y de "Más": su pestaña queda marcada en ellas
-const PARENT: Record<string, string[]> = {
-  negocio: ['negocio', 'servicios', 'horario', 'apariencia', 'galeria', 'estadisticas', 'gastos', 'ingresos', 'inversiones', 'caja', 'equipo', 'politicas'],
-  mas: ['mas', 'opiniones', 'recordatorios', 'espera', 'cupones', 'bonos', 'respaldo', 'ajustes', 'plan'],
-}
-
-function useIsActive(to: string, base: string): boolean {
-  const { pathname } = useLocation()
-  const path = pathname.replace(/\/+$/, '')
-  for (const [tab, subs] of Object.entries(PARENT)) {
-    if (to === `${base}/${tab}`) return subs.some((s) => path === `${base}/${s}`)
-  }
-  return to === base ? path === base : path === to || path.startsWith(to + '/')
-}
-
-function TopLink({ to, label, base }: { to: string; label: string; base: string }) {
-  const active = useIsActive(to, base)
-  return (
-    <Link
-      to={to}
-      className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${active ? 'bg-brand/10 text-brand' : 'text-slate-600 hover:bg-slate-100'}`}
-    >
-      {label}
-    </Link>
-  )
-}
-
-function BottomLink({ to, label, icon, base, tour }: { to: string; label: string; icon: string; base: string; tour: string }) {
-  const active = useIsActive(to, base)
-  return (
-    <Link to={to} data-tour={tour} aria-current={active ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-semibold ${active ? 'text-brand' : 'text-slate-500'}`}>
-      <span className={`flex h-8 w-14 items-center justify-center rounded-full transition duration-300 ${active ? 'bg-brand/10' : ''}`}>
-        <Icon name={icon} className="h-[22px] w-[22px]" />
-      </span>
-      {label}
-    </Link>
-  )
-}
-
-/** "Prueba · 11 días" o "Pagado · 20 días": lleva a Mensualidad */
-function PlanChip({ status, to }: { status: MyStatus; to: string }) {
-  let text: string | null = null
-  if (status.status === 'prueba') {
-    const d = daysLeft(status.trial_ends_at)
-    text = d <= 0 ? t('Prueba · último día') : tn(d, 'Prueba · {n} día', 'Prueba · {n} días')
-  } else if (status.status === 'activo' && status.paid_until && daysLeft(status.paid_until) <= 5) {
-    const d = daysLeft(status.paid_until)
-    text = d <= 0 ? t('Vence hoy') : tn(d, 'Vence en {n} día', 'Vence en {n} días')
-  }
-  if (!text) return null
-  return <Link to={to} className="shrink-0 whitespace-nowrap rounded-full bg-brand/10 px-2.5 py-1 text-xs font-bold text-brand">{text}</Link>
-}
-
-/** Menú lateral del ordenador: las cinco secciones, "Nueva cita" y la mensualidad */
-function Sidebar({ business, status, base, link }: { business: Business; status: MyStatus; base: string; link: (sub?: string) => string }) {
-  return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-      <div className="flex items-center gap-3 px-5 pb-4 pt-5">
-        <BusinessAvatar name={business.name} logo={business.logo_url} size={40} />
-        <div className="min-w-0">
-          <p className="truncate font-extrabold leading-tight">{business.name}</p>
-          <p className="truncate text-xs text-slate-500">{t('Código')}{' '}{business.code}</p>
-        </div>
-      </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        {NAV.map((n) => <SideLink key={n.sub} base={base} to={link(n.sub)} label={n.label} icon={n.icon} tour={n.tour} />)}
-      </nav>
-      <div className="space-y-3 px-4 pb-3">
-        <Link to={`${base}?nueva=1`} className="flex w-full items-center justify-center gap-2 rounded-btn bg-brand bg-btn-grad px-4 py-2.5 font-semibold text-white shadow-md shadow-brand/25 transition hover:brightness-110">
-          <Icon name="plus" className="h-4 w-4" /> {t('Nueva cita')}
-        </Link>
-        <div className="text-center"><PlanChip status={status} to={link('plan')} /></div>
-      </div>
-      <div className="flex items-center gap-1 border-t border-slate-100 p-3">
-        <a href={publicUrl(business.slug)} target="_blank" rel="noreferrer" className="flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
-          <Icon name="globe" className="h-5 w-5" /> {t('Ver mi web')}
-        </a>
-        <LangSwitch />
-        <ThemeToggle />
-      </div>
-      <p className="px-6 pb-3 text-[11px] font-medium text-slate-400">{t('Citora v')}{APP_VERSION}</p>
-    </aside>
-  )
-}
-
-function SideLink({ to, label, icon, base, tour }: { to: string; label: string; icon: string; base: string; tour: string }) {
-  const active = useIsActive(to, base)
-  return (
-    <Link
-      to={to}
-      data-tour={tour}
-      aria-current={active ? 'page' : undefined}
-      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition ${active ? 'bg-brand/10 text-brand' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
-    >
-      <Icon name={icon} className="h-5 w-5 shrink-0" />
-      {label}
-    </Link>
-  )
+/** Inicio del panel: en el ordenador, la agenda por profesional con «Tu día»; en el móvil, Hoy */
+function Home() {
+  const wide = useWide()
+  return wide ? <DeskAgenda /> : <Today />
 }
 
 /** Aviso de que no hay conexión y de qué hora son los datos que se ven (ver offline.ts) */

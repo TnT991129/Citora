@@ -121,6 +121,8 @@ export function DayTimeline({ day, isToday, list, slots, onOpen, onPick }: {
             {showNow && (
               <div className="pointer-events-none absolute right-0 z-20 flex items-center" style={{ top: (nowMin - bounds.start) * PX - 1, left: GUTTER - 6 }}>
                 <span className="h-2.5 w-2.5 rounded-full bg-red-500 shadow" />
+                <span className="h-0.5 w-2 bg-red-500" />
+                <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold uppercase leading-4 tracking-wide text-white">{tx('Ahora')}</span>
                 <span className="h-0.5 flex-1 bg-red-500" />
               </div>
             )}

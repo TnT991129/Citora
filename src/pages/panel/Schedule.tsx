@@ -32,6 +32,11 @@ export default function Schedule() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  // «+ Nuevo → Cerrar un día u hora» abre aquí, en Días cerrados
+  const loaded = days !== null
+  useEffect(() => {
+    if (loaded && window.location.hash === '#cerrar') document.getElementById('cerrar')?.scrollIntoView({ block: 'start' })
+  }, [loaded])
   // "Opciones avanzadas" plegado al entrar, salvo si ya atiende a varios a la vez o viene de "Clientes por turno"
   const [advancedOpen] = useState(() => (business.slot_capacity || 1) > 1 || Boolean(business.allow_overrun) || window.location.hash === '#clientes-por-turno')
 
@@ -139,7 +144,7 @@ export default function Schedule() {
         {t('La antelación mínima para reservar y los plazos para cancelar o cambiar están en')}{' '}<Link to={link('politicas')} className="font-semibold text-brand">{t('Políticas')}</Link>.
       </p>
 
-      <section className="card space-y-3">
+      <section id="cerrar" className="card scroll-mt-24 space-y-3">
         <h2 className="font-bold">{t('Días cerrados')}</h2>
         <p className="text-sm text-slate-500">{t('Vacaciones, feriados o días libres. Esos días no se podrá reservar.')}</p>
         <div className="flex flex-wrap gap-2">

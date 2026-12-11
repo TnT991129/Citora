@@ -12,12 +12,14 @@ import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { t } from '../../lib/i18n'
 
-export function AppointmentModal({ appointment, onClose, onChanged, complete }: {
+export function AppointmentModal({ appointment, onClose, onChanged, complete, move: startMoving }: {
   appointment: Appointment
   onClose: () => void
   onChanged: () => void
   /** Abrir ya con el cobro de "Completada" (botón "Vino" de las citas sin marcar) */
   complete?: boolean
+  /** Abrir ya con «Cambiar día u hora» abierto (botón «Mover» de la agenda) */
+  move?: boolean
 }) {
   const { business, status, staff } = usePanel()
   const a = appointment
@@ -25,7 +27,7 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete }: 
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState(a.internal_note || '')
-  const [moving, setMoving] = useState(false)
+  const [moving, setMoving] = useState(Boolean(startMoving))
   const [newDate, setNewDate] = useState(dateKey(a.starts_at, tz))
   const [newTime, setNewTime] = useState(timeOf(a.starts_at, tz))
   // Cobro: 'completar' = se abre al pulsar Completada; 'cambiar' = corregir uno ya apuntado

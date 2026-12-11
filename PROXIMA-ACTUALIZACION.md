@@ -303,7 +303,29 @@ en el panel, Más → "Próximamente", cada una con un candado y sin poder abrir
   bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
   que cada negocio tenga configurado.
 
-## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — sin hacer
+## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — en marcha (partes 1 y 2 de 4 hechas)
+
+**Avance (rama `claude/serene-pascal-fmxwb3`, sin publicar):**
+- [x] **Parte 1 · Estructura y navegación.** Barra de iconos con el número de citas por confirmar,
+  menú de cada sección, buscador «Buscar o ir a…» (Ctrl K / ⌘K; opciones, clientes y acciones),
+  «Mi página» y «+ Nuevo» arriba; en el móvil, barra de abajo con el «+» y «Más» en cuadrícula, y
+  las opciones de cada sección en pestañas. Paleta de noche en todo el panel. Todas las rutas de antes
+  siguen abriendo (y `/clients`, que en inglés no abría, ahora lleva a Clientes). Pantallas nuevas:
+  Ayuda e «Invita y gana meses». El tutorial señala los sitios nuevos (probado entero en móvil y
+  ordenador). Sin cambios en la base de datos.
+- [x] **Parte 2 · Agenda por profesional (ordenador).** Inicio del panel en el ordenador: una columna
+  por profesional (o una sola si no hay equipo, y «Sin asignar» si alguna cita no tiene a nadie), con
+  lo ocupado que está, la raya naranja de la hora, colores por estado (confirmada, por confirmar con
+  borde punteado, hecha en verde con ✓, no vino tachada) y los descansos rayados (las horas
+  bloqueadas del Horario). Tocar un hueco abre «Nueva cita» con esa hora y ese profesional. Flechas,
+  «Hoy», filtro por profesional y Día / Semana. A la derecha, «Tu día»: citas e ingresos con la barra
+  de lo cobrado, quién está ahora y quién viene, «Pendiente de ti» (confirmar, ¿vinieron?, avisar a
+  los de mañana) y el enlace. Al tocar una cita, su ficha en ese sitio: Confirmar / Cobrar / Cobrada,
+  WhatsApp, Mover, No vino, Cancelar (pide confirmación), notas, «Ver ficha completa» y la tarjeta de
+  fidelidad bloqueada. Usa las mismas acciones de siempre. El tutorial del ordenador la explica. En el
+  móvil el inicio sigue siendo Hoy hasta la parte 4.
+- [x] Parte 3 · Clientes en dos columnas (lista y ficha).
+- [x] Parte 4 · Móvil: tira de días, resumen y línea de tiempo en la Agenda; repaso final.
 
 Elegido el 11 de diciembre de 2026, entre 3 propuestas, como el modelo que más gustó. **Referencia
 visual:** `prototipo/panel-c.html` (abrir en el navegador; se puede navegar entero y tiene un

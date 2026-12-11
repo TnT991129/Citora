@@ -11,7 +11,14 @@ import { t as tx } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
 /** Cita añadida por el dueño (por ejemplo, alguien que llamó). Puede ser a cualquier hora. */
-export function NewAppointment({ defaultDate, defaultTime = '', onClose, onCreated }: { defaultDate: string; defaultTime?: string; onClose: () => void; onCreated: () => void }) {
+export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, onClose, onCreated }: {
+  defaultDate: string
+  defaultTime?: string
+  /** Profesional ya elegido (al tocar un hueco de su columna en la agenda) */
+  defaultStaff?: string | null
+  onClose: () => void
+  onCreated: () => void
+}) {
   const { business, services, staff } = usePanel()
   const team = staff.filter((s) => s.active)
   const active = useMemo(() => services.filter((s) => s.active), [services])
@@ -22,7 +29,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', onClose, onCreat
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
-  const [staffId, setStaffId] = useState<string>(team.length === 1 ? team[0].id : '')
+  const [staffId, setStaffId] = useState<string>(team.length === 1 ? team[0].id : team.some((s) => s.id === defaultStaff) ? defaultStaff! : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

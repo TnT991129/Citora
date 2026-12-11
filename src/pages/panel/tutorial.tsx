@@ -12,7 +12,7 @@ import { t as tx } from '../../lib/i18n'
 
 export interface TourStep {
   kind?: 'intro' | 'final'
-  route?: '' | 'negocio' | 'mas'
+  route?: '' | 'negocio' | 'mas' | 'plan'
   target?: string
   tap?: boolean
   sheet?: 'nueva'
@@ -22,20 +22,30 @@ export interface TourStep {
   doit?: ReactNode
 }
 
-/** Los pasos. En el móvil se habla del botón "+" y de "abajo"; en el ordenador, de "Nueva cita" y "a la izquierda". */
+/** Los pasos. En el móvil se habla del botón "+" y de "abajo"; en el ordenador, de "Nueva cita" y de la
+ *  barra de iconos de la izquierda. En el móvil, «Mi página» y los avisos están dentro de «Más». */
 export function tourSteps(mobile: boolean, demoName: string): TourStep[] {
   const plus = mobile ? <>{tx('el botón')}{' '}<b>+</b></> : <><b>{tx('Nueva cita')}</b></>
-  const where = mobile ? tx('abajo') : tx('a la izquierda')
   return [
     { kind: 'intro' },
-    {
-      route: '', target: 'resumen', emoji: '🏠', title: tx('Esta es tu pantalla de Hoy'),
-      text: <>{tx('Cada vez que abras Citora empiezas aquí. Arriba ves')}{' '}<b>{tx('cuántas citas tienes hoy')}</b> {tx('y')}{' '}<b>{tx('cuánto dinero')}</b> {tx('vas a cobrar si vienen todos.')}</>,
-    },
-    {
-      route: '', target: 'dia', emoji: '🕘', title: tx('Tu día, hora por hora'),
-      text: <>{tx('Cada tarjeta de color es')}{' '}<b>{tx('un cliente')}</b>{tx(', del tamaño de lo que dura su cita. Los recuadros con')}{' '}<b>{tx('Libre')}</b> {tx('son huecos: nadie ha reservado a esa hora.')}</>,
-    },
+    mobile
+      ? {
+          route: '', target: 'resumen', emoji: '🏠', title: tx('Esta es tu pantalla de Hoy'),
+          text: <>{tx('Cada vez que abras Citora empiezas aquí. Arriba ves')}{' '}<b>{tx('cuántas citas tienes hoy')}</b> {tx('y')}{' '}<b>{tx('cuánto dinero')}</b> {tx('vas a cobrar si vienen todos.')}</>,
+        }
+      : {
+          route: '', target: 'resumen', emoji: '🏠', title: tx('Este es tu día'),
+          text: <>{tx('Cada vez que abras Citora empiezas en tu agenda. Aquí, a la derecha, ves')}{' '}<b>{tx('cuántas citas tienes hoy')}</b>{tx(',')}{' '}<b>{tx('cuánto dinero')}</b> {tx('vas a cobrar y lo que te toca hacer.')}</>,
+        },
+    mobile
+      ? {
+          route: '', target: 'dia', emoji: '🕘', title: tx('Tu día, hora por hora'),
+          text: <>{tx('Cada tarjeta de color es')}{' '}<b>{tx('un cliente')}</b>{tx(', del tamaño de lo que dura su cita. Los recuadros con')}{' '}<b>{tx('Libre')}</b> {tx('son huecos: nadie ha reservado a esa hora.')}</>,
+        }
+      : {
+          route: '', target: 'dia', emoji: '🕘', title: tx('Tu agenda, hora por hora'),
+          text: <>{tx('Una columna por cada persona que atiende. Cada tarjeta es')}{' '}<b>{tx('un cliente')}</b>{tx(', del tamaño de lo que dura su cita. Toca un')}{' '}<b>{tx('hueco vacío')}</b> {tx('para apuntar una cita a esa hora.')}</>,
+        },
     {
       route: '', target: 'confirm', tap: true, emoji: '✅', title: tx('Confirma las citas nuevas'),
       text: <>{tx('Cuando alguien reserva desde tu enlace, la cita llega')}{' '}<b>{tx('"Por confirmar"')}</b>{tx(', en naranja. Confirmar es decirle al cliente:')}{' '}<i>{tx('"Sí, te espero"')}</i>.</>,
@@ -50,23 +60,44 @@ export function tourSteps(mobile: boolean, demoName: string): TourStep[] {
       route: '', sheet: 'nueva', target: 'guardar', emoji: '✍️', title: tx('Rellenas tres cosas y guardas'),
       text: <><b>{tx('Quién')}</b> {tx('viene,')}{' '}<b>{tx('qué')}</b> {tx('se va a hacer y')}{' '}<b>{tx('qué día y a qué hora')}</b>{tx('. Al guardar, la cita aparece en tu día como cualquier otra.')}</>,
     },
-    {
-      route: '', target: 'nav-negocio', tap: true, emoji: '🔗', title: tx('Ahora, lo más importante'),
-      text: <>{tx('Para que te lleguen reservas, tus clientes tienen que')}{' '}<b>{tx('conocer tu enlace')}</b>{tx('. Lo encuentras en "Mi negocio".')}</>,
-      doit: <>{tx('Toca')}{' '}<b>{tx('Mi negocio')}</b>, {where}</>,
-    },
+    ...(mobile
+      ? [
+          {
+            route: '' as const, target: 'nav-mas', tap: true, emoji: '🔗', title: tx('Ahora, lo más importante'),
+            text: <>{tx('Para que te lleguen reservas, tus clientes tienen que')}{' '}<b>{tx('conocer tu enlace')}</b>{tx('. Lo encuentras en «Mi página», dentro de «Más».')}</>,
+            doit: <>{tx('Toca')}{' '}<b>{tx('Más')}</b>, {tx('abajo')}</>,
+          },
+          {
+            route: 'mas' as const, target: 'nav-pagina', tap: true, emoji: '🔗', title: tx('Tu página de reservas'),
+            text: <>{tx('Aquí está todo lo que ven tus clientes: tu enlace, tus servicios, tu horario…')}</>,
+            doit: <>{tx('Toca')}{' '}<b>{tx('Mi página')}</b></>,
+          },
+        ]
+      : [
+          {
+            route: '' as const, target: 'nav-pagina', tap: true, emoji: '🔗', title: tx('Ahora, lo más importante'),
+            text: <>{tx('Para que te lleguen reservas, tus clientes tienen que')}{' '}<b>{tx('conocer tu enlace')}</b>{tx('. Lo encuentras en «Mi página».')}</>,
+            doit: <>{tx('Toca')}{' '}<b>{tx('Mi página')}</b>, {tx('en la barra de la izquierda')}</>,
+          },
+        ]),
     {
       route: 'negocio', target: 'compartir', tap: true, emoji: '📣', title: tx('Este es tu enlace'),
       text: <>{tx('Es como tu tienda en internet: quien lo abre ve tus servicios y')}{' '}<b>{tx('reserva solo')}</b>{tx(', sin tener que escribirte. Ponlo en tu estado de WhatsApp y en tu Instagram.')}</>,
       doit: <>{tx('Toca el botón verde')}{' '}<b>{tx('Compartir')}</b></>,
     },
+    mobile
+      ? {
+          route: 'negocio', target: 'nav-mas', tap: true, emoji: '🔔', title: tx('Un último paso: los avisos'),
+          text: <>{tx('Para que tu móvil')}{' '}<b>{tx('suene cuando alguien reserve')}</b>{tx(', hay que activar los avisos. Están en "Más".')}</>,
+          doit: <>{tx('Toca')}{' '}<b>{tx('Más')}</b>, {tx('abajo')}</>,
+        }
+      : {
+          route: 'negocio', target: 'nav-cuenta', tap: true, emoji: '🔔', title: tx('Un último paso: los avisos'),
+          text: <>{tx('Para que tu móvil')}{' '}<b>{tx('suene cuando alguien reserve')}</b>{tx(', hay que activar los avisos. Están en «Cuenta».')}</>,
+          doit: <>{tx('Toca')}{' '}<b>{tx('Cuenta')}</b>, {tx('abajo a la izquierda')}</>,
+        },
     {
-      route: 'negocio', target: 'nav-mas', tap: true, emoji: '🔔', title: tx('Un último paso: los avisos'),
-      text: <>{tx('Para que tu móvil')}{' '}<b>{tx('suene cuando alguien reserve')}</b>{tx(', hay que activar los avisos. Están en "Más".')}</>,
-      doit: <>{tx('Toca')}{' '}<b>{tx('Más')}</b>, {where}</>,
-    },
-    {
-      route: 'mas', target: 'avisos', emoji: '🔔', title: tx('Actívalos en "Ajustes y avisos"'),
+      route: mobile ? 'mas' : 'plan', target: 'avisos', emoji: '🔔', title: tx('Actívalos en "Ajustes y avisos"'),
       text: <>{tx('Hazlo en')}{' '}<b>{tx('cada móvil')}</b> {tx('que uses. Sin los avisos, las reservas te llegan igual, pero')}{' '}<b>{tx('no te enteras')}</b> {tx('hasta que abres Citora.')}</>,
     },
     { kind: 'final' },
@@ -304,7 +335,7 @@ function Final({ onFinish }: { onFinish: () => void }) {
         <Check>{tx('En')}{' '}<b>{tx('Hoy')}</b> {tx('ves tus citas del día.')}</Check>
         <Check><b>{tx('Confirmar')}</b> {tx('es decirle al cliente que lo esperas.')}</Check>
         <Check>{tx('Con')}{' '}{mobile ? <>{tx('el botón')}{' '}<b>+</b></> : <b>{tx('Nueva cita')}</b>} {tx('apuntas las citas que te piden por WhatsApp.')}</Check>
-        <Check>{tx('Tu')}{' '}<b>{tx('enlace')}</b> {tx('está en')}{' '}<b>{tx('Mi negocio')}</b>{tx(': compártelo para recibir reservas.')}</Check>
+        <Check>{tx('Tu')}{' '}<b>{tx('enlace')}</b> {tx('está en')}{' '}<b>{tx('Mi página')}</b>{tx(': compártelo para recibir reservas.')}</Check>
       </ul>
       <p className="mt-5 rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-500">
         {tx('¿Se te olvidó algo? Repite el tutorial cuando quieras en')}{' '}<b>{tx('Más → Tutorial paso a paso')}</b>.

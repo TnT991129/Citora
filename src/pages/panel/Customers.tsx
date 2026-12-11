@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { HelpTip } from '../../components/HelpTip'
 import { Alert, Button, Field, LinkButton, Modal, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { servicesText } from '../../lib/appointments'
@@ -11,6 +12,7 @@ import { publicUrl } from '../../lib/url'
 import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
+import { useWide } from './Shell'
 import { t as tx } from '../../lib/i18n'
 
 type Sort = 'recientes' | 'visitas' | 'gasto' | 'nombre' | 'inactivos'
@@ -27,7 +29,7 @@ type Filter = 'todos' | 'fieles' | 'lejos' | 'nuevos'
 const FILTERS: Record<Filter, { label: string; test: (c: CustomerSummary) => boolean }> = {
   todos: { label: tx('Todos'), test: () => true },
   fieles: { label: tx('Fieles'), test: (c) => c.visits >= 5 },
-  lejos: { label: tx('Hace tiempo que no vienen'), test: isLapsed },
+  lejos: { label: tx('No vuelven'), test: isLapsed },
   nuevos: { label: tx('Nuevos'), test: (c) => c.visits <= 1 && serverNow() - new Date(c.first_at).getTime() < 30 * 86400000 },
 }
 
@@ -42,14 +44,25 @@ export default function Customers() {
   const { business } = usePanel()
   const [list, setList] = useState<CustomerSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState('')
+  // Desde el buscador del panel: ?q=Nombre (y si hay uno con ese nombre, se abre su ficha)
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(() => params.get('q') || '')
   const [sort, setSort] = useState<Sort>('recientes')
   const [open, setOpen] = useState<CustomerSummary | null>(null)
+  // Ordenador: lista a la izquierda y la ficha siempre abierta a la derecha (sin ventana)
+  const wide = useWide()
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('owner_customers')
     if (error) setError(errorMessage(error))
-    else setList(data as CustomerSummary[])
+    else {
+      const rows = data as CustomerSummary[]
+      setList(rows)
+      const wanted = params.get('q')
+      const same = wanted ? rows.filter((c) => c.name === wanted) : []
+      if (same.length === 1) setOpen(same[0])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -85,8 +98,10 @@ export default function Customers() {
   if (!list) return <PageLoader />
 
   const returning = list.filter((c) => c.visits >= 2).length
+  // En el ordenador siempre hay una ficha a la vista: la elegida o, si la búsqueda la deja fuera, la primera de la lista
+  const shown = wide ? filtered.find((c) => c.phone === open?.phone) || filtered[0] || null : null
 
-  return (
+  const listPart = (
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-extrabold">{tx('Clientes')}</h1>
@@ -96,7 +111,7 @@ export default function Customers() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <input className="input sm:max-w-xs" placeholder={tx('Buscar por nombre, teléfono o etiqueta…')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input sm:max-w-xs lg:max-w-none lg:flex-1" placeholder={tx('Buscar por nombre, teléfono o etiqueta…')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-auto" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={tx('Ordenar')}>
           <option value="recientes">{tx('Más recientes')}</option>
           <option value="visitas">{tx('Más visitas')}</option>
@@ -138,7 +153,11 @@ export default function Customers() {
           const inactive = isLapsed(c)
           return (
           <li key={c.phone} className="relative">
-            <button onClick={() => setOpen(c)} className={`card flex w-full items-center justify-between gap-3 text-left hover:ring-slate-300 ${inactive && c.phone.length >= 8 ? 'pb-14 sm:pb-4 sm:pr-36' : ''}`}>
+            <button
+              onClick={() => setOpen(c)}
+              aria-current={wide && shown?.phone === c.phone ? 'true' : undefined}
+              className={`card flex w-full items-center justify-between gap-3 text-left hover:ring-slate-300 aria-[current]:!border-[#ff6b1a] ${inactive && c.phone.length >= 8 ? 'pb-14 sm:pb-4 sm:pr-36' : ''}`}
+            >
               <div className="min-w-0">
                 <p className="truncate font-semibold">
                   {c.name}
@@ -169,7 +188,27 @@ export default function Customers() {
         })}
         {list.length > 0 && filtered.length === 0 && <p className="py-6 text-center text-slate-500">{tx('Nadie coincide con la búsqueda.')}</p>}
       </ul>
+    </div>
+  )
 
+  if (wide) {
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start gap-6">
+        {listPart}
+        <aside className="card sticky top-[74px] max-h-[calc(100dvh-96px)] overflow-y-auto" aria-label={tx('Ficha del cliente')}>
+          {shown ? (
+            <CustomerDetail key={shown.phone} customer={shown} business={business} onSaved={load} />
+          ) : (
+            <p className="py-10 text-center text-sm text-slate-500">{tx('Elige un cliente para ver su ficha.')}</p>
+          )}
+        </aside>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {listPart}
       {open && (
         <CustomerModal
           customer={open}
@@ -181,16 +220,31 @@ export default function Customers() {
           }}
         />
       )}
-    </div>
+    </>
   )
 }
 
-function CustomerModal({ customer: c, business, onClose, onSaved }: {
+/** La ficha en una ventana (móvil) */
+function CustomerModal({ customer, business, onClose, onSaved }: {
   customer: CustomerSummary
   business: Business
   onClose: () => void
   onSaved: () => void
 }) {
+  return (
+    <CustomerDetail customer={customer} business={business} onSaved={onSaved} onClose={onClose} />
+  )
+}
+
+/** La ficha del cliente: datos, cifras, etiquetas, notas, bonos e historial */
+function CustomerDetail({ customer: c, business, onSaved, onClose }: {
+  customer: CustomerSummary
+  business: Business
+  onSaved: () => void
+  /** Con onClose sale en una ventana (móvil), con el botón de guardar fijo abajo */
+  onClose?: () => void
+}) {
+  const inModal = Boolean(onClose)
   const [history, setHistory] = useState<Appointment[] | null>(null)
   const [note, setNote] = useState(c.note || '')
   const [tags, setTags] = useState<string[]>(c.tags)
@@ -227,9 +281,12 @@ function CustomerModal({ customer: c, business, onClose, onSaved }: {
   const first = c.name.split(' ')[0]
   const tz = business.timezone
 
-  return (
-    <Modal open onClose={onClose} title={c.name} footer={<Button block onClick={save} loading={busy}>{tx('Guardar ficha')}</Button>}>
+  const avg = c.visits > 0 ? Number(c.spent) / c.visits : 0
+
+  const saveBtn = <Button block onClick={save} loading={busy}>{tx('Guardar ficha')}</Button>
+  const body = (
       <div className="space-y-4">
+        {!inModal && <h2 className="text-xl font-extrabold tracking-tight">{c.name}</h2>}
         <div className="flex flex-wrap items-center gap-2">
           <a href={`tel:+${c.phone}`} className="font-mono text-slate-700">+{c.phone}</a>
           {c.email && <a href={`mailto:${c.email}`} className="break-all text-sm text-slate-600 underline">{c.email}</a>}
@@ -249,6 +306,9 @@ function CustomerModal({ customer: c, business, onClose, onSaved }: {
         <div className="grid grid-cols-3 gap-2 text-center">
           <Mini label={tx('Visitas')} value={String(c.visits)} />
           <Mini label={tx('Gastado')} value={money(c.spent, business.currency)} />
+          <Mini label={tx('Gasto medio')} value={c.visits > 0 ? money(avg, business.currency) : '—'} />
+          <Mini label={tx('Última visita')} value={c.last_visit ? shortDate(dateKey(c.last_visit, tz)) : '—'} />
+          <Mini label={tx('Próxima cita')} value={c.next_at ? `${shortDate(dateKey(c.next_at, tz))} · ${timeOf(c.next_at, tz, true)}` : '—'} accent={Boolean(c.next_at)} small />
           <Mini label={tx('Sin venir')} value={String(c.no_shows)} warn={c.no_shows > 0} />
         </div>
         <p className="text-sm text-slate-500">
@@ -256,12 +316,14 @@ function CustomerModal({ customer: c, business, onClose, onSaved }: {
           {c.cancelled > 0 && <> · {c.cancelled} {c.cancelled === 1 ? 'cancelada' : 'canceladas'}</>}
         </p>
 
-        <Field label={tx('Etiquetas')}>
+        <div role="group" aria-labelledby="cli-tags">
+          <span id="cli-tags" className="label">{tx('Etiquetas')}</span>
           <div className="flex flex-wrap gap-1.5">
             {TAGS.map((t) => (
               <button
                 key={t}
                 type="button"
+                aria-pressed={tags.includes(t)}
                 onClick={() => toggle(t)}
                 className={`rounded-full px-3 py-1 text-sm font-medium ${tags.includes(t) ? 'bg-brand text-white' : 'bg-white ring-1 ring-slate-300'}`}
               >
@@ -269,7 +331,7 @@ function CustomerModal({ customer: c, business, onClose, onSaved }: {
               </button>
             ))}
           </div>
-        </Field>
+        </div>
         <Field label={tx('Notas privadas')} hint={tx('Solo las ves tú. Ej. preferencias, alergias, cómo le gusta el corte.')}>
           <textarea className="input min-h-[80px]" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
@@ -296,7 +358,13 @@ function CustomerModal({ customer: c, business, onClose, onSaved }: {
         </div>
         {error && <Alert>{error}</Alert>}
       </div>
-    </Modal>
+  )
+  if (onClose) return <Modal open onClose={onClose} title={c.name} footer={saveBtn}>{body}</Modal>
+  return (
+    <>
+      {body}
+      <div className="sticky -bottom-4 -mx-4 mt-4 border-t border-slate-100 bg-white px-4 py-3 sm:-bottom-5 sm:-mx-5 sm:px-5">{saveBtn}</div>
+    </>
   )
 }
 
@@ -413,10 +481,10 @@ function SellPackage({ phone, business, types, onClose, onDone }: {
   )
 }
 
-function Mini({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+function Mini({ label, value, warn, accent, small }: { label: string; value: string; warn?: boolean; accent?: boolean; small?: boolean }) {
   return (
     <div className="rounded-xl bg-slate-50 p-2">
-      <p className={`truncate font-extrabold ${warn ? 'text-red-600' : ''}`}>{value}</p>
+      <p className={`font-extrabold ${small ? 'text-[13px] leading-tight' : 'truncate'} ${warn ? 'text-red-600' : accent ? 'text-brand' : ''}`}>{value}</p>
       <p className="text-xs text-slate-500">{label}</p>
     </div>
   )
