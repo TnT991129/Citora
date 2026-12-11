@@ -18,7 +18,7 @@ import { Phone, ScreenAgenda } from './landing/Demos'
 import faqData from './landing/faq.json'
 import topicsData from './landing/topics.json'
 import './landing/landing.css'
-import { t as tx } from '../lib/i18n'
+import { LANG, setLang, t as tx } from '../lib/i18n'
 
 const Scene3D = lazy(() => import('./landing/Scene3D'))
 
@@ -172,8 +172,8 @@ function GlassBar({ trial }: { trial: number }) {
   return (
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
       <nav aria-label={tx('Principal')} className="lpx-nav mx-auto max-w-6xl rounded-[14px]" data-scrolled={scrolled || open ? '' : undefined} data-menu={open ? '' : undefined}>
-        <div className="flex h-14 items-center justify-between gap-3 pl-5 pr-2 sm:h-[60px]">
-          <Link to="/" className="flex min-h-11 items-center text-xl text-[#f7f2ec]" aria-label="Citora"><Logo /></Link>
+        <div className="flex h-14 items-center justify-between gap-2 pl-4 pr-1.5 sm:h-[60px] sm:gap-3 sm:pl-5 sm:pr-2">
+          <Link to="/" className="flex min-h-11 shrink-0 items-center text-lg text-[#f7f2ec] sm:text-xl" aria-label="Citora"><Logo /></Link>
           <ul className="hidden items-center gap-1 lg:flex">
             {links.map((n) => (
               <li key={n.id}>
@@ -181,13 +181,22 @@ function GlassBar({ trial }: { trial: number }) {
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-1.5">
-            <Link to="/entrar" className="hidden min-h-10 items-center px-3 text-sm font-medium text-[#d6d3d1] transition-colors hover:text-white sm:flex">{tx('Entrar')}</Link>
-            <Link to="/crear" className="lpx-btn flex min-h-10 items-center whitespace-nowrap rounded-[10px] px-4 text-sm font-semibold">
-              <span className="sm:hidden">{tx('Pruébala gratis')}</span>
+          <div className="flex items-center gap-0.5 sm:gap-1.5">
+            {IS_INT && (
+              <button type="button" onClick={() => setLang(LANG === 'es' ? 'en' : 'es')} lang={LANG === 'es' ? 'en' : 'es'}
+                aria-label={LANG === 'es' ? 'Switch to English' : 'Cambiar a español'}
+                className="flex min-h-10 min-w-9 items-center justify-center gap-1 rounded-[10px] px-1 text-xs sm:px-2 font-bold tracking-wide text-[#d6d3d1] transition-colors hover:bg-white/5 hover:text-white">
+                <svg aria-hidden viewBox="0 0 24 24" className="hidden h-4 w-4 sm:block" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18" /></svg>
+                {LANG === 'es' ? 'EN' : 'ES'}
+              </button>
+            )}
+            <Link to="/entrar" className="flex min-h-10 items-center whitespace-nowrap px-2 text-sm font-medium max-[374px]:px-1.5 text-[#d6d3d1] transition-colors hover:text-white sm:px-3">{tx('Entrar')}</Link>
+            <Link to="/crear" className="lpx-btn flex min-h-10 items-center whitespace-nowrap rounded-[10px] px-3 text-[13px] font-semibold max-[374px]:px-2.5 sm:px-4 sm:text-sm">
+              <span className="sm:hidden max-[359px]:hidden">{tx('Pruébala gratis')}</span>
+              <span className="hidden max-[359px]:inline">{tx('Gratis')}</span>
               <span className="hidden sm:inline">{tx('Empieza tus {trial} días gratis', { trial })}</span>
             </Link>
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu-movil" aria-label={open ? tx('Cerrar menú') : tx('Abrir menú')} className="lpx-burger flex h-10 w-10 items-center justify-center rounded-[10px] lg:hidden" data-open={open ? '' : undefined}>
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu-movil" aria-label={open ? tx('Cerrar menú') : tx('Abrir menú')} className="lpx-burger ml-1 max-[374px]:ml-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] lg:hidden" data-open={open ? '' : undefined}>
               <span aria-hidden />
             </button>
           </div>
@@ -198,7 +207,6 @@ function GlassBar({ trial }: { trial: number }) {
               {NAV.map((n) => (
                 <li key={n.id}><a href={`#${n.id}`} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-[10px] px-3 text-[17px] font-medium text-[#f7f2ec] hover:bg-white/5">{n.label}</a></li>
               ))}
-              <li><Link to="/entrar" className="flex min-h-12 items-center rounded-[10px] px-3 text-[17px] font-medium text-[#a8a29e] hover:bg-white/5">{tx('Entrar a mi panel')}</Link></li>
             </ul>
           </div>
         </div>
