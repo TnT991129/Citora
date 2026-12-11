@@ -303,6 +303,61 @@ en el panel, Más → "Próximamente", cada una con un candado y sin poder abrir
   bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
   que cada negocio tenga configurado.
 
+## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — sin hacer
+
+Elegido el 11 de diciembre de 2026, entre 3 propuestas, como el modelo que más gustó. **Referencia
+visual:** `prototipo/panel-c.html` (abrir en el navegador; se puede navegar entero y tiene un
+selector «¿Dónde está…?» que dice dónde queda cada opción). **Copiar el diseño de ahí.** Mantiene
+la paleta de noche de la app (fondo `#0b0908`, texto `#f4efe9`, naranja `#ff6b1a` solo para lo que
+pide acción). Conserva **todas** las opciones del panel actual; solo cambia dónde están. La web de
+los clientes no cambia y no hace falta tocar la base de datos para la estructura.
+
+**Ordenador**
+- **Barra de iconos a la izquierda:** Agenda (con el número de citas por confirmar), Clientes,
+  Dinero, Mi página, Atraer, Equipo; abajo y apartadas, Cuenta y Ayuda.
+- Cada sección con varias opciones abre su **menú propio** al lado:
+  - Dinero: Caja del día, Estadísticas, Gastos, Ingresos extra, Inversiones.
+  - Mi página: Enlace y compartir, Servicios y precios, Horario, Apariencia, Galería, Opiniones,
+    Tienda de temas (bloqueada, «Pronto»).
+  - Atraer: Recordatorios, Lista de espera, Cupones, Bonos, Tarjetas de fidelidad (bloqueada).
+  - Equipo: Equipo, Reglas de reserva.
+  - Cuenta: Mensualidad, Ajustes y avisos, Respaldo, Invita y gana meses, Instalar el panel.
+  - Ayuda: Tutorial, Hablar con una persona, Grupo de Citora, Novedades.
+- **Barra de arriba:** buscador «Buscar o ir a…» (también con Ctrl K / ⌘K) que encuentra
+  opciones, clientes y acciones; botón «Mi página»; botón **«+ Nuevo»** con menú: Cita, Cerrar un
+  día u hora, Cliente, Gasto, Ingreso extra, Cupón.
+- **Agenda (pantalla de inicio):**
+  - Una columna por profesional, con su foto/inicial y lo ocupado que está ese día.
+  - Línea naranja de la hora actual.
+  - Colores por estado: confirmada = naranja, por confirmar = borde punteado con etiqueta,
+    hecha = verde con ✓, descanso = rayado.
+  - Tocar un hueco vacío abre «Nueva cita» con esa hora y ese profesional ya puestos.
+  - Filtro por profesional y vista Día / Semana; flechas y botón «Hoy».
+- **Panel derecho «Tu día»** (sustituye a la pantalla Hoy): citas e ingresos del día con barra de
+  lo cobrado frente a lo previsto, quién está ahora y quién viene después, **pendiente de ti**
+  (confirmar citas, ¿vinieron?, avisar a los de mañana) y el enlace para compartir.
+- **Al tocar una cita**, ese panel pasa a ser su ficha: hora, profesional, servicio y precio;
+  botón principal según el estado (Confirmar / Cobrar / Cobrada); WhatsApp, Mover, No vino,
+  Cancelar; nota del cliente; «Ver ficha completa»; tarjeta de fidelidad bloqueada.
+- **Clientes:** lista a la izquierda (buscador y filtros Todos / Fieles / No vuelven / Nuevos) y
+  ficha a la derecha (visitas, gastado, última visita, gasto medio, próxima cita, notas, historial).
+
+**Móvil**
+- Arriba: negocio, fecha y lupa (abre el mismo buscador).
+- Agenda: tira de días, resumen «9 citas · 2 por confirmar · $118 cobrado» que abre «Tu día»,
+  filtro por profesional y las citas en **línea de tiempo** con la marca «Ahora».
+- Tocar una cita abre su ficha desde abajo (mismas acciones que en ordenador).
+- Barra de abajo: Agenda, Clientes, **+** (Nueva cita, cerrar un hueco, gasto, ingreso, cupón),
+  Dinero (con sus opciones en pestañas), Más (buscador y el resto de secciones en cuadrícula).
+
+**Cuidado al hacerlo**
+- Hacerlo por partes y probar cada una en `staging` antes de publicar; no cambiar ninguna función
+  de la base de datos ni lo que guarda cada opción, solo la navegación y las pantallas.
+- Todas las rutas actuales del panel deben seguir abriendo (redirigir las viejas a su sitio nuevo)
+  para que no se rompan enlaces ni el tutorial.
+- Tienda de temas y Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
+- El tutorial paso a paso tendrá que señalar los sitios nuevos.
+
 ## Orden propuesto
 
 0. **Semana del 16 de noviembre:** el rediseño de la sección 0. Por partes: alta y bienvenida →

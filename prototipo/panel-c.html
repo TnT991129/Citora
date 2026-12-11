@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citora · panel C mejorado</title>
+<meta name="claude:search" content="Prototipo navegable del panel del dueño de Citora, propuesta C mejorada: la agenda manda, con columnas por profesional, línea de la hora actual, panel lateral «Tu día» y ficha de la cita, buscador para ir a cualquier opción y botón «Nuevo». Versión de ordenador y de móvil, con la paleta nocturna naranja de la app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo seria y tranquila; la agenda es lo primero
+   IDEA: la jornada del salón como centro; todo lo demás a un clic o con el buscador
+   PICTURE: el calendario por profesional con la hora actual, y a la derecha «Tu día»
+   COLOUR and TYPE: noche cálida #0b0908, crema #f4efe9, naranja #ff6b1a solo para lo que pide acción; Plus Jakarta Sans + Inter
+   LAYOUT: barra de iconos | contenido | panel derecho; en móvil, línea del tiempo y 5 pestañas */
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font:15px/1.5 Inter,system-ui,sans-serif;background:#060504;color:#f4efe9;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #ff8a3d;outline-offset:2px}
+.bar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:#060504;border-bottom:1px solid #221b17}
+.bar b{font:800 15px 'Plus Jakarta Sans',sans-serif;margin-right:6px}
+.seg{display:flex;gap:3px;padding:3px;border-radius:10px;background:#15110f;border:1px solid #2a221d}
+.seg button{min-height:34px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:#a89f96;font-weight:600;font-size:13.5px}
+.seg button[aria-pressed=true]{background:#ff6b1a;color:#140a04}
+.where{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:13px;color:#a89f96}
+.where select{min-height:38px;max-width:220px;padding:0 10px;border-radius:9px;border:1px solid #2a221d;background:#15110f;color:#f4efe9;font-size:14px}
+.stage{padding:16px}
+.desk{max-width:1440px;margin:0 auto;border-radius:14px;overflow:hidden;border:1px solid #2a221d;height:calc(100vh - 92px);min-height:640px}
+.phone{width:390px;max-width:100%;height:min(820px,calc(100vh - 92px));min-height:620px;margin:0 auto;border-radius:38px;border:10px solid #1d1714;overflow:hidden;position:relative}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:99;padding:12px 18px;border-radius:12px;background:#f4efe9;color:#140a04;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw}
+
+.app{--bg:#0b0908;--side:#0f0c0a;--card:#151110;--card2:#1c1714;--card3:#231c18;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);--ink:#f4efe9;--mut:#a89f96;--faint:#6f665e;--acc:#ff6b1a;--accT:#ff9a5c;--accSoft:rgba(255,107,26,.13);--onAcc:#140a04;--ok:#6ee7b7;--okSoft:rgba(52,211,153,.1);--bad:#fca5a5;height:100%;display:flex;background:var(--bg);color:var(--ink);position:relative;overflow:hidden}
+.col{flex-direction:column}
+.main{flex:1;display:flex;flex-direction:column;min-height:0}
+.content{flex:1;overflow-y:auto;padding:22px 28px 48px}
+.phone .content{padding:14px 14px 24px}
+.crumb{font-size:12.5px;color:var(--mut);margin-bottom:4px;display:flex;flex-wrap:wrap;gap:5px}
+.crumb span:last-child{color:var(--accT);font-weight:600}
+h1.t{margin:0;font:800 24px/1.2 'Plus Jakarta Sans',sans-serif;letter-spacing:-.02em}
+.phone h1.t{font-size:21px}
+.desc{color:var(--mut);font-size:14px;margin:4px 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.phone .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.k .l{font-size:12.5px;color:var(--mut)}.k .v{font:800 22px 'Plus Jakarta Sans',sans-serif;margin-top:2px}.k .s{font-size:12px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .g{flex:1}.row .n{font-weight:600}.row .m{font-size:13px;color:var(--mut)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border:0;border-radius:9px;background:var(--acc);color:var(--onAcc);font-weight:700;font-size:13.5px;white-space:nowrap}
+.btn2{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn2:hover{background:var(--card2)}
+.btn3{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--mut);font-weight:600;font-size:13.5px}
+.btn3:hover{background:var(--card2);color:var(--ink)}
+.wa{background:#25d366;color:#05301a}
+.danger{color:var(--bad)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--accSoft);color:var(--accT);white-space:nowrap}
+.chip.ok{background:var(--okSoft);color:var(--ok)}
+.chip.lock{background:var(--card2);color:var(--mut)}
+.mut{color:var(--mut)}
+.sec-t{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+.field input,.field select{min-height:42px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);font-size:15px;font-weight:400}
+.tog{width:40px;height:24px;border-radius:99px;background:var(--acc);position:relative;flex:none}
+.tog::after{content:'';position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:99px;background:#fff}
+.tog.off{background:var(--card2);border:1px solid var(--line2)}.tog.off::after{right:auto;left:3px;background:var(--mut)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px}
+.bars i{flex:1;background:var(--acc);border-radius:3px 3px 0 0;opacity:.85}
+.prog{height:6px;border-radius:9px;background:var(--card3);overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tiles div{aspect-ratio:1;border-radius:10px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}.sw i{width:30px;height:30px;border-radius:99px;display:block}
+.ico{width:20px;height:20px;flex:none}
+.locked{opacity:.5;cursor:not-allowed}
+.av{width:32px;height:32px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none;background:var(--card3);color:var(--ink)}
+.av.lg{width:52px;height:52px;font-size:18px}
+.search{position:relative;flex:1}
+.search input{width:100%;min-height:40px;padding:0 12px 0 36px;border-radius:9px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-size:14px}
+.search svg{position:absolute;left:11px;top:11px;color:var(--mut)}
+
+/* barra de iconos */
+.rail{width:76px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;overflow-y:auto}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--acc);color:var(--onAcc);display:flex;align-items:center;justify-content:center;font:800 17px 'Plus Jakarta Sans';margin-bottom:10px;flex:none}
+.rl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:60px;min-height:54px;border:0;border-radius:12px;background:transparent;color:var(--mut);font-size:10.5px;font-weight:600}
+.rl:hover{color:var(--ink);background:var(--card)}
+.rl.on{background:var(--accSoft);color:var(--accT)}
+.rl .dot{position:absolute;top:7px;right:13px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--acc);color:var(--onAcc);font-size:10px;line-height:16px}
+.rail .sp{flex:1}
+/* menú de la sección */
+.sub{width:228px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:18px 10px;overflow-y:auto}
+.sub h2{margin:0 8px 2px;font:800 17px 'Plus Jakarta Sans'}
+.sub p{margin:0 8px 14px;font-size:12.5px;color:var(--mut)}
+.si{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);opacity:.8;font-size:14px;font-weight:500;text-align:left}
+.si:hover{background:var(--card);opacity:1}
+.si.on{background:var(--card2);opacity:1;font-weight:600;box-shadow:inset 2px 0 0 var(--acc)}
+/* barra superior */
+.top{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);min-height:58px}
+.cmd{display:flex;align-items:center;gap:10px;flex:1;max-width:460px;min-height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:var(--card);color:var(--mut);font-size:14px;text-align:left}
+.cmd:hover{border-color:rgba(255,255,255,.2)}
+.kbd{margin-left:auto;padding:1px 6px;border-radius:5px;border:1px solid var(--line2);font-size:11.5px;color:var(--faint)}
+.menu{position:absolute;z-index:40;min-width:240px;padding:5px;border-radius:12px;background:var(--card2);border:1px solid var(--line2);box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.mi{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;text-align:left}
+.mi:hover,.mi.hl{background:var(--card3)}
+.mi small{margin-left:auto;color:var(--faint);font-size:12px}
+/* agenda */
+.tool{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 20px 10px}
+.tool h1{margin:0 8px 0 4px;font:800 20px 'Plus Jakarta Sans';letter-spacing:-.01em}
+.sq{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--line2);background:transparent;color:var(--ink)}
+.seg2{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--card);border:1px solid var(--line)}
+.seg2 button{min-height:30px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:var(--mut);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.seg2 button[aria-pressed=true]{background:var(--card3);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;padding:0 20px 10px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.calw{flex:1;overflow:auto;padding:0 20px 24px}
+.calh{display:grid;position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line)}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 10px}
+.ch b{display:block;font-size:14px}.ch small{font-size:12px;color:var(--mut)}
+.calb{display:grid;position:relative}
+.hrs div{font-size:11.5px;color:var(--faint);text-align:right;padding-right:10px;transform:translateY(-8px)}
+.cc{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px);background-size:100% 80px,100% 40px}
+.slot{position:absolute;left:3px;right:3px;border:0;border-radius:7px;background:transparent;color:transparent;font-size:12px;font-weight:600;text-align:left;padding:0 10px}
+.slot:hover,.slot:focus-visible{background:rgba(255,255,255,.04);color:var(--mut);outline:1px dashed var(--line2)}
+.brk{position:absolute;left:3px;right:3px;border-radius:8px;padding:6px 10px;font-size:12px;color:var(--faint);background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 6px,transparent 6px 12px);border:1px solid var(--line)}
+.ap{position:absolute;left:4px;right:4px;border:0;border-radius:8px;padding:7px 28px 5px 12px;white-space:normal;text-align:left;color:var(--ink);overflow:hidden;font-size:12.5px;line-height:1.35;z-index:2;box-shadow:inset 3px 0 0 var(--c)}
+.ap b{font-size:13px}.ap .x{color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-hecha{--c:#34d399;background:rgba(52,211,153,.07)}.s-hecha b{color:#cfe9dd}
+.s-confirmada{--c:#ff6b1a;background:rgba(255,107,26,.16)}
+.s-pendiente{--c:transparent;background:rgba(255,107,26,.04);outline:1px dashed rgba(255,154,92,.7);outline-offset:-1px}
+.ap.sel{outline:2px solid var(--acc);outline-offset:-2px;box-shadow:inset 3px 0 0 var(--c),0 8px 22px rgba(0,0,0,.45)}
+.ap .tag{position:absolute;top:5px;right:6px}
+.now{position:absolute;left:56px;right:0;height:0;border-top:2px solid var(--acc);z-index:4;pointer-events:none}
+.now::before{content:'';position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:99px;background:var(--acc)}
+.now span{position:absolute;left:-56px;top:-10px;width:48px;text-align:right;font-size:11px;font-weight:700;color:var(--accT)}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.wd{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;min-height:340px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:5px}
+.wd.today{border-color:rgba(255,107,26,.6)}
+.wd .wc{font-size:11.5px;padding:3px 7px;border-radius:6px;background:var(--card2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* panel derecho */
+.drawer{width:330px;flex:none;border-left:1px solid var(--line);background:var(--side);overflow-y:auto;padding:18px 18px 28px;display:flex;flex-direction:column;gap:14px}
+.stack h2,.drawer h2{margin:0;font:800 18px 'Plus Jakarta Sans'}
+.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mini .card{padding:10px 12px}
+.mini .v{font:800 19px 'Plus Jakarta Sans'}
+.todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.todo:last-child{border-bottom:0}
+.todo .g{flex:1}.todo small{display:block;color:var(--mut);font-size:12px}
+.todo .btn,.todo .btn2{min-height:32px;padding:0 10px;font-size:12.5px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lockcard{display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:12px;border:1px dashed var(--line2);color:var(--mut);font-size:13px;background:transparent;text-align:left;width:100%}
+/* clientes */
+.two{display:flex;flex:1;min-height:0}
+.clist{width:360px;flex:none;border-right:1px solid var(--line);overflow-y:auto;padding:16px}
+.cl{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);text-align:left}
+.cl:hover{background:var(--card)}.cl.on{background:var(--card2)}
+.cl small{display:block;color:var(--mut);font-size:12.5px}
+/* capas */
+.scrim{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding-top:70px}
+.pal{width:min(600px,92%);border-radius:14px;background:var(--card2);border:1px solid var(--line2);box-shadow:0 30px 60px rgba(0,0,0,.6);overflow:hidden}
+.pal input{width:100%;min-height:54px;padding:0 16px 0 46px;border:0;border-bottom:1px solid var(--line2);background:transparent;color:var(--ink);font-size:16px;outline:none}
+.pal .pi{position:relative}.pal .pi svg{position:absolute;left:16px;top:17px;color:var(--mut)}
+.pal .lst{max-height:400px;overflow-y:auto;padding:6px}
+.pal .gt{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:10px 10px 4px}
+.modal{width:min(520px,92%);border-radius:16px;background:var(--card);border:1px solid var(--line2);padding:18px 20px 20px;box-shadow:0 30px 60px rgba(0,0,0,.6)}
+.sheet{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;flex-direction:column;justify-content:flex-end}
+.sheet>.sb{background:var(--card);border-radius:22px 22px 0 0;padding:10px 16px 18px;max-height:88%;overflow-y:auto}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line2);margin:0 auto 12px}
+/* móvil */
+.mh{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+.mh .g{flex:1}.mh b{display:block;font-size:15px}.mh small{color:var(--mut);font-size:12px}
+.days{display:flex;gap:6px;padding:4px 14px 8px;overflow-x:auto}
+.dy{flex:none;width:44px;padding:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:center;font-size:11px}
+.dy b{display:block;font-size:16px}
+.dy.on{background:var(--acc);color:var(--onAcc);border-color:var(--acc)}
+.dy i{display:block;width:4px;height:4px;margin:2px auto 0;border-radius:9px;background:currentColor;opacity:.6}
+.chips{display:flex;gap:6px;padding:0 14px 10px;overflow-x:auto}
+.cp{flex:none;min-height:34px;padding:0 13px;border-radius:99px;border:1px solid var(--line2);background:transparent;color:var(--mut);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.cp.on{background:var(--ink);color:#140a04;border-color:var(--ink)}
+.cp.locked{border-style:dashed}
+.sum{display:flex;align-items:center;gap:10px;margin:0 14px 10px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);width:calc(100% - 28px);color:var(--ink);text-align:left;font-size:13px}
+.tl{display:grid;grid-template-columns:48px 1fr;gap:0 10px}
+.tl .h{font-size:12px;color:var(--mut);padding-top:10px;text-align:right}
+.tl .ap{position:relative;left:auto;right:auto;margin:5px 0;width:100%;padding:10px 12px 10px 14px}
+.tl .brk{position:relative;left:auto;right:auto;margin:5px 0}
+.nowm{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--accT);font-size:11.5px;font-weight:700;margin:4px 0}
+.nowm::after{content:'';flex:1;height:2px;background:var(--acc)}
+.tabs{display:flex;border-top:1px solid var(--line);background:var(--side);padding:0 4px 8px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;border:0;background:transparent;color:var(--mut);font-size:11px;font-weight:600}
+.tab.on{color:var(--accT)}
+.fab{width:48px;height:48px;border-radius:15px;background:var(--acc);color:var(--onAcc);display:flex;align-items:center;justify-content:center;margin-top:-16px;box-shadow:0 8px 20px rgba(255,107,26,.35)}
+.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mt{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:10px 3px;border:0;border-radius:12px;background:var(--card2);color:var(--ink);font-size:11px;font-weight:600;text-align:center}
+.mt svg{color:var(--accT)}
+.qa{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:var(--card2);color:var(--ink);font-size:15px;font-weight:600;text-align:left;margin-bottom:6px}
+.qa svg{color:var(--accT)}
+@media(max-width:1180px){.drawer.opt{display:none}.sub{width:200px}}
+@media(max-width:700px){.where{margin-left:0;width:100%}.where select{flex:1;max-width:none}.rail,.sub,.drawer{display:none}.desk{min-height:0}}
+@media(prefers-reduced-motion:no-preference){.fade{animation:in .16s ease-out}@keyframes in{from{opacity:.5;transform:translateY(3px)}}.sb{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px)}}}
+</style>
+</head>
+<body>
+<div class="bar">
+<b>Citora · panel C mejorado</b>
+<div class="seg" role="group" aria-label="Pantalla" id="segD"></div>
+<label class="where">¿Dónde está…? <select id="where"></select></label>
+</div>
+<div class="stage"><div id="frame"></div></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+{
+const P = {
+home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',users:'M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3 3 0 100-6 3 3 0 000 6zM21 19v-1a4 4 0 00-3-3.9M15 4.1a3 3 0 010 5.8',
+cash:'M3 7h18v10H3zM12 15a3 3 0 100-6 3 3 0 000 6z',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',plus:'M12 5v14M5 12h14',
+store:'M4 10v10h16V10M3 10l2-6h14l2 6M3 10h18',link:'M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1',scissors:'M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM8.1 7.6L20 18M8.1 16.4L20 6',
+clock:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',palette:'M12 21a9 9 0 110-18c5 0 9 3.6 9 8 0 2.5-2 4-4.5 4H15a2 2 0 00-1.5 3.3A1.5 1.5 0 0112 21z',image:'M4 5h16v14H4zM4 15l5-5 5 5M14 13l2-2 4 4',
+star:'M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z',scroll:'M7 4h11v14a2 2 0 01-2 2H6a2 2 0 01-2-2v-2h11M7 4a2 2 0 00-2 2v10',bell:'M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0',
+hour:'M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9',gift:'M4 11h16v9H4zM3 7h18v4H3zM12 7v13',ticket:'M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z',card:'M3 6h18v12H3zM3 10h18',
+gear:'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',download:'M12 4v11M7 10l5 5 5-5M5 20h14',help:'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01',
+spark:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',lock:'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',search:'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+wa:'M4 20l1.5-4A8 8 0 1112 20a8 8 0 01-4-1z',phone:'M7 3h10v18H7zM11 18h2',globe:'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18'};
+const ic = (k, s = 20) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+
+// Todas las opciones del panel de hoy (mismo id en las tres propuestas)
+const O = {
+hoy:['Inicio · Hoy','home','Resumen del día, por confirmar y ¿vinieron?'],agenda:['Agenda','cal','Día, semana y mes'],nueva:['Nueva cita','plus','Apuntar una cita a mano'],clientes:['Clientes','users','Fichas, notas y quién no vuelve'],
+caja:['Caja del día','cash','Lo que entró hoy'],estadisticas:['Estadísticas','chart','Ingresos, ganancia y lo más pedido'],gastos:['Gastos','receipt','Lo que sale y los fijos de cada mes'],ingresos:['Ingresos extra','plus','Productos y trabajos sin cita'],inversiones:['Inversiones','store','Compras grandes y cuánto llevas recuperado'],
+enlace:['Enlace y compartir','link','Tu página de reservas'],servicios:['Servicios y precios','scissors','Lo que ofreces'],horario:['Horario','clock','Días, horas y días cerrados'],apariencia:['Apariencia','palette','Color, logo, portada y textos'],galeria:['Galería','image','Fotos de tus trabajos'],opiniones:['Opiniones','star','Lo que dicen tus clientes'],temas:['Tienda de temas','palette','Diseños listos para tu página',1],
+equipo:['Equipo','users','Profesionales, servicios y horarios'],reglas:['Reglas de reserva','scroll','Cancelaciones, antelación y depósito'],
+recordatorios:['Recordatorios','bell','Avisa a los clientes de mañana'],espera:['Lista de espera','hour','Quien quiere un hueco si se libera'],cupones:['Cupones','gift','Códigos de descuento'],bonos:['Bonos','ticket','Sesiones pagadas por adelantado'],fidelidad:['Tarjetas de fidelidad','card','Sellos que premian a quien vuelve',1],
+plan:['Mensualidad','card','Tu plan y cómo pagar'],ajustes:['Ajustes y avisos','gear','Avisos, datos del negocio, idioma y cuenta'],respaldo:['Respaldo','download','Tus citas y clientes en Excel'],invita:['Invita y gana meses','gift','1 mes gratis por cada negocio'],instalar:['Instalar el panel','phone','Tenerlo como app en el móvil'],
+tutorial:['Tutorial paso a paso','spark','Aprende a usar el panel en 2 minutos'],soporte:['Hablar con una persona','wa','Te ayudamos por WhatsApp'],grupo:['Grupo de Citora','wa','Novedades y dudas con otros negocios'],novedades:['Novedades de la versión','spark','Lo nuevo de Citora']};
+const L = (id) => O[id][0], isLock = (id) => !!O[id][3];
+const rows = (a) => `<div class="card">${a.map((r) => `<div class="row"><div class="g"><div class="n">${r[0]}</div>${r[1] ? `<div class="m">${r[1]}</div>` : ''}</div>${r[2] || ''}</div>`).join('')}</div>`;
+const kp = (a) => `<div class="grid">${a.map((k) => `<div class="card k"><div class="l">${k[0]}</div><div class="v num">${k[1]}</div><div class="s">${k[2] || ''}</div></div>`).join('')}</div>`;
+const ch = (t, c = '') => `<span class="chip ${c}">${t}</span>`;
+const go = (id, t, cls = 'btn2') => `<button class="${cls}" data-go="${id}">${t}</button>`;
+const TODAY = [['9:00','Iván F.','Corte · Leo','$25',1],['10:00','Carlos R.','Corte y barba · Leo','$35',1],['11:30','Andrés M.','Barba · Andrés','$15',1],['13:00','Luis T.','Corte · Leo','$25',1],['16:00','Miguel P.','Corte y barba · Leo','$35',0],['17:30','David S.','Corte · Andrés','$25',0]];
+const SCR = {
+hoy: () => `${S.p === 'B' && S.dev === 'mob' ? `<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="task" data-go="nueva" style="background:#1b1512;color:#fff">${ic('plus')}Nueva cita</button><button class="task" data-go="horario">${ic('cal')}Cerrar un hueco</button><button class="task" data-go="enlace">${ic('link')}Compartir mi página</button><button class="task" data-go="caja">${ic('cash')}Caja de hoy · $178</button></div><div style="height:12px"></div>` : ''}
+${kp([['Citas hoy','7','5 hechas · 2 por venir'],['Por confirmar','2','Las dos de mañana'],['Ingresos de hoy','$178','Previstos $240'],['Ocupación semana','78 %','+6 % que la anterior']])}
+<div class="sec-t">Necesita tu atención</div>${rows([['Pablo G. · mañana 9:00','Corte · por confirmar','<button class="btn">Confirmar</button>'],['Raúl V. · mañana 13:00','Corte · por confirmar','<button class="btn">Confirmar</button>'],['¿Vinieron? 2 citas de ayer','Márcalas para que cuadren tus números','<button class="btn2">Revisar</button>'],['Mañana tienes 6 citas','Avísales por WhatsApp',go('recordatorios','Avisar')]])}
+<div class="sec-t">Hoy, hora a hora</div>${rows(TODAY.map((r) => [`<span class="num">${r[0]}</span> · ${r[1]}`, r[2], `${ch(r[4] ? 'Hecha' : 'Confirmada', r[4] ? 'ok' : '')} <span class="num">${r[3]}</span>`]))}
+<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn2">Publicar mis huecos libres</button>${go('enlace','Compartir mi página')}</div>`,
+agenda: () => `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div class="seg" style="background:var(--card);border-color:var(--line)"><button aria-pressed="true">Día</button><button>Semana</button><button>Mes</button></div>${go('nueva','+ Nueva cita','btn')}</div>
+<div class="grid" style="grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:12px">${['L 7','M 8','X 9','J 10','V 11','S 12','D 13'].map((d, i) => `<div class="card" style="padding:6px;text-align:center;${i === 3 ? 'background:var(--acc);color:var(--onAcc)' : ''}"><b>${d.split(' ')[1]}</b><div style="font-size:11px">${d.split(' ')[0]}</div></div>`).join('')}</div>
+${rows(TODAY.map((r) => [`<span class="num">${r[0]}</span> · ${r[1]}`, r[2], ch(r[4] ? 'Hecha' : 'Confirmada', r[4] ? 'ok' : '')]))}`,
+nueva: () => `<div class="card stack" style="max-width:520px"><label class="field">Cliente<input placeholder="Nombre del cliente"></label><label class="field">Teléfono (opcional)<input placeholder="1 305 555 1234"></label><div class="field">Servicios<div class="sw">${['Corte $25','Barba $15','Corte y barba $35','Corte niño $18'].map((s, i) => ch(s, i ? 'lock' : '')).join('')}</div></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="field">Día<input value="Viernes 11"></label><label class="field">Hora<input value="10:00"></label></div><label class="field">Con<select><option>Leo</option><option>Andrés</option></select></label><button class="btn" style="min-height:46px">Guardar cita</button></div>`,
+clientes: () => `<div class="search" style="margin-bottom:10px">${ic('search', 18)}<input placeholder="Buscar por nombre o teléfono"></div><div class="sw" style="margin-bottom:12px">${ch('Todos')} ${ch('Fieles','lock')} ${ch('Hace tiempo que no vienen','lock')} ${ch('Nuevos','lock')}</div>
+${rows([['Carlos R.','12 visitas · $310 · última hace 6 días',ch('Fiel','ok')],['Andrés M.','10 visitas · $270',''],['Luis T.','9 visitas · $240',''],['Sergio L.','4 visitas · hace 52 días sin venir','<button class="btn2">Escribirle</button>'],['Pablo G.','Nuevo · 1 visita',ch('Nuevo')]])}`,
+caja: () => `${kp([['Efectivo','$95'],['Transferencia','$68'],['Otro','$15'],['Propinas','$12']])}<div class="sec-t">Cobros de hoy</div>${rows([['Iván F. · 9:00','Corte · efectivo','<span class="num">$25</span>'],['Carlos R. · 10:00','Corte y barba · transferencia','<span class="num">$35</span>'],['Andrés M. · 11:30','Barba · efectivo','<span class="num">$15</span>']])}`,
+estadisticas: () => `${kp([['Ingresos del mes','$4.870','+12 % que noviembre'],['Ganancia','$3.720','Ingresos − gastos'],['Clientes','97','23 nuevos'],['No vinieron','2','1 %']])}<div class="card" style="margin-top:12px"><div class="mut" style="font-size:13px;margin-bottom:8px">Ingresos por día · diciembre</div><div class="bars">${[40,62,55,80,72,95,30,48,66,58,84,77,99,35].map((h) => `<i style="height:${h}%"></i>`).join('')}</div></div><div class="sec-t">Lo más pedido</div>${rows([['Corte','82 veces','<span class="num">$2.050</span>'],['Corte y barba','51 veces','<span class="num">$1.785</span>'],['Barba','38 veces','<span class="num">$570</span>']])}`,
+gastos: () => `<div style="margin-bottom:12px"><button class="btn">+ Apuntar gasto</button></div>${kp([['Gastos del mes','$1.150'],['Fijos cada mes','$850','Se apuntan solos']])}<div class="sec-t">Este mes</div>${rows([['Alquiler','Fijo · día 1','<span class="num">$700</span>'],['Productos','Proveedor · 4 dic','<span class="num">$300</span>'],['Luz','Fijo · día 5','<span class="num">$150</span>']])}`,
+ingresos: () => `<div style="margin-bottom:12px"><button class="btn">+ Apuntar ingreso</button></div>${rows([['Cera para el pelo','Producto · 2 unidades','<span class="num">$24</span>'],['Arreglo de barba sin cita','Trabajo · hoy','<span class="num">$10</span>']])}`,
+inversiones: () => `${rows([['Sillón nuevo','$900 · recuperado $620',`<div style="width:120px" class="prog"><i style="width:69%"></i></div>`],['Máquina de cortar','$180 · recuperada',ch('100 %','ok')]])}`,
+enlace: () => `<div class="card stack"><div class="mut" style="font-size:13px">Tu página de reservas</div><div style="font:700 18px Inter">citora-app.com/barberia-leo</div><div class="mut" style="font-size:13px">La abrieron 34 personas esta semana</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn wa">Compartir por WhatsApp</button><button class="btn2">Copiar enlace</button><button class="btn2">Ver mi página</button></div></div>`,
+servicios: () => `<div style="margin-bottom:12px"><button class="btn">+ Añadir servicio</button></div>${rows([['Corte','30 min','<span class="num">$25</span>'],['Barba','30 min','<span class="num">$15</span>'],['Corte y barba','1 h','<span class="num">$35</span>'],['Corte niño','30 min','<span class="num">$18</span>']])}<div class="sec-t">Extras</div>${rows([['Lavado','10 min','<span class="num">$5</span>']])}`,
+horario: () => `${rows(['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((d, i) => [d, i < 6 ? '9:00 – 19:00 · descanso 14:00' : 'Cerrado', `<span class="tog ${i < 6 ? '' : 'off'}"></span>`]))}<div class="sec-t">Días y horas cerradas</div>${rows([['24 de diciembre','Nochebuena · todo el día','<button class="btn2">Quitar</button>']])}<div style="margin-top:10px"><button class="btn2">+ Cerrar un día u hora</button></div>`,
+apariencia: () => `<div class="card stack"><div class="field">Color de tu página<div class="sw">${['#ff6b1a','#e11d48','#7c3aed','#2563eb','#0d9488','#16a34a','#ca8a04','#1b1512'].map((c) => `<i style="background:${c}"></i>`).join('')}</div></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="btn2" style="min-height:70px">Subir logo</button><button class="btn2" style="min-height:70px">Foto de portada</button></div><button class="btn2">Personalizar más: letra, botones, textos, redes</button></div><div class="card" style="margin-top:12px;display:flex;align-items:center;gap:10px" data-go="temas" role="button">${ic('lock',18)}<div class="g"><b>¿Quieres un diseño listo?</b><div class="mut" style="font-size:13px">La tienda de temas llega en la próxima actualización</div></div></div>`,
+galeria: () => `<div style="margin-bottom:12px"><button class="btn">+ Subir fotos</button></div><div class="tiles">${['#3b2a20','#5a3a24','#2b2420','#6b4a30','#40302a','#25201c','#7a5236','#352a24'].map((c) => `<div style="background:${c}"></div>`).join('')}</div>`,
+opiniones: () => `${kp([['Nota media','4,9 ★','38 opiniones']])}<div style="height:10px"></div>${rows([['★★★★★ Carlos R.','«El mejor corte de la zona.»','<button class="btn2">Ocultar</button>'],['★★★★★ Luis T.','«Reservar fue facilísimo.»','<button class="btn2">Ocultar</button>']])}`,
+equipo: () => `<div style="margin-bottom:12px"><button class="btn">+ Añadir profesional</button></div>${rows([['Leo (tú)','Barbero · 4 servicios',''],['Andrés','Barbero · 3 servicios · su enlace privado','<button class="btn2">Copiar enlace</button>']])}`,
+reglas: () => `${rows([['Cancelar con antelación','Hasta 2 h antes',''],['Antelación mínima para reservar','1 hora',''],['Cuántos días por delante','30 días',''],['Depósito para reservar','Desactivado','<span class="tog off"></span>'],['Tarjeta de cliente fiel (sencilla)','Cada 6 visitas: un corte gratis','<span class="tog"></span>'],['Texto de tus normas','Lo que leen tus clientes al reservar','<button class="btn2">Editar</button>']])}`,
+recordatorios: () => `<div style="margin-bottom:12px"><button class="btn wa">Avisar a todos (6)</button></div>${rows([['Pablo G. · 9:00','Corte','<button class="btn2">Enviar</button>'],['Jorge C. · 10:00','Corte niño','<button class="btn2">Enviar</button>'],['Raúl V. · 13:00','Corte',ch('Enviado','ok')]])}`,
+espera: () => rows([['Sergio L.','Quiere sábado por la mañana','<button class="btn wa">Avisar</button>'],['Iván F.','Cualquier tarde','<button class="btn wa">Avisar</button>'],['Pablo G.','Viernes','<button class="btn wa">Avisar</button>']]),
+cupones: () => `<div style="margin-bottom:12px"><button class="btn">+ Crear cupón</button></div>${rows([['NAVIDAD10','10 % · hasta el 31 dic · usado 7 veces',ch('Activo','ok')]])}`,
+bonos: () => `<div style="margin-bottom:12px"><button class="btn">+ Crear bono</button></div>${rows([['Bono 5 cortes','$110 · 2 vendidos',''],['Bono barba 4','$50','']])}`,
+plan: () => `<div class="card stack"><div><b>Citora Pro · al día</b><div class="mut" style="font-size:13px">Pagado hasta el 31 de diciembre · quedan 20 días</div></div><div class="prog"><i style="width:35%"></i></div><div class="mut" style="font-size:13px">Este mes Citora te trajo 141 reservas por tu enlace.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Pagar 1 mes</button><button class="btn2">3 meses −10 %</button><button class="btn2">6 meses −15 %</button></div></div>`,
+ajustes: () => `${rows([['Avisos en este móvil','Te llega cada reserva nueva','<span class="tog"></span>'],['Datos del negocio','Nombre, WhatsApp, dirección','<button class="btn2">Editar</button>'],['Logo','Se ve en tu página y en el panel','<button class="btn2">Cambiar</button>'],['Idioma del panel','Español','<button class="btn2">Cambiar</button>'],['Modo oscuro','Según el teléfono','<button class="btn2">Cambiar</button>'],['Tu web sin la marca de Citora','Solo en Pro y Equipo','<span class="tog off"></span>'],['Pedir el correo obligatorio','Al reservar','<span class="tog off"></span>'],['Cuenta','leo@ejemplo.com','<button class="btn2">Salir</button>'],['Borrar mi cuenta','No se puede deshacer','<button class="btn2">Borrar</button>']])}`,
+respaldo: () => `<div class="card stack"><div>Descarga todo lo de tu negocio en Excel.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Descargar citas</button><button class="btn2">Descargar clientes</button></div></div>`,
+invita: () => `<div class="card stack"><b>Gana 1 mes gratis por cada negocio que invites</b><div class="mut" style="font-size:13px">Cuando paga su primer mes, los dos ganáis un mes.</div><div class="card" style="background:var(--card2)">citora-app.com/?r=LEO-2048</div><div style="display:flex;gap:8px"><button class="btn wa">Mandar por WhatsApp</button><button class="btn2">Copiar</button></div><div class="mut" style="font-size:13px">1 se apuntó con tu enlace · 0 pagaron</div></div>`,
+instalar: () => `<div class="card stack"><div>Ten tu panel como una app más en la pantalla del móvil.</div><button class="btn">Instalar en este móvil</button></div>`,
+tutorial: () => `<div class="card stack"><b>Aprende tu panel en 2 minutos</b><div class="mut">Con citas de ejemplo: no se envía nada real.</div><button class="btn">Empezar el tutorial</button></div>`,
+soporte: () => `<div class="card stack"><div>Escríbenos y te ayuda una persona.</div><button class="btn wa">Abrir WhatsApp</button></div>`,
+grupo: () => `<div class="card stack"><div>Novedades, consejos y dudas con otros negocios.</div><button class="btn wa">Entrar al grupo</button></div>`,
+novedades: () => `<div class="card stack"><b>Versión 1.7</b><div class="mut">Días de prueba distintos para Cuba e internacional, y lo que viene: tienda de temas y tarjetas de fidelidad.</div></div>`,
+};
+
+Object.assign(P, { left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', check: 'M5 12l5 5 9-10', x: 'M6 6l12 12M18 6L6 18', move: 'M8 3v4M16 3v4M4 9h16v11H4zM12 13v4M10 15h4', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', note: 'M5 4h14v16H5zM9 9h6M9 13h6' });
+
+// ---- Organización: una barra de iconos, cada sección con su menú ----
+const SEC = [
+  ['agenda', 'Agenda', 'cal', ['agenda'], 'Tu jornada, por profesional'],
+  ['clientes', 'Clientes', 'users', ['clientes'], 'Fichas, historial y notas'],
+  ['dinero', 'Dinero', 'cash', ['caja', 'estadisticas', 'gastos', 'ingresos', 'inversiones'], 'Lo que entra, lo que sale y lo que ganas'],
+  ['pagina', 'Mi página', 'globe', ['enlace', 'servicios', 'horario', 'apariencia', 'galeria', 'opiniones', 'temas'], 'Lo que ven tus clientes al reservar'],
+  ['ventas', 'Atraer', 'star', ['recordatorios', 'espera', 'cupones', 'bonos', 'fidelidad'], 'Que vuelvan y que vengan más'],
+  ['equipo', 'Equipo', 'users', ['equipo', 'reglas'], 'Quién trabaja y cómo se reserva'],
+  ['cuenta', 'Cuenta', 'gear', ['plan', 'ajustes', 'respaldo', 'invita', 'instalar'], 'Tu plan, avisos y datos'],
+  ['ayuda', 'Ayuda', 'help', ['tutorial', 'soporte', 'grupo', 'novedades'], 'Aprende y habla con nosotros'],
+];
+const secOf = (id) => SEC.find((s) => s[3].includes(id === 'hoy' ? 'agenda' : id));
+const MOB_TABS = ['agenda', 'clientes', 'dinero'];
+
+// ---- Datos del día ----
+const STAFF = [['Leo', '#ff6b1a'], ['Andrés', '#f2b366']];
+const AP = [
+  { id: 1, st: 0, h: 9, m: 0, d: 30, c: 'Iván F.', sv: 'Corte', p: 25, s: 'hecha' },
+  { id: 2, st: 0, h: 10, m: 0, d: 60, c: 'Carlos R.', sv: 'Corte y barba', p: 35, s: 'hecha' },
+  { id: 3, st: 0, h: 13, m: 0, d: 30, c: 'Luis T.', sv: 'Corte', p: 25, s: 'hecha' },
+  { id: 4, st: 0, h: 16, m: 0, d: 60, c: 'Miguel P.', sv: 'Corte y barba', p: 35, s: 'confirmada' },
+  { id: 5, st: 0, h: 17, m: 30, d: 30, c: 'Pablo G.', sv: 'Corte', p: 25, s: 'pendiente' },
+  { id: 6, st: 1, h: 11, m: 30, d: 30, c: 'Andrés M.', sv: 'Barba', p: 15, s: 'hecha' },
+  { id: 7, st: 1, h: 15, m: 0, d: 30, c: 'Jorge C.', sv: 'Corte niño', p: 18, s: 'hecha' },
+  { id: 8, st: 1, h: 17, m: 30, d: 30, c: 'David S.', sv: 'Corte', p: 25, s: 'confirmada' },
+  { id: 9, st: 1, h: 18, m: 0, d: 60, c: 'Raúl V.', sv: 'Corte y barba', p: 35, s: 'pendiente' },
+];
+const CL = {
+  'Carlos R.': [12, 310, 'hace 6 días', 'Degradado bajo, siempre con Leo'], 'Andrés M.': [10, 270, 'hoy', ''], 'Luis T.': [9, 240, 'hoy', 'Prefiere por la mañana'],
+  'Miguel P.': [8, 240, 'hace 3 semanas', 'Barba perfilada a navaja'], 'Iván F.': [6, 150, 'hoy', ''], 'David S.': [5, 125, 'hace 1 mes', ''],
+  'Sergio L.': [4, 100, 'hace 52 días', 'Hace tiempo que no viene'], 'Jorge C.': [3, 54, 'hoy', 'Viene con su padre'], 'Raúl V.': [2, 50, 'hace 2 meses', ''], 'Pablo G.': [1, 25, 'hace 2 semanas', 'Cliente nuevo'],
+};
+const H0 = 9, H1 = 19, HH = 80, NOW = 16 * 60 + 20;
+const yOf = (h, m) => ((h - H0) * 60 + m) / 60 * HH;
+const hm = (h, m) => `${h}:${String(m).padStart(2, '0')}`;
+const endOf = (a) => { const t = a.h * 60 + a.m + a.d; return hm(Math.floor(t / 60), t % 60); };
+const ini = (n) => n.split(' ').map((x) => x[0]).join('').slice(0, 2);
+const ST_TXT = { hecha: 'Hecha', confirmada: 'Confirmada', pendiente: 'Por confirmar' };
+const stChip = (s) => ch(ST_TXT[s], s === 'hecha' ? 'ok' : s === 'pendiente' ? '' : 'lock');
+
+let S = { dev: window.innerWidth < 700 ? 'mob' : 'desk', scr: 'agenda', sel: null, view: 'dia', staff: -1, pal: false, q: '', menu: false, modal: null, sheet: null, cli: 'Carlos R.' };
+try { const v = JSON.parse(localStorage.getItem('citora-c2') || 'null'); if (v && v.dev) S.dev = v.dev; } catch (e) {}
+
+function crumb(id) {
+  const m = S.dev === 'mob';
+  if (id === 'nueva') return m ? ['Botón + (abajo)', 'Nueva cita'] : ['Botón «+ Nuevo»', 'Cita'];
+  if (id === 'hoy') return m ? ['Agenda', 'Resumen de arriba «Tu día»'] : ['Agenda', 'Panel derecho «Tu día»'];
+  const s = secOf(id);
+  if (m) { if (MOB_TABS.includes(s[0])) return s[3].length > 1 ? ['Abajo', s[1], L(id)] : ['Abajo', s[1]]; return ['Abajo', 'Más', s[1], L(id)]; }
+  return s[3].length > 1 ? ['Barra lateral', s[1], L(id)] : ['Barra lateral', s[1]];
+}
+
+// ---- Piezas ----
+const pend = () => AP.filter((a) => a.s === 'pendiente');
+const income = () => AP.filter((a) => a.s === 'hecha').reduce((t, a) => t + a.p, 0);
+const total = () => AP.reduce((t, a) => t + a.p, 0);
+const visible = () => AP.filter((a) => S.staff < 0 || a.st === S.staff);
+
+function apBlock(a, mob) {
+  const tall = a.d >= 60 || mob;
+  const style = mob ? '' : `style="top:${yOf(a.h, a.m) + 2}px;height:${a.d / 60 * HH - 4}px"`;
+  return `<button class="ap s-${a.s}${S.sel === a.id ? ' sel' : ''}" data-ap="${a.id}" ${style}>${a.s === 'pendiente' ? `<span class="tag">${ch('Por confirmar')}</span>` : a.s === 'hecha' ? `<span class="tag" style="color:var(--ok)">${ic('check', 14)}</span>` : ''}<b>${a.c}</b>${tall ? `<span class="x">${hm(a.h, a.m)}–${endOf(a)} · ${a.sv} · $${a.p}${mob ? ' · ' + STAFF[a.st][0] : ''}</span>` : ` <span class="mut">· ${a.sv} · $${a.p}</span>`}</button>`;
+}
+function dayView() {
+  const cols = STAFF.map((s, i) => i).filter((i) => S.staff < 0 || i === S.staff);
+  const gt = `56px repeat(${cols.length},minmax(200px,1fr))`;
+  const head = cols.map((i) => { const n = AP.filter((a) => a.st === i); const occ = Math.round(n.reduce((t, a) => t + a.d, 0) / ((H1 - H0 - 1) * 60) * 100); return `<div class="ch"><span class="av" style="background:${STAFF[i][1]};color:#140a04">${STAFF[i][0][0]}</span><div><b>${STAFF[i][0]}</b><small>${n.length} citas · ${occ} % ocupado</small></div></div>`; }).join('');
+  const body = cols.map((i) => {
+    let sl = '';
+    for (let t = 0; t < (H1 - H0) * 2; t++) { const h = H0 + Math.floor(t / 2), m = t % 2 ? 30 : 0; if (h === 14) continue; sl += `<button class="slot" data-slot="${i}|${h}|${m}" style="top:${t * HH / 2 + 1}px;height:${HH / 2 - 2}px" aria-label="Nueva cita ${hm(h, m)} con ${STAFF[i][0]}">+ ${hm(h, m)}</button>`; }
+    return `<div class="cc" style="height:${(H1 - H0) * HH}px">${sl}<div class="brk" style="top:${yOf(14, 0) + 2}px;height:${HH - 4}px">Descanso</div>${AP.filter((a) => a.st === i).map((a) => apBlock(a)).join('')}</div>`;
+  }).join('');
+  const hrs = `<div class="hrs">${Array.from({ length: H1 - H0 }, (_, k) => `<div style="height:${HH}px${k ? '' : ';transform:none'}">${hm(H0 + k, 0)}</div>`).join('')}</div>`;
+  return `<div class="calw"><div class="calh" style="grid-template-columns:${gt}"><div></div>${head}</div><div class="calb" style="grid-template-columns:${gt}">${hrs}${body}<div class="now" style="top:${yOf(16, 20)}px"><span>16:20</span></div></div></div>`;
+}
+function weekView() {
+  const days = [['Lun', 7, 6], ['Mar', 8, 8], ['Mié', 9, 7], ['Jue', 10, 9], ['Vie', 11, 10], ['Sáb', 12, 12], ['Dom', 13, 0]];
+  const names = ['Carlos R.', 'Luis T.', 'Iván F.', 'Sergio L.', 'Miguel P.', 'David S.', 'Pablo G.', 'Raúl V.', 'Jorge C.', 'Andrés M.'];
+  return `<div class="calw"><div class="wk">${days.map(([d, n, c], k) => `<button class="wd${n === 10 ? ' today' : ''}" data-day="${n}"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${d} ${n}</b><small class="mut">${c ? c + ' citas' : 'Cerrado'}</small></div><div class="prog" style="margin:4px 0 6px"><i style="width:${Math.min(100, c * 9)}%"></i></div>${Array.from({ length: Math.min(c, 7) }, (_, j) => `<span class="wc">${hm(9 + j + (j > 4 ? 1 : 0), j % 2 ? 30 : 0)} ${names[(j + k * 3) % names.length]}</span>`).join('')}${c > 7 ? `<span class="mut" style="font-size:12px">+${c - 7} más</span>` : ''}</button>`).join('')}</div></div>`;
+}
+function dayPanel(mob) {
+  const p = pend();
+  const next = AP.filter((a) => a.h * 60 + a.m > NOW).sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m))[0];
+  const cur = AP.find((a) => a.h * 60 + a.m <= NOW && a.h * 60 + a.m + a.d > NOW);
+  return `${mob ? '' : `<div><div class="mut" style="font-size:13px">Jueves 10 · Buenas tardes, Leo</div><h2>Tu día</h2></div>`}
+<div class="mini"><div class="card"><div class="mut" style="font-size:12px">Citas</div><div class="v num">${AP.length}</div><div class="mut" style="font-size:12px">${AP.filter((a) => a.s === 'hecha').length} hechas</div></div><div class="card"><div class="mut" style="font-size:12px">Ingresos</div><div class="v num">$${income()}</div><div class="prog" style="margin-top:6px"><i style="width:${income() / total() * 100}%"></i></div><div class="mut" style="font-size:12px;margin-top:3px">de $${total()} previstos</div></div></div>
+${cur ? `<button class="card" data-ap="${cur.id}" style="text-align:left;color:inherit;display:flex;gap:10px;align-items:center"><span class="av">${ini(cur.c)}</span><div style="flex:1"><div class="mut" style="font-size:12px">Ahora, con ${STAFF[cur.st][0]}</div><b>${cur.c}</b><div class="mut" style="font-size:12.5px">${cur.sv} · hasta las ${endOf(cur)}</div></div>${ic('right', 18)}</button>` : ''}
+${next ? `<div class="mut" style="font-size:12.5px;margin-top:-4px">Después: <b style="color:var(--ink)">${next.c}</b> a las ${hm(next.h, next.m)} (en ${Math.floor((next.h * 60 + next.m - NOW) / 60)} h ${(next.h * 60 + next.m - NOW) % 60} min)</div>` : ''}
+<div><div class="sec-t" style="margin-top:4px">Pendiente de ti · ${p.length + 2}</div>
+${p.map((a) => `<div class="todo"><span class="av">${ini(a.c)}</span><div class="g"><b>${a.c}</b><small>Por confirmar · ${hm(a.h, a.m)} con ${STAFF[a.st][0]}</small></div><button class="btn" data-confirm="${a.id}">Confirmar</button></div>`).join('')}
+<div class="todo"><span class="av">${ic('help', 16)}</span><div class="g"><b>¿Vinieron?</b><small>2 citas de ayer sin marcar</small></div><button class="btn2" data-toast="Abriría las 2 citas de ayer para marcar si vinieron">Revisar</button></div>
+<div class="todo"><span class="av">${ic('bell', 16)}</span><div class="g"><b>Avisar a los de mañana</b><small>6 citas · por WhatsApp</small></div><button class="btn2" data-go="recordatorios">Avisar</button></div></div>
+<button class="card" data-go="enlace" style="text-align:left;color:inherit;display:flex;gap:10px;align-items:center">${ic('link', 18)}<div style="flex:1"><b style="font-size:13.5px">citora-app.com/barberia-leo</b><div class="mut" style="font-size:12px">Compártelo para llenar los huecos libres</div></div>${ic('right', 18)}</button>`;
+}
+function apPanel(a, mob) {
+  const c = CL[a.c] || [1, a.p, '', ''];
+  const main = a.s === 'pendiente' ? `<button class="btn" style="min-height:46px" data-confirm="${a.id}">${ic('check', 18)}Confirmar cita</button>` : a.s === 'confirmada' ? `<button class="btn" style="min-height:46px" data-pay="${a.id}">Cobrar $${a.p}</button>` : `<div class="card" style="display:flex;gap:8px;align-items:center;color:var(--ok)">${ic('check', 18)}<b>Cobrada · $${a.p}</b><span class="mut" style="margin-left:auto;font-size:12.5px">efectivo</span></div>`;
+  return `${mob ? '' : `<button class="btn3" data-back="1" style="align-self:flex-start;margin:-6px 0 -6px -10px">${ic('left', 16)}Tu día</button>`}
+<div style="display:flex;gap:12px;align-items:center"><span class="av lg">${ini(a.c)}</span><div style="flex:1"><h2>${a.c}</h2><div class="mut" style="font-size:13px">${c[0]} ${c[0] === 1 ? 'visita' : 'visitas'} · $${c[1]} en total</div></div></div>
+<div class="card stack" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${hm(a.h, a.m)} – ${endOf(a)}</b>${stChip(a.s)}</div><div class="mut" style="font-size:13.5px">Con ${STAFF[a.st][0]} · jueves 10 de diciembre</div><div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px"><span>${a.sv}</span><b class="num">$${a.p}</b></div></div>
+${main}
+<div class="acts"><button class="btn2 wa" style="border:0" data-toast="Abriría WhatsApp con ${a.c}">${ic('wa', 16)}WhatsApp</button><button class="btn2" data-toast="Elegirías otro día u hora">${ic('move', 16)}Mover</button><button class="btn2" data-toast="Marcada como «no vino»">No vino</button><button class="btn2 danger" data-toast="Pediría confirmar antes de cancelar">Cancelar</button></div>
+${c[3] ? `<div class="card" style="display:flex;gap:10px;font-size:13.5px">${ic('note', 18)}<span>${c[3]}</span></div>` : ''}
+<button class="btn3" data-client="${a.c}" style="justify-content:flex-start">${ic('user', 16)}Ver ficha completa del cliente</button>
+<button class="lockcard" data-go="fidelidad">${ic('lock', 16)}<span><b style="color:var(--ink)">Tarjeta de fidelidad</b><br>Llega en la próxima actualización</span></button>`;
+}
+function pageHead(id) {
+  const c = crumb(id);
+  return `<div class="crumb">${c.map((x) => `<span>${x}</span>`).join('<span aria-hidden="true">›</span>')}</div><h1 class="t">${L(id)}</h1><p class="desc">${O[id][2]}</p>`;
+}
+function clientsDesk() {
+  const names = Object.keys(CL);
+  const n = S.cli, c = CL[n];
+  const up = AP.find((a) => a.c === n && a.s !== 'hecha');
+  return `<div class="two"><div class="clist"><div class="crumb"><span>${crumb('clientes').join(' › ')}</span></div><h1 class="t" style="margin-bottom:12px">Clientes <span class="mut" style="font:500 14px Inter">· 97</span></h1><div class="search" style="margin-bottom:10px">${ic('search', 18)}<input placeholder="Nombre o teléfono" aria-label="Buscar cliente"></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="cp on">Todos</button><button class="cp">Fieles</button><button class="cp">No vuelven</button><button class="cp">Nuevos</button></div>${names.map((x) => `<button class="cl${x === n ? ' on' : ''}" data-cli="${x}"><span class="av">${ini(x)}</span><span style="flex:1"><b>${x}</b><small>${CL[x][0]} visitas · última ${CL[x][2]}</small></span>${CL[x][0] >= 8 ? ch('Fiel', 'ok') : CL[x][0] === 1 ? ch('Nuevo') : CL[x][2].includes('52') ? ch('No vuelve', 'lock') : ''}</button>`).join('')}</div>
+<div class="content fade"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="av lg">${ini(n)}</span><div style="flex:1"><h1 class="t">${n}</h1><div class="mut">+1 305 555 01${String(names.indexOf(n) + 10)}</div></div><button class="btn2 wa" style="border:0">${ic('wa', 16)}WhatsApp</button><button class="btn" data-modal="nueva">+ Nueva cita</button></div>
+<div class="grid" style="margin-top:18px">${[['Visitas', c[0]], ['Gastado', '$' + c[1]], ['Última visita', c[2]], ['Gasto medio', '$' + Math.round(c[1] / c[0])]].map((k) => `<div class="card k"><div class="l">${k[0]}</div><div class="v num" style="font-size:19px">${k[1]}</div></div>`).join('')}</div>
+${up ? `<div class="sec-t">Próxima cita</div><button class="card" data-ap="${up.id}" data-goagenda="1" style="width:100%;text-align:left;color:inherit;display:flex;justify-content:space-between;align-items:center"><span><b>Hoy ${hm(up.h, up.m)}</b> · ${up.sv} con ${STAFF[up.st][0]}</span>${stChip(up.s)}</button>` : ''}
+<div class="sec-t">Notas</div><div class="card">${c[3] || '<span class="mut">Sin notas. Apunta cómo le gusta el corte.</span>'}</div>
+<div class="sec-t">Historial</div>${rows(Array.from({ length: Math.min(c[0], 4) }, (_, k) => [`${['10 dic', '19 nov', '28 oct', '6 oct'][k]} · ${k % 2 ? 'Corte' : 'Corte y barba'}`, `Con ${k % 3 ? 'Andrés' : 'Leo'}`, `<span class="num">$${k % 2 ? 25 : 35}</span>`]))}
+<div style="margin-top:12px"><button class="lockcard" data-go="fidelidad">${ic('lock', 16)}<span><b style="color:var(--ink)">Tarjeta de fidelidad de ${n.split(' ')[0]}</b><br>Llega en la próxima actualización</span></button></div></div></div>`;
+}
+function palette() {
+  const q = S.q.trim().toLowerCase();
+  const acts = [['nueva', 'Nueva cita', 'plus', 'modal'], ['horario', 'Cerrar un día u hora', 'clock'], ['gastos', 'Apuntar un gasto', 'receipt'], ['enlace', 'Compartir mi página', 'link'], ['recordatorios', 'Avisar a los de mañana', 'bell']];
+  const fa = acts.filter((a) => !q || a[1].toLowerCase().includes(q));
+  const fo = Object.keys(O).filter((id) => !['hoy', 'nueva'].includes(id) && (!q || (L(id) + ' ' + O[id][2] + ' ' + secOf(id)[1]).toLowerCase().includes(q)));
+  const fc = q ? Object.keys(CL).filter((n) => n.toLowerCase().includes(q)) : [];
+  let i = 0; const hl = () => (i++ === 0 ? ' hl' : '');
+  const lst = `${fa.length ? `<div class="gt">Hacer</div>${fa.map((a) => `<button class="mi${hl()}" ${a[3] ? 'data-modal="nueva"' : `data-go="${a[0]}"`}>${ic(a[2], 18)}${a[1]}</button>`).join('')}` : ''}
+${fc.length ? `<div class="gt">Clientes</div>${fc.map((n) => `<button class="mi${hl()}" data-client="${n}"><span class="av" style="width:24px;height:24px;font-size:10px">${ini(n)}</span>${n}<small>${CL[n][0]} visitas</small></button>`).join('')}` : ''}
+${fo.length ? `<div class="gt">Ir a</div>${fo.map((id) => `<button class="mi${hl()}${isLock(id) ? ' locked' : ''}" data-go="${id}">${ic(isLock(id) ? 'lock' : O[id][1], 18)}${L(id)}<small>${isLock(id) ? 'Próximamente' : crumb(id).slice(1).join(' › ')}</small></button>`).join('')}` : ''}`;
+  return `<div class="scrim" data-close="1"><div class="pal" role="dialog" aria-label="Buscar o ir a"><div class="pi">${ic('search', 20)}<input id="pq" placeholder="Busca una opción, un cliente o algo que hacer…" value="${S.q.replace(/"/g, '&quot;')}" autocomplete="off"></div><div class="lst">${lst.trim() || '<div class="mut" style="padding:14px">Nada con ese nombre</div>'}</div></div></div>`;
+}
+function newMenu() {
+  const it = [['modal', 'Cita', 'cal', 'N'], ['horario', 'Cerrar un día u hora', 'clock'], ['clientes', 'Cliente', 'user'], ['gastos', 'Gasto', 'receipt'], ['ingresos', 'Ingreso extra', 'plus'], ['cupones', 'Cupón', 'gift']];
+  return `<div class="menu" style="top:52px;right:20px">${it.map((x) => `<button class="mi" ${x[0] === 'modal' ? 'data-modal="nueva"' : `data-go="${x[0]}"`}>${ic(x[2], 18)}${x[1]}${x[3] ? `<small>${x[3]}</small>` : ''}</button>`).join('')}</div>`;
+}
+function newModal(mob) {
+  const m = S.modal || {};
+  const inner = `<div style="display:flex;align-items:center;margin-bottom:12px"><h2 style="margin:0;font:800 19px 'Plus Jakarta Sans';flex:1">Nueva cita</h2><button class="sq" data-close="1" aria-label="Cerrar" style="border:0">${ic('x', 18)}</button></div>
+<div class="stack"><label class="field">Cliente<input placeholder="Nombre o teléfono" ${mob ? '' : 'autofocus'}></label><div class="field">Servicio<div class="sw">${['Corte · $25', 'Barba · $15', 'Corte y barba · $35', 'Corte niño · $18'].map((s, i) => `<button class="cp${i ? '' : ' on'}">${s}</button>`).join('')}</div></div><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label class="field">Día<input value="Jue 10"></label><label class="field">Hora<input value="${m.t || '17:00'}"></label><label class="field">Con<select>${STAFF.map((s, i) => `<option ${m.st === i ? 'selected' : ''}>${s[0]}</option>`).join('')}</select></label></div><button class="btn" style="min-height:46px" data-save="1">Guardar cita</button></div>`;
+  return mob ? `<div class="sheet" data-close="1"><div class="sb"><div class="grab"></div>${inner}</div></div>` : `<div class="scrim" data-close="1"><div class="modal" role="dialog" aria-label="Nueva cita">${inner}</div></div>`;
+}
+
+// ---- Ordenador ----
+function desk() {
+  const s = secOf(S.scr);
+  const rail = `<nav class="rail" aria-label="Secciones"><div class="logo">B</div>${SEC.slice(0, 6).map((g) => `<button class="rl${s[0] === g[0] ? ' on' : ''}" data-go="${g[3][0]}" ${s[0] === g[0] ? 'aria-current="page"' : ''}>${ic(g[2], 22)}${g[1]}${g[0] === 'agenda' && pend().length ? `<span class="dot">${pend().length}</span>` : ''}</button>`).join('')}<div class="sp"></div>${SEC.slice(6).map((g) => `<button class="rl${s[0] === g[0] ? ' on' : ''}" data-go="${g[3][0]}">${ic(g[2], 22)}${g[1]}</button>`).join('')}</nav>`;
+  const sub = s[3].length > 1 ? `<aside class="sub"><h2>${s[1]}</h2><p>${s[4]}</p>${s[3].map((id) => `<button class="si${S.scr === id ? ' on' : ''}${isLock(id) ? ' locked' : ''}" data-go="${id}">${ic(O[id][1], 18)}<span style="flex:1">${L(id)}</span>${isLock(id) ? `<span class="chip lock">${ic('lock', 11)}Pronto</span>` : ''}</button>`).join('')}</aside>` : '';
+  const top = `<div class="top" style="position:relative"><button class="cmd" data-pal="1">${ic('search', 18)}Buscar o ir a… <span class="mut" style="font-size:12.5px">clientes, opciones, acciones</span><span class="kbd">Ctrl K</span></button><span style="flex:1"></span><button class="btn2" data-go="enlace">${ic('globe', 16)}Mi página</button><button class="btn" data-menu="1" aria-expanded="${S.menu}">${ic('plus', 18)}Nuevo</button>${S.menu ? newMenu() : ''}</div>`;
+  let body;
+  if (s[0] === 'agenda') {
+    const tool = `<div class="tool"><button class="sq" aria-label="Día anterior">${ic('left', 18)}</button><button class="btn2" style="min-height:36px">Hoy</button><button class="sq" aria-label="Día siguiente">${ic('right', 18)}</button><h1>${S.view === 'dia' ? 'Jueves, 10 de diciembre' : 'Semana del 7 al 13 de diciembre'}</h1><span style="flex:1"></span><div class="seg2">${[[-1, 'Todos']].concat(STAFF.map((x, i) => [i, x[0]])).map(([i, t]) => `<button data-staff="${i}" aria-pressed="${S.staff === i}">${i >= 0 ? `<span class="av" style="width:18px;height:18px;font-size:10px;background:${STAFF[i][1]};color:#140a04">${t[0]}</span>` : ''}${t}</button>`).join('')}</div><div class="seg2"><button data-view="dia" aria-pressed="${S.view === 'dia'}">Día</button><button data-view="semana" aria-pressed="${S.view === 'semana'}">Semana</button></div></div>
+<div class="legend"><span><i style="background:#ff6b1a"></i>Confirmada</span><span><i style="outline:1px dashed #ff9a5c;outline-offset:-1px"></i>Por confirmar</span><span><i style="background:#34d399"></i>Hecha</span><span><i style="background:repeating-linear-gradient(135deg,#3a322c 0 3px,transparent 3px 6px)"></i>Descanso</span><span style="margin-left:auto">Toca un hueco vacío para apuntar una cita</span></div>`;
+    const a = AP.find((x) => x.id === S.sel);
+    body = `<div style="display:flex;flex:1;min-height:0"><div class="main">${tool}${S.view === 'dia' ? dayView() : weekView()}</div><aside class="drawer fade ${a ? '' : 'opt'}" aria-label="${a ? 'Cita' : 'Tu día'}">${a ? apPanel(a) : dayPanel()}</aside></div>`;
+  } else if (s[0] === 'clientes') body = clientsDesk();
+  else body = `<div class="content fade" id="ct">${pageHead(S.scr)}${SCR[S.scr]()}</div>`;
+  return `<div class="app">${rail}${sub}<div class="main">${top}${body}</div>${S.pal ? palette() : ''}${S.modal ? newModal() : ''}</div>`;
+}
+
+// ---- Móvil ----
+function mob() {
+  const s = secOf(S.scr);
+  const head = `<div class="mh"><div class="logo" style="margin:0;width:34px;height:34px;font-size:15px">B</div><div class="g"><b>Barbería Leo</b><small>Jueves 10 de diciembre</small></div><button class="sq" data-pal="1" aria-label="Buscar" style="border:0">${ic('search', 20)}</button></div>`;
+  let body;
+  if (s[0] === 'agenda') {
+    const days = ['L 7', 'M 8', 'X 9', 'J 10', 'V 11', 'S 12', 'D 13', 'L 14', 'M 15'];
+    const list = visible().slice().sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
+    let tl = '', nowDone = false, brk = false;
+    list.forEach((a) => {
+      const t = a.h * 60 + a.m;
+      if (!brk && t >= 15 * 60) { tl += `<div class="h">14:00</div><div class="brk">Descanso · 14:00–15:00</div>`; brk = true; }
+      if (!nowDone && t > NOW) { tl += `<div class="nowm">Ahora 16:20</div>`; nowDone = true; }
+      tl += `<div class="h">${hm(a.h, a.m)}</div><div>${apBlock(a, true)}</div>`;
+    });
+    body = `<div class="days">${days.map((d) => `<button class="dy${d === 'J 10' ? ' on' : ''}">${d.split(' ')[0]}<b>${d.split(' ')[1]}</b>${['D 13'].includes(d) ? '' : '<i></i>'}</button>`).join('')}</div>
+<button class="sum" data-sheet="day"><span style="flex:1"><b>${AP.length} citas</b> · <b style="color:var(--accT)">${pend().length} por confirmar</b> · $${income()} cobrado</span><span class="mut" style="font-size:12px">Tu día</span>${ic('right', 16)}</button>
+<div class="chips">${[[-1, 'Todos']].concat(STAFF.map((x, i) => [i, x[0]])).map(([i, t]) => `<button class="cp${S.staff === i ? ' on' : ''}" data-staff="${i}">${t}</button>`).join('')}</div>
+<div class="content fade" style="padding-top:0"><div class="tl">${tl}</div></div>`;
+  } else {
+    const chips = s[3].length > 1 ? `<div class="chips" style="padding-top:2px">${s[3].map((id) => `<button class="cp${S.scr === id ? ' on' : ''}${isLock(id) ? ' locked' : ''}" data-go="${id}">${isLock(id) ? ic('lock', 13) : ''}${L(id)}</button>`).join('')}</div>` : '';
+    body = `${!MOB_TABS.includes(s[0]) ? `<div style="padding:0 8px"><button class="btn3" data-sheet="more">${ic('left', 16)}Más · ${s[1]}</button></div>` : ''}${chips}<div class="content fade" id="ct">${pageHead(S.scr)}${SCR[S.scr]()}</div>`;
+  }
+  const t = s[0];
+  const nav = `<nav class="tabs" aria-label="Navegación"><button class="tab${t === 'agenda' ? ' on' : ''}" data-go="agenda">${ic('cal', 22)}Agenda</button><button class="tab${t === 'clientes' ? ' on' : ''}" data-go="clientes">${ic('users', 22)}Clientes</button><button class="tab" data-sheet="new" aria-label="Nuevo"><span class="fab">${ic('plus', 24)}</span></button><button class="tab${t === 'dinero' ? ' on' : ''}" data-go="caja">${ic('cash', 22)}Dinero</button><button class="tab${!MOB_TABS.includes(t) ? ' on' : ''}" data-sheet="more">${ic('grid', 22)}Más</button></nav>`;
+  let sheet = '';
+  const a = AP.find((x) => x.id === S.sel);
+  if (S.sheet === 'ap' && a) sheet = `<div class="stack">${apPanel(a, true)}</div>`;
+  if (S.sheet === 'day') sheet = `<h2 style="margin:0 0 10px;font:800 19px 'Plus Jakarta Sans'">Tu día</h2><div class="stack">${dayPanel(true)}</div>`;
+  if (S.sheet === 'new') sheet = `<h2 style="margin:0 0 12px;font:800 19px 'Plus Jakarta Sans'">¿Qué quieres apuntar?</h2>${[['modal', 'Nueva cita', 'cal'], ['horario', 'Cerrar un día u hora', 'clock'], ['gastos', 'Un gasto', 'receipt'], ['ingresos', 'Un ingreso extra', 'plus'], ['cupones', 'Un cupón', 'gift']].map((x) => `<button class="qa" ${x[0] === 'modal' ? 'data-modal="nueva"' : `data-go="${x[0]}"`}>${ic(x[2], 22)}${x[1]}</button>`).join('')}`;
+  if (S.sheet === 'more') sheet = `<button class="cmd" data-pal="1" style="max-width:none;width:100%;margin-bottom:6px">${ic('search', 18)}Buscar una opción o un cliente</button>${SEC.filter((g) => !MOB_TABS.includes(g[0])).map((g) => `<div class="sec-t">${g[1]}</div><div class="mg">${g[3].map((id) => `<button class="mt${isLock(id) ? ' locked' : ''}" data-go="${id}">${ic(isLock(id) ? 'lock' : O[id][1])}${L(id)}</button>`).join('')}</div>`).join('')}`;
+  return `<div class="app col">${head}${body}${nav}${sheet ? `<div class="sheet" data-close="1"><div class="sb"><div class="grab"></div>${sheet}</div></div>` : ''}${S.modal ? newModal(true) : ''}${S.pal ? palette() : ''}</div>`;
+}
+
+// ---- Control ----
+const frame = document.getElementById('frame'), toast = document.getElementById('toast');
+let tt;
+function say(t) { toast.textContent = t; toast.hidden = false; clearTimeout(tt); tt = setTimeout(() => (toast.hidden = true), 2600); }
+function render() {
+  document.getElementById('segD').innerHTML = [['desk', 'Ordenador'], ['mob', 'Móvil']].map(([k, t]) => `<button data-d="${k}" aria-pressed="${S.dev === k}">${t}</button>`).join('');
+  frame.className = S.dev === 'mob' ? 'phone' : 'desk';
+  frame.innerHTML = S.dev === 'mob' ? mob() : desk();
+  if (S.pal) { const q = document.getElementById('pq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+  try { localStorage.setItem('citora-c2', JSON.stringify({ dev: S.dev })); } catch (e) {}
+}
+const closeAll = () => { S.pal = false; S.q = ''; S.menu = false; S.modal = null; S.sheet = null; };
+function nav(id) {
+  if (O[id] && isLock(id)) { say(`${L(id)}: llega en la próxima actualización`); return; }
+  closeAll();
+  if (id === 'nueva') { S.modal = {}; render(); return; }
+  if (id === 'hoy') { S.scr = 'agenda'; S.sel = null; S.view = 'dia'; if (S.dev === 'mob') S.sheet = 'day'; render(); return; }
+  S.scr = id; if (id !== 'agenda') S.sel = null;
+  render(); const c = document.getElementById('ct'); if (c) c.scrollTop = 0;
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-go],[data-d],[data-ap],[data-slot],[data-staff],[data-view],[data-day],[data-pal],[data-menu],[data-modal],[data-close],[data-confirm],[data-pay],[data-back],[data-client],[data-cli],[data-sheet],[data-toast],[data-save]');
+  if (!t) { if (S.menu) { S.menu = false; render(); } return; }
+  const d = t.dataset;
+  if (d.close && e.target !== t && !e.target.closest('button[data-close]')) return;
+  if (d.d) { S.dev = d.d; closeAll(); S.sel = null; render(); }
+  else if (d.close) { closeAll(); render(); }
+  else if (d.go) nav(d.go);
+  else if (d.confirm) { const a = AP.find((x) => x.id === +d.confirm); a.s = 'confirmada'; say(`${a.c} confirmado · se le avisa por WhatsApp`); render(); }
+  else if (d.pay) { const a = AP.find((x) => x.id === +d.pay); a.s = 'hecha'; say(`Cobrado $${a.p} · sumado a la caja de hoy`); render(); }
+  else if (d.ap) { closeAll(); S.scr = 'agenda'; S.sel = +d.ap; if (S.dev === 'mob') S.sheet = 'ap'; render(); }
+  else if (d.back) { S.sel = null; render(); }
+  else if (d.slot) { const [st, h, m] = d.slot.split('|').map(Number); closeAll(); S.modal = { st, t: hm(h, m) }; render(); }
+  else if (d.staff) { S.staff = +d.staff; render(); }
+  else if (d.view) { S.view = d.view; render(); }
+  else if (d.day) { S.view = 'dia'; render(); }
+  else if (d.pal) { closeAll(); S.pal = true; render(); }
+  else if (d.menu) { S.menu = !S.menu; render(); }
+  else if (d.modal) { closeAll(); S.modal = {}; render(); }
+  else if (d.client || d.cli) { closeAll(); S.cli = d.client || d.cli; S.scr = 'clientes'; render(); }
+  else if (d.sheet) { closeAll(); S.sheet = d.sheet; render(); }
+  else if (d.save) { closeAll(); say('Cita guardada'); render(); }
+  else if (d.toast) say(d.toast);
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'pq') { S.q = e.target.value; render(); } });
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); closeAll(); S.pal = true; render(); }
+  else if (e.key === 'Escape' && (S.pal || S.modal || S.menu || S.sheet)) { closeAll(); render(); }
+  else if (e.key === 'Enter' && S.pal) { const f = document.querySelector('.pal .mi.hl'); if (f) f.click(); }
+});
+const where = document.getElementById('where');
+where.innerHTML = '<option value="">Elige una opción</option>' + Object.keys(O).map((id) => `<option value="${id}">${L(id)}${isLock(id) ? ' (próximamente)' : ''}</option>`).join('');
+where.addEventListener('change', () => { const id = where.value; if (!id) return; where.value = ''; const p = crumb(id).join(' › '); if (isLock(id)) { say(`${L(id)} está en: ${p} (bloqueada, próximamente)`); return; } nav(id); say(`Está en: ${p}`); });
+render();
+}
+</script>
+</body>
+</html>
