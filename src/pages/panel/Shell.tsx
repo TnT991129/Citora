@@ -94,7 +94,8 @@ export function PanelShell({ blocked, banners, children }: { blocked: boolean; b
   const sub = useSub()
   const section = sectionOf(sub)
   const [palette, setPalette] = useState(false)
-  const withSub = !blocked && !!section && section.items.length > 1
+  // En la Agenda no: su «Día / Semana» ya está en la propia pantalla y así la agenda tiene más sitio
+  const withSub = !blocked && !!section && section.items.length > 1 && section.id !== 'agenda'
 
   // Modales y avisos que se abren en <body>: también en oscuro
   useEffect(() => {
@@ -129,7 +130,7 @@ export function PanelShell({ blocked, banners, children }: { blocked: boolean; b
         <DeskTop blocked={blocked} status={status} onSearch={() => setPalette(true)} />
         <MobileTop blocked={blocked} onSearch={() => setPalette(true)} />
         {banners}
-        <main className={`mx-auto px-4 py-5 lg:px-8 lg:py-7 ${sub === '' || sub === 'agenda' ? 'max-w-5xl' : 'max-w-4xl'}`}>
+        <main className={`mx-auto px-4 py-5 lg:px-8 lg:py-7 ${sub === '' ? 'max-w-5xl lg:max-w-none' : sub === 'agenda' ? 'max-w-5xl' : 'max-w-4xl'}`}>
           {!blocked && section && section.items.length > 1 && <MobileTabs section={section} sub={sub} />}
           {children}
         </main>

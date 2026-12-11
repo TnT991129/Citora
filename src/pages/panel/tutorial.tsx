@@ -28,14 +28,24 @@ export function tourSteps(mobile: boolean, demoName: string): TourStep[] {
   const plus = mobile ? <>{tx('el botón')}{' '}<b>+</b></> : <><b>{tx('Nueva cita')}</b></>
   return [
     { kind: 'intro' },
-    {
-      route: '', target: 'resumen', emoji: '🏠', title: tx('Esta es tu pantalla de Hoy'),
-      text: <>{tx('Cada vez que abras Citora empiezas aquí. Arriba ves')}{' '}<b>{tx('cuántas citas tienes hoy')}</b> {tx('y')}{' '}<b>{tx('cuánto dinero')}</b> {tx('vas a cobrar si vienen todos.')}</>,
-    },
-    {
-      route: '', target: 'dia', emoji: '🕘', title: tx('Tu día, hora por hora'),
-      text: <>{tx('Cada tarjeta de color es')}{' '}<b>{tx('un cliente')}</b>{tx(', del tamaño de lo que dura su cita. Los recuadros con')}{' '}<b>{tx('Libre')}</b> {tx('son huecos: nadie ha reservado a esa hora.')}</>,
-    },
+    mobile
+      ? {
+          route: '', target: 'resumen', emoji: '🏠', title: tx('Esta es tu pantalla de Hoy'),
+          text: <>{tx('Cada vez que abras Citora empiezas aquí. Arriba ves')}{' '}<b>{tx('cuántas citas tienes hoy')}</b> {tx('y')}{' '}<b>{tx('cuánto dinero')}</b> {tx('vas a cobrar si vienen todos.')}</>,
+        }
+      : {
+          route: '', target: 'resumen', emoji: '🏠', title: tx('Este es tu día'),
+          text: <>{tx('Cada vez que abras Citora empiezas en tu agenda. Aquí, a la derecha, ves')}{' '}<b>{tx('cuántas citas tienes hoy')}</b>{tx(',')}{' '}<b>{tx('cuánto dinero')}</b> {tx('vas a cobrar y lo que te toca hacer.')}</>,
+        },
+    mobile
+      ? {
+          route: '', target: 'dia', emoji: '🕘', title: tx('Tu día, hora por hora'),
+          text: <>{tx('Cada tarjeta de color es')}{' '}<b>{tx('un cliente')}</b>{tx(', del tamaño de lo que dura su cita. Los recuadros con')}{' '}<b>{tx('Libre')}</b> {tx('son huecos: nadie ha reservado a esa hora.')}</>,
+        }
+      : {
+          route: '', target: 'dia', emoji: '🕘', title: tx('Tu agenda, hora por hora'),
+          text: <>{tx('Una columna por cada persona que atiende. Cada tarjeta es')}{' '}<b>{tx('un cliente')}</b>{tx(', del tamaño de lo que dura su cita. Toca un')}{' '}<b>{tx('hueco vacío')}</b> {tx('para apuntar una cita a esa hora.')}</>,
+        },
     {
       route: '', target: 'confirm', tap: true, emoji: '✅', title: tx('Confirma las citas nuevas'),
       text: <>{tx('Cuando alguien reserva desde tu enlace, la cita llega')}{' '}<b>{tx('"Por confirmar"')}</b>{tx(', en naranja. Confirmar es decirle al cliente:')}{' '}<i>{tx('"Sí, te espero"')}</i>.</>,

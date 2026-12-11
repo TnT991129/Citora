@@ -273,7 +273,7 @@ export default function Today() {
 }
 
 /** La hoja de "Nueva cita" del tutorial: igual que la de verdad, pero de ejemplo (no guarda nada) */
-function DemoNewSheet() {
+export function DemoNewSheet() {
   const { services } = usePanel()
   const s = services.find((x) => x.active && !x.is_extra)
   const field = (label: string, value: string) => (
@@ -303,7 +303,7 @@ function DemoNewSheet() {
  * Recordatorios de mañana. Con "Avisar a todos" se van enviando uno detrás de otro: al volver de
  * WhatsApp ya está listo el siguiente, a un toque. Cada envío queda apuntado (como en Recordatorios).
  */
-function TomorrowReminders({ list, onClose }: { list: Appointment[]; onClose: () => void }) {
+export function TomorrowReminders({ list, onClose }: { list: Appointment[]; onClose: () => void }) {
   const { business } = usePanel()
   const tz = business.timezone
   const withPhone = list.filter((a) => a.customer_phone.length >= 8 && (a.status === 'pendiente' || a.status === 'confirmada'))
@@ -426,7 +426,7 @@ function TodaySkeleton() {
 }
 
 /** "Buenos días", "Buenas tardes" o "Buenas noches" según la hora del negocio */
-function greeting(tz: string): string {
+export function greeting(tz: string): string {
   const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(new Date(serverNow())))
   return h < 12 ? tx('Buenos días') : h < 19 ? tx('Buenas tardes') : tx('Buenas noches')
 }

@@ -45,6 +45,7 @@ import { SurveyBanner } from './Survey'
 import Team from './Team'
 import Waitlist from './Waitlist'
 import Today from './Today'
+import DeskAgenda from './DeskAgenda'
 import { WaBusinessCatcher } from './WaBusiness'
 import { GuidedTour, isMobileScreen, tourSteps, DEMO_PENDING_NAME } from './tutorial'
 import { LANG, LOCALE, t } from '../../lib/i18n'
@@ -306,7 +307,7 @@ export default function Panel() {
             </Routes>
           ) : (
             <Routes>
-              <Route index element={<Today />} />
+              <Route index element={<Home />} />
               <Route path="agenda" element={<Agenda />} />
               <Route path="negocio" element={<MyBusiness />} />
               <Route path="servicios" element={<Services />} />
@@ -352,6 +353,18 @@ export default function Panel() {
 }
 
 const NEWS_KEY = 'citora:novedades-vistas'
+
+/** Inicio del panel: en el ordenador, la agenda por profesional con «Tu día»; en el móvil, Hoy */
+function Home() {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const on = () => setWide(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return wide ? <DeskAgenda /> : <Today />
+}
 
 /** Aviso de que no hay conexión y de qué hora son los datos que se ven (ver offline.ts) */
 function OfflineBanner() {
