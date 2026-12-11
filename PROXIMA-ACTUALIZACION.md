@@ -289,6 +289,20 @@ Está en la rama `claude/dias-prueba-por-version` (sale de `main`, sin el redise
 4. Cuando se publique el rediseño de noche (portada, asistente y páginas de temas), usar en él
    `trialDaysOf(prices)` en lugar de `prices.trial_days`.
 
+## 6. Para la actualización siguiente (no esta): tienda de temas y tarjetas de fidelidad
+
+Decidido el 11 de diciembre de 2026. **En esta actualización solo salen anunciadas y bloqueadas**:
+en el panel, Más → "Próximamente", cada una con un candado y sin poder abrirse (`COMING_SOON` en
+`panel/More.tsx`). Cuando estén hechas, pasan a `TOOLS` (`lib/onboarding.ts`) y se quitan de ahí.
+
+- **Tienda de temas:** diseños listos para la página de reservas del negocio, que se aplican con un
+  toque (sobre lo que ya guarda Apariencia).
+- **Tarjetas de fidelidad:** tarjetas de sellos para los clientes, que premian a quien vuelve.
+  Ojo: ya existe una versión sencilla, "Tarjeta de cliente fiel" en Reglas de reserva (cada N
+  visitas, un premio; `loyalty_enabled`, `loyalty_every`, `loyalty_reward`). **No se toca ni se
+  bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
+  que cada negocio tenga configurado.
+
 ## Orden propuesto
 
 0. **Semana del 16 de noviembre:** el rediseño de la sección 0. Por partes: alta y bienvenida →

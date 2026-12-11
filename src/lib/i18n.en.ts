@@ -2308,4 +2308,10 @@ export const EN: Record<string, string> = {
   'Hola, tengo una pregunta sobre Citora': 'Hi, I have a question about Citora',
   'Legal y contacto': 'Legal & contact',
   'Citora según tu negocio': 'Citora for your business',
+  'Llegan en la próxima actualización': 'Coming in the next update',
+  'Próximamente': 'Coming soon',
+  'Tienda de temas': 'Theme store',
+  'Diseños listos para tu página de reservas, con un toque': 'Ready-made designs for your booking page, in one tap',
+  'Tarjetas de fidelidad': 'Loyalty cards',
+  'Tarjetas de sellos para tus clientes: premia a quien vuelve': 'Stamp cards for your clients: reward the ones who come back',
 }
