@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { HelpTip } from '../../components/HelpTip'
-import { Alert, Button, Field, LinkButton, Modal, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
+import { Alert, Button, Field, LinkButton, LoadError, Modal, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { servicesText } from '../../lib/appointments'
 import { serverNow } from '../../lib/clockSkew'
 import { dateKey, fullDateFromIso, money, shortDate, timeOf } from '../../lib/format'
@@ -56,6 +56,7 @@ export default function Customers() {
     const { data, error } = await supabase.rpc('owner_customers')
     if (error) setError(errorMessage(error))
     else {
+      setError(null)
       const rows = data as CustomerSummary[]
       setList(rows)
       const wanted = params.get('q')
@@ -94,7 +95,7 @@ export default function Customers() {
   }, [list, q, sort, filter])
 
   if (!allowed) return <Locked module="clientes" />
-  if (error) return <Alert>{error}</Alert>
+  if (error && !list) return <LoadError what={tx('tus clientes')} detail={error} onRetry={() => { setError(null); load() }} />
   if (!list) return <PageLoader />
 
   const returning = list.filter((c) => c.visits >= 2).length

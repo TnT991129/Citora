@@ -3,7 +3,7 @@
 // Solo los de la versión elegida (Cuba o Internacional).
 import { useCallback, useEffect, useState } from 'react'
 import { useRefreshOnReturn } from '../../lib/refresh'
-import { Alert, Button, Field, Modal, PageLoader, WhatsAppIcon, flash } from '../../components/ui'
+import { Alert, Button, Field, LoadError, Modal, PageLoader, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { fullDateFromIso, money } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
@@ -61,6 +61,7 @@ export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => 
   const [prices, setPrices] = useState<Prices>({ basico: 1500, plus: 1500, ultra: 1500 })
   const [proofUrls, setProofUrls] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState<AdminClaim | null>(null)
   const [picking, setPicking] = useState(false)
@@ -77,7 +78,9 @@ export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => 
       supabase.rpc('admin_list_owners'),
       supabase.rpc('get_public_prices'),
     ])
-    if (c.error) return setError(errorMessage(c.error))
+    // Fallo al cargar: se dice y se deja reintentar; lo que ya se veía se queda (no parece que no hay nada)
+    if (c.error) return setLoadError(errorMessage(c.error))
+    setLoadError(s.error || o.error ? errorMessage(s.error || o.error) : null)
     const list = (c.data as unknown as AdminClaim[]).filter((x) => claimMarket(x) === market)
     setClaims(list)
     if (!s.error) setPayments((s.data as { recent_payments: RecentPayment[] }).recent_payments)
@@ -121,7 +124,7 @@ export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => 
     reload()
   }
 
-  if (error && !claims) return <Alert>{error}</Alert>
+  if (loadError && !claims) return <LoadError what="los comprobantes" detail={loadError} onRetry={() => { setLoadError(null); load() }} />
   if (!claims) return <PageLoader />
 
   // Lo que cuesta lo que declaró, en su moneda (USD si es de la versión internacional)
@@ -135,6 +138,7 @@ export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => 
         title={`Cobros · ${MARKETS[market].flag} ${MARKETS[market].label}`}
         right={<Button variant="secondary" onClick={() => setPicking(true)}><Icon name="plus" className="h-[18px] w-[18px]" /> Registrar pago a mano</Button>}
       />
+      {loadError && <LoadError what="todos los datos de Cobros" detail={loadError} onRetry={() => { setLoadError(null); load() }} />}
       {error && <Alert>{error}</Alert>}
 
       <section id="comprobantes" className="scroll-mt-24">

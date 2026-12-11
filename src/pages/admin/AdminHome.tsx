@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useRefreshOnReturn } from '../../lib/refresh'
 import { BarChart } from '../../components/BarChart'
-import { Alert, PageLoader } from '../../components/ui'
+import { AdminPushNudge } from './AdminSettings'
+import { LoadError, PageLoader } from '../../components/ui'
 import { serverNow } from '../../lib/clockSkew'
 import { errorMessage } from '../../lib/errors'
 import { daysLeft, money, MONTHS } from '../../lib/format'
@@ -36,6 +37,7 @@ export function AdminHome({ go, market }: { go: (t: AdminTab, filter?: BizFilter
       supabase.rpc('admin_business_activity'),
     ]).then(([o, s, c, a]) => {
       if (o.error || s.error) return setError(errorMessage(o.error || s.error))
+      setError(null)
       setOwners((o.data as AdminOwner[]).filter((x) => inMarket(x, market)))
       if (!a.error) setActivity((a.data as Activity[]).filter((x) => inMarket(x, market)))
       setStats(s.data as AdminStatsData)
@@ -47,7 +49,8 @@ export function AdminHome({ go, market }: { go: (t: AdminTab, filter?: BizFilter
   // Al volver a la app (y cada 2 minutos) se pone al día: pagos declarados, negocios nuevos…
   useRefreshOnReturn(load)
 
-  if (error) return <Alert>{error}</Alert>
+  // Si ya había datos, se siguen viendo (un fallo al ponerse al día en segundo plano no los borra)
+  if (error && (!owners || !stats)) return <LoadError detail={error} onRetry={() => { setError(null); load() }} />
   if (!owners || !stats) return <PageLoader />
 
   // ----- Cifras -----
@@ -109,6 +112,7 @@ export function AdminHome({ go, market }: { go: (t: AdminTab, filter?: BizFilter
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* ---------- Para hoy (a la derecha; en el móvil, lo primero) ---------- */}
         <aside className="min-w-0 space-y-4 lg:order-last lg:sticky lg:top-[82px] lg:self-start" aria-label="Para hoy">
+          <AdminPushNudge onConfigure={() => go('ajustes')} />
           <section className="card space-y-1">
             <div className="flex items-center justify-between gap-2 pb-1">
               <h2 className="text-lg font-extrabold tracking-tight">Para hoy</h2>
