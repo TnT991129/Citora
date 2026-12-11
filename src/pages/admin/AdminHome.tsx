@@ -3,7 +3,8 @@
 // comprobantes por revisar, pruebas que acaban, negocios atascados y vencidos (cada uno con su botón)
 // y los últimos pagos. En el móvil, «Para hoy» va primero. Todo de la versión elegida (Cuba o
 // Internacional). Los datos son los de siempre (admin_list_owners, admin_stats_for…).
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useRefreshOnReturn } from '../../lib/refresh'
 import { BarChart } from '../../components/BarChart'
 import { Alert, PageLoader } from '../../components/ui'
 import { serverNow } from '../../lib/clockSkew'
@@ -27,7 +28,7 @@ export function AdminHome({ go, market }: { go: (t: AdminTab, filter?: BizFilter
   const [pending, setPending] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     Promise.all([
       supabase.rpc('admin_list_owners'),
       supabase.rpc('admin_stats_for', { p_market: market }),
@@ -42,6 +43,9 @@ export function AdminHome({ go, market }: { go: (t: AdminTab, filter?: BizFilter
       setPending(claims.filter((x) => (x.businesses?.market || (x.currency === 'USD' ? 'int' : 'cu')) === market).length)
     })
   }, [market])
+  useEffect(load, [load])
+  // Al volver a la app (y cada 2 minutos) se pone al día: pagos declarados, negocios nuevos…
+  useRefreshOnReturn(load)
 
   if (error) return <Alert>{error}</Alert>
   if (!owners || !stats) return <PageLoader />

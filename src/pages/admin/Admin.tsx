@@ -5,6 +5,7 @@
 // sus comprobantes por revisar. En el móvil, barra abajo y las opciones en pestañas deslizables.
 // Todas las pantallas son las de siempre: solo cambia dónde están.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useRefreshOnReturn } from '../../lib/refresh'
 import { Navigate } from 'react-router-dom'
 import { RefreshButton } from '../../components/RefreshButton'
 import { Button, CitoraLogo, PageLoader } from '../../components/ui'
@@ -194,6 +195,8 @@ export default function Admin() {
   useEffect(() => {
     if (isAdmin) countPending()
   }, [isAdmin, tab, countPending])
+  // Si la app se quedó abierta, el número se pone al día al volver a ella y cada 2 minutos
+  useRefreshOnReturn(countPending, 2 * 60_000, isAdmin)
 
   // Ctrl K / ⌘K abre el buscador
   useEffect(() => {

@@ -2,6 +2,7 @@
 // los pagos registrados (cada uno se puede corregir o borrar) y el botón de registrar un pago a mano.
 // Solo los de la versión elegida (Cuba o Internacional).
 import { useCallback, useEffect, useState } from 'react'
+import { useRefreshOnReturn } from '../../lib/refresh'
 import { Alert, Button, Field, Modal, PageLoader, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { fullDateFromIso, money } from '../../lib/format'
@@ -94,6 +95,7 @@ export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => 
   useEffect(() => {
     load()
   }, [load])
+  useRefreshOnReturn(load)
 
   const reload = () => {
     load()
