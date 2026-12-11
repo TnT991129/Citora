@@ -13,7 +13,7 @@ import { InstallButton } from '../../components/InstallButton'
 import { usePanel } from './context'
 import { WaBusinessSetting } from './WaBusiness'
 import { Icon } from './Panel'
-import { t as tx } from '../../lib/i18n'
+import { LANG, setLang, t as tx, type Lang } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 import { hasModule } from '../../lib/plans'
 
@@ -179,6 +179,8 @@ export default function Settings() {
       {error && <Alert>{error}</Alert>}
       <Button block size="lg" onClick={save} loading={busy}>{tx('Guardar cambios')}</Button>
 
+      <LanguageSetting />
+
       <WaBusinessSetting />
 
       {IS_INT && <HideBrandSetting />}
@@ -195,6 +197,41 @@ export default function Settings() {
 
       <DeleteAccount />
     </div>
+  )
+}
+
+/** Idioma del panel en este móvil (español o inglés). Al cambiarlo, la app se recarga en el nuevo */
+function LanguageSetting() {
+  const options: { id: Lang; label: string }[] = [
+    { id: 'es', label: 'Español' },
+    { id: 'en', label: 'English' },
+  ]
+  return (
+    <section className="card">
+      <h2 className="font-bold">{tx('Idioma del panel')}</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        {IS_INT
+          ? tx('Elige en qué idioma ves tu panel. Los avisos que te llegan salen en el mismo idioma.')
+          : tx('Elige en qué idioma ves tu panel en este móvil. Tu web y los mensajes a tus clientes siguen en español.')}
+      </p>
+      <div role="radiogroup" aria-label={tx('Idioma del panel')} className="mt-3 grid grid-cols-2 gap-2">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={LANG === o.id}
+            lang={o.id}
+            onClick={() => o.id !== LANG && setLang(o.id)}
+            className={`min-h-11 rounded-btn px-4 text-sm font-semibold ring-1 transition ${
+              LANG === o.id ? 'bg-brand text-white ring-brand' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
 
