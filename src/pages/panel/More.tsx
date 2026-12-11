@@ -1,10 +1,9 @@
-// "Más" en modo sencillo: solo las herramientas activas; el resto se activa con un toque (no se quita
-// nada, solo se esconde). Debajo, la cuenta (Mensualidad, Ajustes y avisos, Respaldo) y la ayuda.
+// «Más» del móvil, Ayuda e «Invita y gana meses» del panel nuevo (ver nav.ts)
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { InstallButton } from '../../components/InstallButton'
-import { Button, CopyButton, flash } from '../../components/ui'
+import { CopyButton } from '../../components/ui'
 import { daysLeft } from '../../lib/format'
-import { activeTools, TOOLS } from '../../lib/onboarding'
 import { isPushSubscribed, pushSupported } from '../../lib/push'
 import { supabase } from '../../lib/supabase'
 import { publicUrl, referralUrl } from '../../lib/url'
@@ -13,6 +12,7 @@ import { shareLink, waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { Icon } from './Panel'
 import { Chip, Row, RowList, SectionTitle } from './rows'
+import { firstSub, SECTIONS } from './nav'
 import { t as tx } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
@@ -36,34 +36,11 @@ export function usePushOnThisDevice(): boolean | null {
   return on
 }
 
-/** Herramientas anunciadas que aún no se pueden usar: salen bloqueadas, sin enlace (ver
- *  PROXIMA-ACTUALIZACION.md). Cuando estén hechas, pasan a TOOLS (lib/onboarding.ts). */
-const COMING_SOON = [
-  { id: 'temas', label: tx('Tienda de temas'), desc: tx('Diseños listos para tu página de reservas, con un toque'), icon: 'palette' },
-  { id: 'fidelidad', label: tx('Tarjetas de fidelidad'), desc: tx('Tarjetas de sellos para tus clientes: premia a quien vuelve'), icon: 'ticket' },
-] as const
-
+/** «Más» (móvil): el buscador y el resto de secciones en cuadrícula; debajo, lo de la cuenta que más
+ *  se busca (los avisos) y la ayuda. Las herramientas ya no se activan: todas están en su sección. */
 export default function More() {
-  const { business, status, link, onboarding, updateOnboarding, showTour, showNews, tutorial } = usePanel()
-  const tools = activeTools(onboarding)
-  const on = TOOLS.filter((t) => tools.includes(t.id))
-  const off = TOOLS.filter((t) => !tools.includes(t.id))
+  const { business, status, link, showNews } = usePanel()
   const push = usePushOnThisDevice()
-  const [support, setSupport] = useState<string | null>(null)
-  const [community, setCommunity] = useState<string | null>(null)
-
-  useEffect(() => {
-    supabase.rpc('get_payment_info').then(({ data }) => {
-      const info = data as { admin_whatsapp?: string; community_url?: string } | null
-      setSupport(info?.admin_whatsapp || null)
-      setCommunity(info?.community_url || null)
-    })
-  }, [])
-
-  const activate = (id: string, label: string) => {
-    updateOnboarding({ tools: [...tools, id] })
-    flash(tx('{label} activado. Ya está en tus herramientas.', { label: label }))
-  }
 
   const planSub = business.comped
     ? tx('Cortesía · sin mensualidad')
@@ -75,57 +52,23 @@ export default function More() {
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold tracking-tight">{tx('Más')}</h1>
 
-      {on.length > 0 && (
-        <div>
-          <SectionTitle>{tx('Tus herramientas')}</SectionTitle>
-          <RowList>
-            {on.map((t) => <Row key={t.id} icon={t.icon} title={t.label} sub={t.desc} to={link(t.id)} />)}
-          </RowList>
-        </div>
-      )}
+      <button type="button" onClick={openSearch} className="pn-cmd w-full max-w-none">
+        <Icon name="search" className="h-4 w-4" />
+        <span className="truncate">{tx('Buscar o ir a…')}</span>
+      </button>
 
-      {off.length > 0 && (
-        <div>
-          <SectionTitle right={<span className="text-xs text-slate-400">{tx('Actívalas cuando las necesites')}</span>}>{tx('Más herramientas')}</SectionTitle>
-          <RowList>
-            {off.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 px-4 py-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><Icon name={t.icon} className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{t.label}</span>
-                  <span className="block text-sm text-slate-500">{t.desc}</span>
-                </span>
-                <Button size="sm" variant="secondary" onClick={() => activate(t.id, t.label)}>{tx('Activar')}</Button>
-              </div>
-            ))}
-          </RowList>
-        </div>
-      )}
-
-      <div>
-        <SectionTitle right={<span className="text-xs text-slate-400">{tx('Llegan en la próxima actualización')}</span>}>{tx('Próximamente')}</SectionTitle>
-        <RowList>
-          {COMING_SOON.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 px-4 py-3.5" aria-disabled="true">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Icon name={t.icon} className="h-5 w-5" /></span>
-              <span className="min-w-0 flex-1 opacity-70">
-                <span className="block font-semibold">{t.label}</span>
-                <span className="block text-sm text-slate-500">{t.desc}</span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500">
-                <Icon name="lock" className="h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">{tx('Próximamente')}</span>
-              </span>
-            </div>
-          ))}
-        </RowList>
+      <div className="pn-grid">
+        {SECTIONS.filter((s) => !['agenda', 'clientes', 'dinero'].includes(s.id)).map((s) => (
+          <Link key={s.id} to={link(firstSub(s))} className="pn-tile" data-tour={`nav-${s.id}`}>
+            <span className="pn-ti"><Icon name={s.icon} className="h-5 w-5" /></span>
+            {s.label}
+          </Link>
+        ))}
       </div>
-
-      <ReferralCard code={business.code} />
 
       <div>
         <SectionTitle>{tx('Tu cuenta')}</SectionTitle>
         <RowList>
-          <Row icon="card" title={tx('Mensualidad')} sub={planSub} to={link('plan')} />
           <Row
             icon="gear"
             title={tx('Ajustes y avisos')}
@@ -134,33 +77,8 @@ export default function More() {
             tour="avisos"
             right={push === false ? <Chip>{tx('Actívalos')}</Chip> : undefined}
           />
-          <Row icon="download" title={tx('Respaldo')} sub={tx('Descarga tus citas y clientes en Excel')} to={link('respaldo')} />
-        </RowList>
-      </div>
-
-      <div>
-        <SectionTitle>{tx('Ayuda')}</SectionTitle>
-        <RowList>
-          <Row icon="sparkles" title={tx('Tutorial paso a paso')} sub={tx('Te enseñamos a usar tu panel en 2 minutos')} onClick={tutorial.active ? undefined : showTour} />
-          {support && (
-            <Row
-              icon="whatsapp"
-              title={tx('Hablar con una persona')}
-              sub={tx('Te ayudamos por WhatsApp')}
-              tint="bg-[#25D366]/15 text-[#128C7E]"
-              href={waLink(support, tx('Hola, soy de {name} (código {code}) y necesito ayuda con Citora.', { name: business.name, code: business.code }))}
-            />
-          )}
-          {community && (
-            <Row
-              icon="whatsapp"
-              title={tx('Grupo de Citora en WhatsApp')}
-              sub={tx('Novedades, consejos y dudas con otros negocios')}
-              tint="bg-[#25D366]/15 text-[#128C7E]"
-              href={community}
-            />
-          )}
-          <Row icon="globe" title={tx('Ver mi página de reservas')} sub={tx('Así la ven tus clientes')} href={publicUrl(business.slug)} />
+          <Row icon="card" title={tx('Mensualidad')} sub={planSub} to={link('plan')} />
+          <Row icon="gift" title={tx('Invita y gana meses')} sub={tx('1 mes gratis por cada negocio que invites')} to={link('invita')} />
         </RowList>
       </div>
 
@@ -171,6 +89,65 @@ export default function More() {
         </button>
       )}
       <p className="-mt-3 text-center text-xs text-slate-400">{tx('Citora v')}{APP_VERSION}</p>
+    </div>
+  )
+}
+
+/** Abre el buscador «Buscar o ir a…» del panel (lo escucha Shell.tsx) */
+export function openSearch() {
+  window.dispatchEvent(new Event('pn:buscar'))
+}
+
+/** Ayuda: tutorial, hablar con una persona, el grupo de Citora y las novedades */
+export function Help() {
+  const { business, showTour, showNews, tutorial } = usePanel()
+  const [support, setSupport] = useState<string | null>(null)
+  const [community, setCommunity] = useState<string | null>(null)
+  useEffect(() => {
+    supabase.rpc('get_payment_info').then(({ data }) => {
+      const info = data as { admin_whatsapp?: string; community_url?: string } | null
+      setSupport(info?.admin_whatsapp || null)
+      setCommunity(info?.community_url || null)
+    }, () => {})
+  }, [])
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-extrabold tracking-tight">{tx('Ayuda')}</h1>
+      <RowList>
+        <Row icon="sparkles" title={tx('Tutorial paso a paso')} sub={tx('Te enseñamos a usar tu panel en 2 minutos')} onClick={tutorial.active ? undefined : showTour} />
+        {support && (
+          <Row
+            icon="whatsapp"
+            title={tx('Hablar con una persona')}
+            sub={tx('Te ayudamos por WhatsApp')}
+            tint="bg-[#25D366]/15 text-[#128C7E]"
+            href={waLink(support, tx('Hola, soy de {name} (código {code}) y necesito ayuda con Citora.', { name: business.name, code: business.code }))}
+          />
+        )}
+        {community && (
+          <Row
+            icon="whatsapp"
+            title={tx('Grupo de Citora en WhatsApp')}
+            sub={tx('Novedades, consejos y dudas con otros negocios')}
+            tint="bg-[#25D366]/15 text-[#128C7E]"
+            href={community}
+          />
+        )}
+        {!IS_INT && <Row icon="sparkles" title={tx('Novedades de la versión')} sub={tx('Citora v') + APP_VERSION} onClick={showNews} />}
+        <Row icon="globe" title={tx('Ver mi página de reservas')} sub={tx('Así la ven tus clientes')} href={publicUrl(business.slug)} />
+      </RowList>
+      <InstallButton appName={tx('tu panel')} label={tx('Instalar el panel en este móvil')} block />
+    </div>
+  )
+}
+
+/** Invita y gana meses */
+export function Invite() {
+  const { business } = usePanel()
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-extrabold tracking-tight">{tx('Invita y gana meses')}</h1>
+      <ReferralCard code={business.code} />
     </div>
   )
 }

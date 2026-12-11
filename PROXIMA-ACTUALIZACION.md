@@ -303,7 +303,20 @@ en el panel, Más → "Próximamente", cada una con un candado y sin poder abrir
   bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
   que cada negocio tenga configurado.
 
-## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — sin hacer
+## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — en marcha (parte 1 de 4 hecha)
+
+**Avance (rama `claude/serene-pascal-fmxwb3`, sin publicar):**
+- [x] **Parte 1 · Estructura y navegación.** Barra de iconos con el número de citas por confirmar,
+  menú de cada sección, buscador «Buscar o ir a…» (Ctrl K / ⌘K; opciones, clientes y acciones),
+  «Mi página» y «+ Nuevo» arriba; en el móvil, barra de abajo con el «+» y «Más» en cuadrícula, y
+  las opciones de cada sección en pestañas. Paleta de noche en todo el panel. Todas las rutas de antes
+  siguen abriendo (y `/clients`, que en inglés no abría, ahora lleva a Clientes). Pantallas nuevas:
+  Ayuda e «Invita y gana meses». El tutorial señala los sitios nuevos (probado entero en móvil y
+  ordenador). Sin cambios en la base de datos.
+- [ ] Parte 2 · Agenda por profesional (columnas, línea de la hora, colores por estado, hueco → nueva
+  cita) con el panel «Tu día» a la derecha y la ficha de la cita en ese panel.
+- [ ] Parte 3 · Clientes en dos columnas (lista y ficha).
+- [ ] Parte 4 · Móvil: tira de días, resumen y línea de tiempo en la Agenda; repaso final.
 
 Elegido el 11 de diciembre de 2026, entre 3 propuestas, como el modelo que más gustó. **Referencia
 visual:** `prototipo/panel-c.html` (abrir en el navegador; se puede navegar entero y tiene un

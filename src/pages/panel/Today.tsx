@@ -264,16 +264,6 @@ export default function Today() {
         )
       )}
 
-      {/* Botón + del móvil (en el ordenador está "Nueva cita" arriba y en el menú lateral) */}
-      <button
-        onClick={() => newAppt()}
-        data-tour="fab"
-        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand bg-btn-grad text-white shadow-lg shadow-brand/40 transition active:scale-95 md:bottom-6 lg:hidden"
-        aria-label={tx('Nueva cita')}
-      >
-        <Icon name="plus" className="h-6 w-6" />
-      </button>
-
       {open && <AppointmentModal appointment={open} complete={openDone} onClose={() => { setOpen(null); setOpenDone(false) }} onChanged={changed} />}
       {adding && <NewAppointment defaultDate={adding.date} defaultTime={adding.time} onClose={() => setAdding(null)} onCreated={changed} />}
       {publishing && slots && <PublishFreeSlots when={tab} slots={slots} onClose={() => setPublishing(false)} />}

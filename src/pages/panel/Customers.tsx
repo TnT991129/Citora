@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { HelpTip } from '../../components/HelpTip'
 import { Alert, Button, Field, LinkButton, Modal, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { servicesText } from '../../lib/appointments'
@@ -42,14 +43,23 @@ export default function Customers() {
   const { business } = usePanel()
   const [list, setList] = useState<CustomerSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState('')
+  // Desde el buscador del panel: ?q=Nombre (y si hay uno con ese nombre, se abre su ficha)
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(() => params.get('q') || '')
   const [sort, setSort] = useState<Sort>('recientes')
   const [open, setOpen] = useState<CustomerSummary | null>(null)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('owner_customers')
     if (error) setError(errorMessage(error))
-    else setList(data as CustomerSummary[])
+    else {
+      const rows = data as CustomerSummary[]
+      setList(rows)
+      const wanted = params.get('q')
+      const same = wanted ? rows.filter((c) => c.name === wanted) : []
+      if (same.length === 1) setOpen(same[0])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
