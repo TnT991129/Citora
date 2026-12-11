@@ -109,7 +109,7 @@ export default function Appearance() {
 
       <div className="grid gap-5 md:grid-cols-[1fr_320px] md:items-start">
         <div className="space-y-5">
-          <Section title={t('Colores')} hint={t('El color principal se usa en botones, portada y detalles de tu web.')}>
+          <Section title={t('Colores')} hint={t('El color principal se usa en botones, portada y detalles de tu web, y también en tu panel.')}>
             <ColorPicker value={color} onChange={setColor} />
           </Section>
           <Section title={t('Portada')} hint={t('Una foto de tu local o de tu trabajo, en horizontal. Se oscurece un poco para que el nombre se lea bien.')}>

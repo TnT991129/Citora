@@ -35,7 +35,7 @@ export const SECTIONS: NavSection[] = [
     id: 'agenda', label: t('Agenda'), icon: 'calendar', desc: t('Tus citas, día a día'),
     items: [
       { id: 'hoy', sub: '', label: t('Hoy'), icon: 'home', keywords: t('inicio citas del día') },
-      { id: 'agenda', sub: 'agenda', label: t('Semana'), icon: 'calendar', keywords: t('calendario agenda días') },
+      { id: 'agenda', sub: 'agenda', label: t('Calendario'), icon: 'calendar', keywords: t('semana mes calendario agenda días') },
     ],
   },
   {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inkRgb } from './brand'
+import { inkRgb, nightRgb, onColor } from './brand'
 
 // Contraste con el blanco (WCAG) de un color 0-255
 function contrast([r, g, b]: [number, number, number]): number {
@@ -21,5 +21,31 @@ describe('color del negocio para letra y botones', () => {
   })
   it('también con colores muy claros', () => {
     expect(contrast(inkRgb([250, 204, 21]))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+// Contraste entre dos colores 0-255
+function between(a: [number, number, number], b: [number, number, number]): number {
+  const lum = (c: [number, number, number]) => 1.05 / contrast(c) - 0.05
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
+  return (x + 0.05) / (y + 0.05)
+}
+const NIGHT: [number, number, number] = [11, 9, 8]
+
+describe('color del negocio en el panel oscuro', () => {
+  it('aclara un color oscuro hasta verse sobre el fondo del panel (4,5:1)', () => {
+    for (const c of [[17, 24, 39], [30, 58, 138], [82, 67, 229], [127, 29, 29]] as [number, number, number][]) {
+      expect(between(c, NIGHT)).toBeLessThan(4.5)
+      expect(between(nightRgb(c), NIGHT)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('deja igual el naranja de Citora', () => {
+    expect(nightRgb([255, 107, 26])).toEqual([255, 107, 26])
+  })
+  it('la letra encima de cualquier color del panel se lee bien', () => {
+    for (const c of [[255, 107, 26], [82, 67, 229], [17, 24, 39], [21, 128, 61], [250, 204, 21]] as [number, number, number][]) {
+      const n = nightRgb(c)
+      expect(between(n, onColor(n))).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })

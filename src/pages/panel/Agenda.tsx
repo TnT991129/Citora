@@ -11,9 +11,9 @@ import { usePanel } from './context'
 import { NewAppointment } from './NewAppointment'
 import { t, tn } from '../../lib/i18n'
 
-type View = 'dia' | 'semana' | 'mes'
+// El día a día está en «Hoy»; aquí se ve la semana o el mes entero
+type View = 'semana' | 'mes'
 const VIEWS: { key: View; label: string }[] = [
-  { key: 'dia', label: t('Día') },
   { key: 'semana', label: t('Semana') },
   { key: 'mes', label: t('Mes') },
 ]
@@ -35,8 +35,7 @@ export default function Agenda() {
   const tz = business.timezone
   const today = todayKey(tz)
   const [view, setViewState] = useState<View>(() => {
-    const v = loadPref<View>('citora:agenda-vista', 'dia')
-    return v === 'semana' || v === 'mes' ? v : 'dia'
+    return loadPref<string>('citora:agenda-vista', 'semana') === 'mes' ? 'mes' : 'semana'
   })
   const [day, setDay] = useState(today)
   const [list, setList] = useState<Appointment[] | null>(null)
@@ -53,7 +52,6 @@ export default function Agenda() {
   const weekStart = mondayOf(day)
   const monthStart = `${day.slice(0, 7)}-01`
   const monthEnd = addDays(shiftMonth(monthStart, 1), -1)
-  // En la vista de día se carga la semana entera: así la tira de arriba enseña cuántas citas hay cada día
   const from = view === 'mes' ? monthStart : weekStart
   const to = view === 'mes' ? monthEnd : addDays(weekStart, 6)
 
@@ -71,23 +69,22 @@ export default function Agenda() {
     load()
   }, [load])
 
-  const move = (dir: -1 | 1) => setDay(view === 'dia' ? addDays(day, dir) : view === 'semana' ? addDays(day, 7 * dir) : shiftMonth(day, dir))
+  const move = (dir: -1 | 1) => setDay(view === 'semana' ? addDays(day, 7 * dir) : shiftMonth(day, dir))
   const visible = (list || []).filter((a) => showCancelled || a.status !== 'cancelada')
   const byDay = (d: string) => visible.filter((a) => dateKey(a.starts_at, tz) === d)
-  const active = (view === 'dia' ? byDay(day) : visible).filter(isActive)
+  const active = visible.filter(isActive)
   const periodTotal = active.reduce((s, a) => s + Number(a.total), 0)
   const [y, m] = day.split('-').map(Number)
   const title =
-    view === 'dia' ? dayTitle(day)
-      : view === 'semana' ? `${shortDate(weekStart)} – ${shortDate(addDays(weekStart, 6))}`
+    view === 'semana' ? `${shortDate(weekStart)} – ${shortDate(addDays(weekStart, 6))}`
         : `${MONTHS[m - 1].charAt(0).toUpperCase()}${MONTHS[m - 1].slice(1)} ${y}`
-  const isCurrent = view === 'dia' ? day === today : view === 'semana' ? weekStart === mondayOf(today) : day.slice(0, 7) === today.slice(0, 7)
+  const isCurrent = view === 'semana' ? weekStart === mondayOf(today) : day.slice(0, 7) === today.slice(0, 7)
 
   const dayList = (d: string, compact: boolean) => {
     const items = byDay(d)
     const total = items.filter(isActive).reduce((s, a) => s + Number(a.total), 0)
     return (
-      <section key={d}>
+      <section key={d} id={`dia-${d}`} className="scroll-mt-24">
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className={`font-bold ${d === today ? 'text-brand' : ''}`}>{compact ? shortDate(d) : dayTitle(d)}{d === today && compact ? t(' · hoy') : ''}</h2>
           {items.length > 0 && <span className="text-xs text-slate-500">{items.filter(isActive).length} {t('citas ·')}{' '}{money(total, business.currency)}</span>}
@@ -106,11 +103,11 @@ export default function Agenda() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{t('Agenda')}</h1>
+        <h1 className="text-2xl font-extrabold">{t('Calendario')}</h1>
         <Button size="sm" onClick={() => setAdding(true)}>{t('+ Cita')}</Button>
       </div>
 
-      <div className="grid grid-cols-3 rounded-xl bg-slate-200 p-1">
+      <div className="grid grid-cols-2 rounded-xl bg-slate-200 p-1">
         {VIEWS.map((v) => (
           <button
             key={v.key}
@@ -150,43 +147,16 @@ export default function Agenda() {
       {error && <Alert>{error}</Alert>}
       {!list && !error && <PageLoader />}
 
-      {list && view === 'dia' && (
-        <>
-          {/* La semana: un punto por cita; toca un día para verlo */}
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((d) => {
-              const n = byDay(d).filter(isActive).length
-              const sel = d === day
-              return (
-                <button
-                  key={d}
-                  onClick={() => setDay(d)}
-                  aria-pressed={sel}
-                  className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 transition ${sel ? 'bg-brand text-white shadow-md shadow-brand/30' : d === today ? 'bg-white ring-1 ring-brand/40' : 'bg-white ring-1 ring-slate-200/80'}`}
-                >
-                  <span className={`text-[11px] font-semibold ${sel ? 'text-white/80' : 'text-slate-400'}`}>{WEEKDAYS_SHORT[weekdayOf(d)]}</span>
-                  <span className="text-lg font-extrabold leading-none">{Number(d.slice(8))}</span>
-                  <span className="flex h-1.5 gap-0.5" aria-label={tn(n, '{n} cita', '{n} citas')}>
-                    {Array.from({ length: Math.min(n, 4) }, (_, k) => <span key={k} className={`h-1.5 w-1.5 rounded-full ${sel ? 'bg-white/80' : 'bg-brand/50'}`} />)}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          {dayList(day, false)}
-        </>
-      )}
-
       {list && view === 'semana' && (
         <>
-          {/* Resumen de la semana: toca un día para verlo solo */}
+          {/* Resumen de la semana: toca un día para bajar a sus citas */}
           <div className="grid grid-cols-7 gap-1.5">
             {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((d) => {
               const n = byDay(d).filter(isActive).length
               return (
                 <button
                   key={d}
-                  onClick={() => { setDay(d); setView('dia') }}
+                  onClick={() => { setDay(d); document.getElementById(`dia-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
                   className={`rounded-xl py-2 text-center ring-1 transition hover:ring-brand ${d === today ? 'bg-brand/10 ring-brand' : 'bg-white ring-slate-200'}`}
                 >
                   <span className="block text-[11px] font-medium text-slate-500">{WEEKDAYS_SHORT[weekdayOf(d)]}</span>

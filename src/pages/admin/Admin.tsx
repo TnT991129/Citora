@@ -178,8 +178,8 @@ export default function Admin() {
     document.title = 'Administración · Citora'
     setAppManifest({ name: 'Citora Admin', path: 'admin', color: CITORA_COLOR })
     // Modales y avisos que se abren en <body>: también en oscuro
-    document.body.classList.add('lpx-night', 'pn-body')
-    return () => document.body.classList.remove('lpx-night', 'pn-body')
+    document.body.classList.add('lpx-night', 'pn-body', 'pn-citora')
+    return () => document.body.classList.remove('lpx-night', 'pn-body', 'pn-citora')
   }, [])
 
   useEffect(() => {
@@ -237,7 +237,7 @@ export default function Admin() {
   )
 
   return (
-    <div className="pn-app lpx-app min-h-dvh">
+    <div className="pn-app pn-citora lpx-app min-h-dvh">
       {/* Ordenador: barra de iconos */}
       <nav className="pn-rail hidden lg:flex" aria-label="Secciones del panel">
         <span className="pn-logo" title="Citora Admin"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-lg font-extrabold text-white">C</span></span>

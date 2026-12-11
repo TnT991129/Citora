@@ -9,6 +9,10 @@ export function setBrandColor(hex: string | null | undefined): void {
   document.documentElement.style.setProperty('--brand-rgb', rgb)
   // Para letra de color y botones con texto blanco: el mismo color, oscurecido lo justo para leerse bien
   document.documentElement.style.setProperty('--brand-ink-rgb', inkRgb(rgb.split(' ').map(Number) as [number, number, number]).join(' '))
+  // Para el panel oscuro: el color aclarado lo justo para verse sobre el fondo, y la letra que va encima
+  const night = nightRgb(rgb.split(' ').map(Number) as [number, number, number])
+  document.documentElement.style.setProperty('--brand-night-rgb', night.join(' '))
+  document.documentElement.style.setProperty('--brand-night-on', onColor(night).join(' '))
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', m ? `#${m[1]}${m[2]}${m[3]}` : '#f0532e')
 }
@@ -32,6 +36,32 @@ export function inkRgb(rgb: [number, number, number]): [number, number, number] 
     c = c.map((x) => Math.round(x * 0.92)) as [number, number, number]
   }
   return c
+}
+
+/** Fondo del panel oscuro (#0b0908) */
+const NIGHT_BG: [number, number, number] = [11, 9, 8]
+
+const contrast = (a: [number, number, number], b: [number, number, number]) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+  return (x + 0.05) / (y + 0.05)
+}
+
+/** El color mezclado poco a poco con blanco hasta tener al menos 4,5:1 con el fondo oscuro del panel.
+    Así cualquier color (también un negro o un azul marino) se ve en botones, pestañas y letra */
+export function nightRgb(rgb: [number, number, number]): [number, number, number] {
+  let c = rgb
+  // …y con la letra de encima (casi negra o blanca) también a 4,5:1: en los tonos medios, ni una ni otra llegan
+  const ok = (x: [number, number, number]) => contrast(x, NIGHT_BG) >= 4.5 && contrast(x, onColor(x)) >= 4.5
+  for (let i = 0; i < 30 && !ok(c); i++) {
+    c = c.map((x) => Math.round(x + (255 - x) * 0.08)) as [number, number, number]
+  }
+  return c
+}
+
+/** Letra para poner encima de un color: casi negra o blanca, la que más se lea */
+export function onColor(rgb: [number, number, number]): [number, number, number] {
+  const dark: [number, number, number] = [20, 10, 4]
+  return contrast(rgb, dark) >= contrast(rgb, [255, 255, 255]) ? dark : [255, 255, 255]
 }
 
 // Colores listos para elegir, por familias (todos se leen bien con texto blanco)

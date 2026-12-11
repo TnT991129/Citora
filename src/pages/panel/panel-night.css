@@ -9,8 +9,10 @@
   --pn-bg: #0b0908; --pn-side: #0f0c0a; --pn-card: #151110; --pn-card2: #1c1714; --pn-card3: #231c18;
   --pn-line: rgb(255 255 255 / 0.07); --pn-line2: rgb(255 255 255 / 0.12);
   --pn-ink: #f4efe9; --pn-mut: #a89f96; --pn-faint: #6f665e;
-  --pn-acc: #ff6b1a; --pn-accT: #ff9a5c; --pn-accSoft: rgb(255 107 26 / 0.13); --pn-onAcc: #140a04;
-  --brand-rgb: 255 107 26;
+  /* El color de cada negocio (el de su web, ver lib/brand.ts), aclarado para leerse sobre el fondo
+     oscuro; sin él, el naranja de Citora. El panel de administrador usa siempre el naranja (.pn-citora) */
+  --pn-acc: rgb(var(--brand-night-rgb, 255 107 26)); --pn-accT: color-mix(in srgb, rgb(var(--brand-night-rgb, 255 107 26)) 78%, #fff); --pn-accSoft: rgb(var(--brand-night-rgb, 255 107 26) / 0.13); --pn-onAcc: rgb(var(--brand-night-on, 20 10 4));
+  --brand-rgb: var(--brand-night-rgb, 255 107 26); --brand-ink-rgb: var(--brand-night-rgb, 255 107 26);
   background: var(--pn-bg) !important;
   color: var(--pn-ink);
 }
@@ -133,7 +135,7 @@ body.pn-body.lpx-night .ui-sheet { background-color: #17110e !important; }
 .pn-bl[aria-current='page'] { color: var(--pn-accT); }
 .pn-bl .pn-pill { display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 99px; transition: background .2s; }
 .pn-bl[aria-current='page'] .pn-pill { background: var(--pn-accSoft); }
-.pn-plus { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-top: -2px; border-radius: 15px; background: var(--pn-acc); color: var(--pn-onAcc); box-shadow: 0 8px 22px -8px rgb(255 107 26 / 0.7); }
+.pn-plus { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-top: -2px; border-radius: 15px; background: var(--pn-acc); color: var(--pn-onAcc); box-shadow: 0 8px 22px -8px rgb(var(--brand-night-rgb, 255 107 26) / 0.7); }
 .pn-sheet-bg { position: fixed; inset: 0; z-index: 85; background: rgb(0 0 0 / 0.6); display: flex; align-items: flex-end; }
 .pn-sheet { width: 100%; padding: 8px 10px 14px; border-radius: 18px 18px 0 0; background: var(--pn-card2); border-top: 1px solid var(--pn-line2); color: var(--pn-ink); }
 .pn-grab { width: 40px; height: 4px; margin: 4px auto 10px; border-radius: 99px; background: var(--pn-line2); }
@@ -149,14 +151,14 @@ body.pn-body.lpx-night .ui-sheet { background-color: #17110e !important; }
 .pn-rest { background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.05) 0 6px, transparent 6px 12px); border: 1px solid rgb(255 255 255 / 0.06); cursor: default; }
 .pn-appt { border: 1px solid transparent; border-left-width: 3px; transition: transform .12s, box-shadow .12s; color: var(--pn-ink); }
 .pn-appt:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.8); z-index: 5; }
-.pn-appt-ok { background: rgb(255 107 26 / 0.16); border-left-color: var(--pn-acc); }
-.pn-appt-pend { background: rgb(255 107 26 / 0.05); border: 1px dashed rgb(255 154 92 / 0.7); border-left: 3px dashed var(--pn-acc); }
+.pn-appt-ok { background: rgb(var(--brand-night-rgb, 255 107 26) / 0.16); border-left-color: var(--pn-acc); }
+.pn-appt-pend { background: rgb(var(--brand-night-rgb, 255 107 26) / 0.05); border: 1px dashed color-mix(in srgb, var(--pn-accT) 70%, transparent); border-left: 3px dashed var(--pn-acc); }
 .pn-appt-done { background: rgb(52 211 153 / 0.1); border-left-color: #34d399; color: #a7f3d0; }
 .pn-appt-miss { background: rgb(255 255 255 / 0.04); border-left-color: var(--pn-faint); color: var(--pn-mut); text-decoration: line-through; }
 .pn-appt-sel { outline: 2px solid var(--pn-accT); outline-offset: 1px; z-index: 6; }
-.pn-tag { background: rgb(255 107 26 / 0.2); color: var(--pn-accT); }
+.pn-tag { background: rgb(var(--brand-night-rgb, 255 107 26) / 0.2); color: var(--pn-accT); }
 .pn-key { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
-.pn-key-ok { background: rgb(255 107 26 / 0.5); }
+.pn-key-ok { background: rgb(var(--brand-night-rgb, 255 107 26) / 0.5); }
 .pn-key-pend { border: 1px dashed var(--pn-accT); }
 .pn-key-done { background: rgb(52 211 153 / 0.5); }
 
@@ -166,3 +168,20 @@ body.pn-body.lpx-night .ui-sheet { background-color: #17110e !important; }
 .pn-mk button:hover { color: var(--pn-ink); }
 .pn-mk button[aria-checked="true"] { background: var(--pn-card3); color: var(--pn-ink); }
 .pn-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--pn-acc); color: #140a04; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* ---- El color de cada negocio en su panel ----
+   night-theme.css pinta de naranja Citora lo que en las pantallas claras es del color de marca; en el
+   panel se usa el color del negocio (--brand-night-rgb, aclarado para el fondo oscuro, ver lib/brand.ts).
+   Va con más especificidad que night-theme.css, que se carga después. */
+.pn-citora { --brand-night-rgb: 255 107 26; --brand-night-on: 20 10 4; }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .bg-brand:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .bg-\[\#d9461f\]:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .bg-\[\#f0532e\]:not(.lpx-keep *) { background-color: rgb(var(--brand-night-rgb, 255 107 26)); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) :is(.bg-brand, .bg-\[\#d9461f\], .bg-\[\#f0532e\]).text-white:not([class*="!bg-"]):not(.lpx-keep *) { color: rgb(var(--brand-night-on, 20 10 4)); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .text-brand:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .text-\[\#f0532e\]:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .text-\[\#d9461f\]:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .lp-accent:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .text-citora-600:not(.lpx-keep *), :is(.pn-app.lpx-app, body.pn-body.lpx-night) .text-citora-700:not(.lpx-keep *) { color: color-mix(in srgb, rgb(var(--brand-night-rgb, 255 107 26)) 85%, #fff); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .bg-brand\/10:not(.lpx-keep *) { background-color: rgb(var(--brand-night-rgb, 255 107 26) / 0.16); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .bg-brand\/5:not(.lpx-keep *) { background-color: rgb(var(--brand-night-rgb, 255 107 26) / 0.08); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .border-slate-900:not(.lpx-keep *) { border-color: rgb(var(--brand-night-rgb, 255 107 26)); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .ring-slate-900:not(.lpx-keep *) { --tw-ring-color: rgb(var(--brand-night-rgb, 255 107 26)); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) .input:focus { border-color: rgb(var(--brand-night-rgb, 255 107 26)); box-shadow: 0 0 0 4px rgb(var(--brand-night-rgb, 255 107 26) / 0.18); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) :focus-visible { outline-color: color-mix(in srgb, rgb(var(--brand-night-rgb, 255 107 26)) 85%, #fff); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) ::selection { background: rgb(var(--brand-night-rgb, 255 107 26)); color: rgb(var(--brand-night-on, 20 10 4)); }
+:is(.pn-app.lpx-app, body.pn-body.lpx-night) input[type='range'] { accent-color: rgb(var(--brand-night-rgb, 255 107 26)); }
