@@ -159,3 +159,10 @@ body.pn-body.lpx-night .ui-sheet { background-color: #17110e !important; }
 .pn-key-ok { background: rgb(255 107 26 / 0.5); }
 .pn-key-pend { border: 1px dashed var(--pn-accT); }
 .pn-key-done { background: rgb(52 211 153 / 0.5); }
+
+/* ---- Panel de administrador: el cambio Cuba / Internacional y los contadores ---- */
+.pn-mk { gap: 3px; padding: 3px; border-radius: 10px; background: var(--pn-card); border: 1px solid var(--pn-line); }
+.pn-mk button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 11px; border-radius: 7px; color: var(--pn-mut); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pn-mk button:hover { color: var(--pn-ink); }
+.pn-mk button[aria-checked="true"] { background: var(--pn-card3); color: var(--pn-ink); }
+.pn-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--pn-acc); color: #140a04; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; }

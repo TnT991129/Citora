@@ -10,6 +10,7 @@ import { tzLabel } from '../../lib/timezones'
 import { publicUrl } from '../../lib/url'
 import { waLink } from '../../lib/whatsapp'
 import { Icon } from '../panel/Panel'
+import { useWide } from '../panel/Shell'
 import {
   ADMIN_TZ, agoShort, hasBusiness, inMarket, MARKETS, mergeRows, messageOptions, purgeAt, rowState, STEPS, stepsCount, stepsDone,
   stuckReason, trialLeft, trialUsed, type Activity, type AdminOwner, type AdminRow, type Market, type MessageKind, type OwnerWithBusiness,
@@ -34,14 +35,16 @@ const FILTERS: { key: BizFilter; label: string; test: (r: AdminRow) => boolean }
 /** Fecha en la que le toca pagar: fin del plan pagado o fin de la prueba */
 const dueDate = (o: AdminOwner) => (o.status === 'activo' ? o.paid_until : o.status === 'prueba' ? o.trial_ends_at : null)
 
-export function Businesses({ initialFilter = 'todos', market }: { initialFilter?: BizFilter; market: Market }) {
+export function Businesses({ initialFilter = 'todos', market, initialOpen = null }: { initialFilter?: BizFilter; market: Market; /** Abrir ya la ficha de este negocio (desde el buscador) */ initialOpen?: string | null }) {
   const [rows, setRows] = useState<AdminRow[] | null>(null)
   const [prices, setPrices] = useState<Prices>({ basico: 1500, plus: 1500, ultra: 1500 })
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<BizFilter>(initialFilter)
   const [sort, setSort] = useState<Sort>('recientes')
   const [q, setQ] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(initialOpen)
+  // En el ordenador la ficha va al lado de la tabla; en el móvil, a pantalla completa
+  const wide = useWide()
 
   const load = useCallback(async () => {
     const [o, a, p] = await Promise.all([
@@ -99,6 +102,8 @@ export function Businesses({ initialFilter = 'todos', market }: { initialFilter?
 
       {error && <Alert>{error}</Alert>}
 
+      <div className={wide && open ? 'grid grid-cols-[minmax(0,1fr)_420px] items-start gap-5' : ''}>
+      <div className="min-w-0">
       {shown.length === 0 ? (
         <div className="card py-10 text-center text-slate-500">No hay negocios con ese filtro.</div>
       ) : (
@@ -134,15 +139,15 @@ export function Businesses({ initialFilter = 'todos', market }: { initialFilter?
           {/* Ordenador: tabla con columnas de ancho fijo (todas las filas miden lo mismo) */}
           <div className="card hidden overflow-hidden p-0 sm:p-0 md:block">
             <table className="w-full table-fixed text-left text-sm">
-              <colgroup><col /><col className="w-[150px]" /><col className="w-[156px]" /><col className="w-[128px]" /></colgroup>
+              <colgroup><col /><col className="w-[150px]" />{!(wide && open) && <col className="w-[156px]" />}<col className="w-[110px]" /></colgroup>
               <thead className="border-b border-slate-100">
-                <tr><th className={th}>Negocio</th><th className={th}>Estado</th><th className={th}>Primeros pasos</th><th className={`${th} text-right`}>Reservas 30 d</th></tr>
+                <tr><th className={th}>Negocio</th><th className={th}>Estado</th>{!(wide && open) && <th className={th}>Primeros pasos</th>}<th className={`${th} text-right`}>Reservas 30 d</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {shown.map((r) => {
                   const stuck = stuckReason(r)
                   return (
-                    <tr key={r.user_id} onClick={() => setOpenId(r.user_id)} className="cursor-pointer align-middle transition hover:bg-slate-50">
+                    <tr key={r.user_id} onClick={() => setOpenId(r.user_id)} aria-selected={openId === r.user_id} className={`cursor-pointer align-middle transition hover:bg-slate-50 ${openId === r.user_id ? 'bg-slate-100 shadow-[inset_3px_0_0_#ff6b1a]' : ''}`}>
                       <td className="px-4 py-3">
                         <span className="flex items-center gap-3">
                           <BizAvatar owner={r} />
@@ -155,7 +160,7 @@ export function Businesses({ initialFilter = 'todos', market }: { initialFilter?
                         </span>
                       </td>
                       <td className="px-4 py-3"><StateCell owner={r} /></td>
-                      <td className="px-4 py-3"><StepsBar done={r.act ? stepsCount(r.act) : null} /></td>
+                      {!(wide && open) && <td className="px-4 py-3"><StepsBar done={r.act ? stepsCount(r.act) : null} /></td>}
                       <td className="px-4 py-3 text-right text-[15px] font-bold tabular-nums">{r.act?.bookings_30d ?? '—'}</td>
                     </tr>
                   )
@@ -166,13 +171,17 @@ export function Businesses({ initialFilter = 'todos', market }: { initialFilter?
         </>
       )}
 
-      <BusinessDrawer row={open} owners={rows || []} prices={prices} onClose={() => setOpenId(null)} onChanged={load} />
+      </div>
+      {wide && open && <BusinessDrawer key={open.user_id} side row={open} owners={rows || []} prices={prices} onClose={() => setOpenId(null)} onChanged={load} />}
+      </div>
+
+      {!wide && <BusinessDrawer row={open} owners={rows || []} prices={prices} onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
   )
 }
 
 /** Ficha de un negocio: su estado, sus primeros pasos y lo que se puede hacer con él */
-function BusinessDrawer({ row, owners, prices, onClose, onChanged }: { row: AdminRow | null; owners: AdminRow[]; prices: Prices; onClose: () => void; onChanged: () => void }) {
+function BusinessDrawer({ row, owners, prices, onClose, onChanged, side = false }: { row: AdminRow | null; owners: AdminRow[]; prices: Prices; onClose: () => void; onChanged: () => void; side?: boolean }) {
   const [activating, setActivating] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [zoning, setZoning] = useState(false)
@@ -246,7 +255,7 @@ function BusinessDrawer({ row, owners, prices, onClose, onChanged }: { row: Admi
 
   return (
     <>
-      <Drawer open onClose={onClose} label={name}>
+      <Drawer open onClose={onClose} label={name} side={side} back="Negocios">
         <div className="flex items-center gap-3 pr-10">
           <BizAvatar owner={r} size="h-14 w-14 text-3xl" />
           <div className="min-w-0">
@@ -351,7 +360,7 @@ function BusinessDrawer({ row, owners, prices, onClose, onChanged }: { row: Admi
 
         <details className="group mt-6">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-slate-500 [&::-webkit-details-marker]:hidden">
-            <Icon name="chevron" className="h-4 w-4 transition group-open:rotate-90" /> Más acciones
+            <Icon name="chevron" className="h-4 w-4 transition group-open:rotate-90" /> Más opciones
           </summary>
           <div className="mt-2 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
             {biz && !r.comped && <MoreAction icon="gift" onClick={() => setConfirming('grant')}>Regalar para siempre (cortesía)</MoreAction>}

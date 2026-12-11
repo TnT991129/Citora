@@ -303,7 +303,7 @@ en el panel, Más → "Próximamente", cada una con un candado y sin poder abrir
   bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
   que cada negocio tenga configurado.
 
-## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — en marcha (partes 1 y 2 de 4 hechas)
+## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — ✅ publicado el 11 de diciembre de 2026
 
 **Avance (rama `claude/serene-pascal-fmxwb3`, sin publicar):**
 - [x] **Parte 1 · Estructura y navegación.** Barra de iconos con el número de citas por confirmar,
@@ -380,7 +380,16 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
 - Tienda de temas y Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
 - El tutorial paso a paso tendrá que señalar los sitios nuevos.
 
-## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — sin hacer
+## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — publicado
+
+- [x] Parte 1 · Barra de iconos, menú de cada sección que baja a su parte, buscador (negocios y
+  opciones, Ctrl K), Cuba / Internacional arriba con sus comprobantes, Mensajes (Encuestas y Avisos,
+  antes en Ajustes) y, en el móvil, barra abajo con «Más». Todas las pantallas, las de siempre.
+- [x] Parte 2 · Inicio con «Para hoy» a la derecha (comprobantes, pruebas que acaban, atascados y
+  vencidos, cada uno con su botón), las 4 cifras, cobrado por mes y embudo.
+- [x] Parte 3 · Negocios: tabla con la ficha al lado sin salir de ella; «Más opciones» plegado.
+- [x] Parte 4 · Comprobantes en tarjetas, Números con embudo, móvil (ficha a pantalla completa) y
+  repaso final.
 
 Elegido el 11 de diciembre de 2026, entre 3 propuestas. **Referencia visual:**
 `prototipo/panel-admin-c.html` (se navega entero, en ordenador y móvil, con Cuba e Internacional, y

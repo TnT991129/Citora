@@ -10,7 +10,6 @@ import { MONTHS, money } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { businessType } from '../../lib/templates'
 import type { PlanKey } from '../../lib/types'
-import { Icon } from '../panel/Panel'
 import { inMarket, int, MARKETS, trialFunnel, type Activity, type Market } from './adminData'
 import { Kpi, PageTitle, SectionTitle } from './adminUi'
 import type { RecentPayment } from './Payments'
@@ -94,7 +93,7 @@ export default function AdminStats({ market }: { market: Market }) {
       <PageTitle title={`Números · ${MARKETS[market].flag} ${MARKETS[market].label}`} sub={`Lo importante de Citora ${MARKETS[market].where}, de un vistazo.`} />
 
       {/* ----- Dinero ----- */}
-      <section>
+      <section id="dinero" className="scroll-mt-24">
         <SectionTitle title="Dinero" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Kpi label="Cobrado este mes" value={cup(revenue)} hint={vsLastMonth(revenue, prevRevenue) || `${thisMonth?.payments || 0} pagos`} />
@@ -114,9 +113,9 @@ export default function AdminStats({ market }: { market: Market }) {
         </div>
       </section>
 
-      {/* ----- Negocios ----- */}
-      <section>
-        <SectionTitle title="Negocios" />
+      {/* ----- Negocios y prueba ----- */}
+      <section id="crecimiento" className="scroll-mt-24 space-y-4">
+        <SectionTitle title="Negocios y prueba" />
         <div className="card space-y-5">
           <div>
             <div className="flex items-baseline justify-between gap-3">
@@ -151,16 +150,30 @@ export default function AdminStats({ market }: { market: Market }) {
           </div>
         </div>
         <TrialFunnel market={market} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Box title="Tipos de negocio">
+            {s.by_type.length === 0 ? <p className="text-slate-500">Aún no hay negocios.</p> : (
+              <RankBars barClass="bg-slate-800" items={s.by_type.map((x) => ({ label: `${businessType(x.type).emoji} ${businessType(x.type).name}`, value: x.count }))} />
+            )}
+          </Box>
+          <Box title="Negocios nuevos por mes">
+            <BarChart
+              height={170}
+              barClass="bg-citora-500"
+              bars={s.months.map((m) => ({ label: monthLabel(m.month), value: m.signups, tip: `${monthLabel(m.month, true)} · ${m.signups} ${m.signups === 1 ? 'negocio nuevo' : 'negocios nuevos'}` }))}
+            />
+          </Box>
+        </div>
       </section>
 
       {/* ----- Invitaciones ----- */}
-      <section>
+      <section id="invitaciones" className="scroll-mt-24">
         <SectionTitle title="Invitaciones" />
         <ReferralTree market={market} />
       </section>
 
       {/* ----- Reservas ----- */}
-      <section>
+      <section id="reservas" className="scroll-mt-24 space-y-4">
         <SectionTitle title="Reservas" />
         <div className="grid grid-cols-2 gap-3">
           <Kpi
@@ -170,36 +183,17 @@ export default function AdminStats({ market }: { market: Market }) {
           />
           <Kpi label="Negocios activos" value={String(t.active_30d)} hint="con reservas en 30 días" />
         </div>
+        <Box title="Los que más reservan" sub="Últimos 30 días">
+          {s.top_businesses.length === 0 ? <p className="text-slate-500">Aún no hay reservas este mes.</p> : (
+            <RankBars barClass="bg-citora-500" items={s.top_businesses.slice(0, 6).map((b) => ({ label: b.name, value: b.count }))} />
+          )}
+        </Box>
       </section>
 
-      {/* ----- Lo demás, plegado ----- */}
-      <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-slate-500 [&::-webkit-details-marker]:hidden">
-          <Icon name="chevron" className="h-4 w-4 transition group-open:rotate-90" /> Más detalles: tipos de negocio, los que más reservan y visitas
-        </summary>
-        <div className="mt-4 space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Box title="Los que más reservan" sub="Últimos 30 días">
-              {s.top_businesses.length === 0 ? <p className="text-slate-500">Aún no hay reservas este mes.</p> : (
-                <RankBars barClass="bg-citora-500" items={s.top_businesses.slice(0, 6).map((b) => ({ label: b.name, value: b.count }))} />
-              )}
-            </Box>
-            <Box title="Tipos de negocio">
-              {s.by_type.length === 0 ? <p className="text-slate-500">Aún no hay negocios.</p> : (
-                <RankBars barClass="bg-slate-800" items={s.by_type.map((x) => ({ label: `${businessType(x.type).emoji} ${businessType(x.type).name}`, value: x.count }))} />
-              )}
-            </Box>
-          </div>
-          <Box title="Negocios nuevos por mes">
-            <BarChart
-              height={170}
-              barClass="bg-citora-500"
-              bars={s.months.map((m) => ({ label: monthLabel(m.month), value: m.signups, tip: `${monthLabel(m.month, true)} · ${m.signups} ${m.signups === 1 ? 'negocio nuevo' : 'negocios nuevos'}` }))}
-            />
-          </Box>
-          <Traffic />
-        </div>
-      </details>
+      {/* ----- Visitas y tráfico ----- */}
+      <section id="trafico" className="scroll-mt-24">
+        <Traffic />
+      </section>
     </div>
   )
 }

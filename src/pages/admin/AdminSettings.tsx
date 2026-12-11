@@ -11,7 +11,6 @@ import { Icon } from '../panel/Panel'
 import { ADMIN_TZ, MARKETS, type Market } from './adminData'
 import { PageTitle, SettingsGroup } from './adminUi'
 import { TimezoneSelect } from './OwnerModals'
-import Surveys from './Surveys'
 
 interface Settings {
   card_number: string
@@ -87,7 +86,7 @@ export default function AdminSettings({ market }: { market: Market }) {
       <div className="mt-6 divide-y divide-slate-200">
         {market === 'cu' ? (
           <>
-            <SettingsGroup title="Dónde te pagan" desc="Lo ven los negocios de Cuba al pagar su mensualidad. Tú apruebas cada pago en Cobros.">
+            <SettingsGroup id="cobro" title="Dónde te pagan" desc="Lo ven los negocios de Cuba al pagar su mensualidad. Tú apruebas cada pago en Cobros.">
               <div className="card space-y-4">
                 <Field label="Número de tarjeta">
                   <input className="input font-mono tracking-wide" value={s.card_number} onChange={(e) => setS({ ...s, card_number: e.target.value })} placeholder="9200 0000 0000 0000" />
@@ -104,7 +103,7 @@ export default function AdminSettings({ market }: { market: Market }) {
               </div>
             </SettingsGroup>
 
-            <SettingsGroup title="Mensualidades en Cuba" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los negocios de Cuba al pagar y en la portada.">
+            <SettingsGroup id="precios" title="Mensualidades en Cuba" desc="Dos planes: Solo (todo menos el equipo) y Equipo (con varios profesionales). Lo ven los negocios de Cuba al pagar y en la portada.">
               <div className="card grid gap-4 sm:grid-cols-2">
                 <Field label="Citora Solo, al mes">
                   <SuffixInput value={s.price_basico} suffix="CUP" min={0} onChange={(v) => setS({ ...s, price_basico: v, price_plus: v })} />
@@ -117,7 +116,7 @@ export default function AdminSettings({ market }: { market: Market }) {
           </>
         ) : (
           <>
-            <SettingsGroup title="Cobro con PayPal" desc="Los negocios de fuera de Cuba (citora-app.com) pagan con PayPal o tarjeta y se activan solos, sin que tengas que aprobar nada.">
+            <SettingsGroup id="cobro" title="Cobro con PayPal" desc="Los negocios de fuera de Cuba (citora-app.com) pagan con PayPal o tarjeta y se activan solos, sin que tengas que aprobar nada.">
               <div className="card">
                 <Field
                   label="PayPal · Client ID"
@@ -142,7 +141,7 @@ export default function AdminSettings({ market }: { market: Market }) {
               </div>
             </SettingsGroup>
 
-            <SettingsGroup title="Mensualidades internacionales" desc="Tres planes: Básico (reservas, agenda, clientes y WhatsApp), Pro (todo menos el equipo, y su web sin la marca de Citora) y Equipo (con varios profesionales). Lo ven los negocios de fuera de Cuba al pagar y en la portada internacional.">
+            <SettingsGroup id="precios" title="Mensualidades internacionales" desc="Tres planes: Básico (reservas, agenda, clientes y WhatsApp), Pro (todo menos el equipo, y su web sin la marca de Citora) y Equipo (con varios profesionales). Lo ven los negocios de fuera de Cuba al pagar y en la portada internacional.">
               <div className="card grid gap-4 sm:grid-cols-3">
                 <Field label="Citora Básico, al mes">
                   <SuffixInput value={s.price_int_inicio ?? 7.99} suffix="USD" min={0} decimals onChange={(v) => setS({ ...s, price_int_inicio: v })} />
@@ -158,7 +157,7 @@ export default function AdminSettings({ market }: { market: Market }) {
           </>
         )}
 
-        <SettingsGroup title="Prueba y descuentos" desc="Cada versión tiene sus días de prueba gratis; los descuentos valen para las dos. La prueba gratis es con Equipo y solo cambia para los negocios que se crean después.">
+        <SettingsGroup id="prueba" title="Prueba y descuentos" desc="Cada versión tiene sus días de prueba gratis; los descuentos valen para las dos. La prueba gratis es con Equipo y solo cambia para los negocios que se crean después.">
           <div className="card grid gap-4 sm:grid-cols-2">
             <Field label="Prueba gratis · Cuba" hint="Para los negocios nuevos de Cuba.">
               <SuffixInput value={s.trial_days} suffix="días" min={0} max={60} onChange={(v) => setS({ ...s, trial_days: v })} />
@@ -192,7 +191,7 @@ export default function AdminSettings({ market }: { market: Market }) {
           </div>
         </SettingsGroup>
 
-        <SettingsGroup title="Contacto" desc="Aquí te mandan las capturas de los pagos y te escriben los dueños.">
+        <SettingsGroup id="contacto" title="Contacto" desc="Aquí te mandan las capturas de los pagos y te escriben los dueños.">
           <div className="card space-y-4">
             <Field label="Tu WhatsApp" hint="Con código de país, solo números.">
               <input className="input" inputMode="tel" value={s.admin_whatsapp} onChange={(e) => setS({ ...s, admin_whatsapp: e.target.value.replace(/[^\d]/g, '') })} placeholder="5355555555" />
@@ -208,7 +207,7 @@ export default function AdminSettings({ market }: { market: Market }) {
         </SettingsGroup>
 
         {market === 'cu' && (
-          <SettingsGroup title="Negocios nuevos" desc="La hora con la que empiezan los de Cuba al crear su app (los de fuera usan la de su móvil). La de cada negocio se cambia en su ficha.">
+          <SettingsGroup id="nuevos" title="Negocios nuevos" desc="La hora con la que empiezan los de Cuba al crear su app (los de fuera usan la de su móvil). La de cada negocio se cambia en su ficha.">
             <div className="card">
               <Field label="Zona horaria">
                 <TimezoneSelect value={s.default_timezone || ADMIN_TZ} onChange={(tz) => setS({ ...s, default_timezone: tz })} />
@@ -217,15 +216,7 @@ export default function AdminSettings({ market }: { market: Market }) {
           </SettingsGroup>
         )}
 
-        <SettingsGroup title="Avisos en este dispositivo" desc="Te llega una notificación cuando un negocio nuevo se registra.">
-          <AdminPushSection />
-        </SettingsGroup>
-
-        <SettingsGroup title="Encuestas" desc="Preguntas cortas que ven los dueños en su panel. Se guardan solas, aparte del botón de arriba.">
-          <Surveys />
-        </SettingsGroup>
-
-        <SettingsGroup title="Técnico" desc="Las funciones de avisos y de revisar fotos. Rara vez hace falta tocarlo.">
+        <SettingsGroup id="tecnico" title="Técnico" desc="Las funciones de avisos y de revisar fotos. Rara vez hace falta tocarlo.">
           <details className="group card">
             <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
               <Icon name="chevron" className="h-4 w-4 text-slate-400 transition group-open:rotate-90" />
@@ -257,7 +248,7 @@ export default function AdminSettings({ market }: { market: Market }) {
   )
 }
 
-function AdminPushSection() {
+export function AdminPushSection() {
   const [on, setOn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
 
