@@ -47,6 +47,7 @@ import Waitlist from './Waitlist'
 import Today from './Today'
 import DeskAgenda from './DeskAgenda'
 import { WaBusinessCatcher } from './WaBusiness'
+import { Announcement, shouldShowAnnouncement } from './Announcement'
 import { GuidedTour, isMobileScreen, tourSteps, DEMO_PENDING_NAME } from './tutorial'
 import { LANG, LOCALE, t } from '../../lib/i18n'
 import { cachePut, cacheUse, isNetworkError, useOffline } from '../../lib/offline'
@@ -217,6 +218,12 @@ export default function Panel() {
     if (business) stopTracking()
   }, [business])
 
+  // Aviso de Citora a todos los dueños (ver Announcement.tsx): antes que las novedades
+  const [announce, setAnnounce] = useState(false)
+  useEffect(() => {
+    if (business && shouldShowAnnouncement(business.created_at)) setAnnounce(true)
+  }, [business])
+
   const closeNews = useCallback(() => {
     save(NEWS_KEY, APP_VERSION)
     setNewsOpen(false)
@@ -343,9 +350,10 @@ export default function Panel() {
       {!blocked && tourIndex !== null && (
         <GuidedTour steps={steps} index={tourIndex} onNext={nextTutorial} onPrev={prevTutorial} onExit={exitTutorial} onFinish={finishTutorial} />
       )}
-      {!blocked && <WhatsNew open={newsOpen && tourIndex === null} onClose={closeNews} />}
+      <Announcement open={announce && tourIndex === null} onClose={() => setAnnounce(false)} />
+      {!blocked && <WhatsNew open={newsOpen && !announce && tourIndex === null} onClose={closeNews} />}
       <WaBusinessCatcher />
-      {!blocked && business && status && !newsOpen && tourIndex === null && (
+      {!blocked && business && status && !newsOpen && !announce && tourIndex === null && (
         <TrialEnding status={status} tz={business.timezone} onPlan={() => navigate(link('plan'))} />
       )}
     </PanelContext.Provider>
