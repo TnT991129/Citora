@@ -360,7 +360,7 @@ export const EN: Record<string, string> = {
   "Cómo se ve tu web para tus clientes. El color, el logo y la descripción están en": "How your site looks to your clients. The color, logo and description are in",
   "Ajustes": "Settings",
   "Colores": "Colors",
-  "El color principal se usa en botones, portada y detalles de tu web.": "The main color is used on buttons, the cover and details of your site.",
+  "El color principal se usa en botones, portada y detalles de tu web, y también en tu panel.": "The main color is used on buttons, the cover and details of your site, and also in your panel.",
   "Portada": "Cover",
   "Una foto de tu local o de tu trabajo, en horizontal. Se oscurece un poco para que el nombre se lea bien.": "A landscape photo of your place or your work. It's darkened a little so the name is easy to read.",
   "Cambiar foto": "Change photo",

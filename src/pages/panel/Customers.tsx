@@ -156,7 +156,7 @@ export default function Customers() {
             <button
               onClick={() => setOpen(c)}
               aria-current={wide && shown?.phone === c.phone ? 'true' : undefined}
-              className={`card flex w-full items-center justify-between gap-3 text-left hover:ring-slate-300 aria-[current]:!border-[#ff6b1a] ${inactive && c.phone.length >= 8 ? 'pb-14 sm:pb-4 sm:pr-36' : ''}`}
+              className={`card flex w-full items-center justify-between gap-3 text-left hover:ring-slate-300 aria-[current]:!border-brand ${inactive && c.phone.length >= 8 ? 'pb-14 sm:pb-4 sm:pr-36' : ''}`}
             >
               <div className="min-w-0">
                 <p className="truncate font-semibold">
