@@ -542,7 +542,7 @@
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
 }
 .lpx-notif {
-  background: rgb(26 19 15 / 0.82);
+  background: rgb(26 19 15 / 0.95);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 0 0 1px rgb(255 138 61 / 0.55), 0 0 22px -4px rgb(255 107 26 / 0.45), 0 18px 40px -16px rgb(0 0 0 / 0.9);

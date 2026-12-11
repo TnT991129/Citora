@@ -271,7 +271,7 @@ function Hero({ trial, from }: { trial: number; from: number }) {
 
       <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center text-center">
         {/* El nombre, enorme y detrás; el móvil delante, con la agenda de mañana llenándose */}
-        <div className="relative flex w-full justify-center">
+        <div className="relative order-2 mt-10 flex w-full justify-center sm:order-none sm:mt-0">
           <span aria-hidden className="lpx-giant pointer-events-none absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 select-none">Citora</span>
           <div className="relative -mb-[127px] origin-top scale-[0.76] sm:-mb-[176px] sm:scale-[0.685]" aria-hidden>
             <div className="lpx-device">
@@ -296,7 +296,9 @@ function Hero({ trial, from }: { trial: number; from: number }) {
           )}
         </div>
 
-        <h1 id="portada-titulo" className="lp-h mt-8 max-w-4xl text-[2.5rem] leading-[1.04] text-[#f7f2ec] sm:text-6xl">
+        {/* En el móvil, la frase y el botón van arriba, en la primera pantalla; el móvil de la agenda, debajo */}
+        <div className="order-1 flex flex-col items-center sm:order-none">
+        <h1 id="portada-titulo" className="lp-h mt-2 max-w-4xl sm:mt-8 text-[2.5rem] leading-[1.04] text-[#f7f2ec] sm:text-6xl">
           {tx('Llena tu agenda sin contestar un solo mensaje')}
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#a8a29e] sm:text-xl">
@@ -310,6 +312,7 @@ function Hero({ trial, from }: { trial: number; from: number }) {
         {showApk() && (
           <a href={APK_URL} download="Citora.apk" className="lpx-link mt-5 inline-flex min-h-11 items-center text-sm font-semibold">{tx('Descargar la app para Android')}</a>
         )}
+        </div>
       </div>
 
       <div className="relative z-10 mx-auto mt-12 flex max-w-6xl justify-between gap-6 text-left lg:absolute lg:inset-x-8 lg:bottom-10 lg:mt-0 lg:max-w-none">

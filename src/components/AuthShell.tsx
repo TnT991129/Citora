@@ -27,7 +27,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
             <br />
             <span className="text-[#ff7a2a]">{t('se llena sola.')}</span>
           </p>
-          <ul className="mt-9 space-y-3.5 text-slate-300">
+          <ul className="mt-9 space-y-3.5 text-[#d6d3d1]">
             {POINTS.map((p, i) => (
               <li key={p} className="lp-fade-in flex items-center gap-3" style={{ ['--i' as string]: i }}>
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ff6b1a] text-[#140a04]">

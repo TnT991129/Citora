@@ -784,7 +784,7 @@ function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: s
   const focus = (on: boolean) => `rounded-2xl transition duration-500 ${on ? 'shadow-[0_0_0_2px_#f0532e,0_0_0_6px_rgb(240_83_46/0.15)]' : ''}`
   return (
     <div style={brandVars(draft.color)}>
-      <p className="mb-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600">
+      <p className="mb-4 flex items-center justify-center gap-2 text-sm font-semibold text-[#b8b2ac]">
         <span className="relative flex h-2 w-2" aria-hidden>
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
           <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
@@ -832,7 +832,7 @@ function LivePreview({ draft, slots, main, step, url }: { draft: Draft; slots: s
           </div>
         </div>
       </div>
-      <p className="mx-auto mt-4 max-w-[19rem] text-center text-xs text-slate-500">{tx('Así verán tus clientes tu app. Todo se puede cambiar después desde tu panel.')}</p>
+      <p className="mx-auto mt-4 max-w-[19rem] text-center text-xs text-[#a8a29e]">{tx('Así verán tus clientes tu app. Todo se puede cambiar después desde tu panel.')}</p>
     </div>
   )
 }

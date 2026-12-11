@@ -28,6 +28,8 @@
 :is(.lpx-app, .lpx-night) .text-\[\#f0532e\]:not(.lpx-keep *), :is(.lpx-app, .lpx-night) .text-\[\#d9461f\]:not(.lpx-keep *), :is(.lpx-app, .lpx-night) .lp-accent:not(.lpx-keep *), :is(.lpx-app, .lpx-night) .lp-gradient-text:not(.lpx-keep *), :is(.lpx-app, .lpx-night) .text-citora-600:not(.lpx-keep *), :is(.lpx-app, .lpx-night) .text-citora-700:not(.lpx-keep *) { color: #ff7a2a; }
 :is(.lpx-app, .lpx-night) .text-brand:not(.lpx-keep *) { color: #ff8a3d; }
 :is(.lpx-app, .lpx-night) .bg-brand:not(.lpx-keep *) { background-color: #ff6b1a; }
+/* Sobre este naranja la letra blanca no se lee bien (2,8:1); la oscura sí (7:1), como en el botón de la portada */
+:is(.lpx-app, .lpx-night) :is(.bg-brand, .bg-\[\#d9461f\], .bg-\[\#f0532e\]).text-white:not([class*="!bg-"]):not(.lpx-keep *) { color: #140a04; }
 :is(.lpx-app, .lpx-night) .bg-brand\/10:not(.lpx-keep *) { background-color: rgb(255 107 26 / 0.16); }
 :is(.lpx-app, .lpx-night) .bg-brand\/5:not(.lpx-keep *) { background-color: rgb(255 107 26 / 0.08); }
 :is(.lpx-app, .lpx-night) .border-slate-100:not(.lpx-keep *), :is(.lpx-app, .lpx-night) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(255 255 255 / 0.06); }
