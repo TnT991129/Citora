@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react'
 import { LOCALE, t as tx } from '../../lib/i18n'
 import { createNight, type Night } from './night'
+import { canRun3D, whenIdle } from './late3d'
 
 type Variant = 'hero' | 'page'
 
@@ -32,8 +33,10 @@ export default function Scene3D({ variant = 'hero', booked = [], calm = false, c
     if (!el) return
     let disposed = false
     let cleanup = () => {}
+    // Teléfonos sencillos o con datos lentos: sin escena (ni se descarga three.js)
+    if (!canRun3D()) return
 
-    Promise.all([import('three'), import('three/examples/jsm/geometries/RoundedBoxGeometry.js')]).then(([THREE, { RoundedBoxGeometry }]) => {
+    const cancelIdle = whenIdle(() => Promise.all([import('three'), import('three/examples/jsm/geometries/RoundedBoxGeometry.js')]).then(([THREE, { RoundedBoxGeometry }]) => {
       if (disposed) return
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       let renderer: InstanceType<typeof THREE.WebGLRenderer>
@@ -361,10 +364,11 @@ export default function Scene3D({ variant = 'hero', booked = [], calm = false, c
         renderer.dispose()
         renderer.domElement.remove()
       }
-    })
+    }))
 
     return () => {
       disposed = true
+      cancelIdle()
       cleanup()
     }
   }, [variant, calm])
