@@ -235,6 +235,12 @@ ${t.sections.map((x) => `<h2>${esc(x.h2)}</h2><p>${esc(fillTrial(x.p))}</p>`).jo
 
 // Enlaces de antes a /int/: abren la internacional (canónica: la raíz). 404.html: el HTML de siempre, sin resumen.
 page({ path: '/int/', title: 'Citora · La app de reservas de tu negocio', description: DESC.int, noindex: true })
+// Direcciones escritas a mano: la app las lleva a Entrar o a Crear (ver ALIASES en src/lib/start.ts).
+// Con su página aquí, el servidor responde bien en vez de con un 404
+for (const base of ['/', '/cu/']) {
+  page({ path: `${base}login/`, title: 'Entrar · Citora', description: 'Entra al panel de tu negocio en Citora.', noindex: true })
+  page({ path: `${base}registro/`, title: 'Crear mi app · Citora', description: 'Crea gratis la app de reservas de tu negocio.', noindex: true })
+}
 writeFileSync(join(DIST, '404.html'), template)
 
 /* ---------- robots.txt, sitemap.xml y llms.txt ---------- */

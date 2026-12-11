@@ -21,6 +21,17 @@ describe('qué versión abrir según la dirección', () => {
     expect(startRoute(at('/int/barberia-leo/client/reservar'), '/')).toEqual({ go: '/barberia-leo/client/reservar' })
   })
 
+  it('/login y /registro, escritos a mano, llevan a Entrar y a Crear', () => {
+    expect(startRoute(at('/login'), '/')).toEqual({ go: '/entrar' })
+    expect(startRoute(at('/login/'), '/')).toEqual({ go: '/entrar/' })
+    expect(startRoute(at('/registro?r=ABC-1234'), '/')).toEqual({ go: '/crear?r=ABC-1234' })
+    expect(startRoute(at('/cu/login'), '/')).toEqual({ go: '/cu/entrar' })
+    expect(startRoute(at('/citora/login'), '/citora/')).toEqual({ go: '/citora/entrar' })
+    // Nada más cambia: un negocio cuyo nombre empieza igual sigue siendo un negocio
+    expect(startRoute(at('/loginsa/client'), '/')).toEqual({ slug: 'loginsa' })
+    expect(startRoute(at('/constructor'), '/')).toEqual({ slug: 'constructor' })
+  })
+
   it('los enlaces de negocio en la raíz se abren ahí, mirando antes su versión', () => {
     expect(startRoute(at('/barberia-leo/panel-admin'), '/')).toEqual({ slug: 'barberia-leo' })
     expect(startRoute(at('/?c=Barberia-Leo&v=reservar'), '/')).toEqual({ slug: 'barberia-leo' })
