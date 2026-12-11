@@ -105,6 +105,12 @@ update public.platform_settings
    set price_ultra = 3000, price_plus = price_basico, plans_v2 = true
  where id = 1 and not plans_v2;
 
+-- Días de prueba gratis de la versión internacional, aparte de los de Cuba (trial_days). Vacío: los
+-- mismos que Cuba (así, al añadir la columna, ningún negocio nuevo cambia de prueba hasta que el
+-- administrador ponga un número). Solo cuenta para los negocios que se crean después.
+alter table public.platform_settings add column if not exists trial_days_int int
+  check (trial_days_int is null or trial_days_int between 0 and 60);
+
 -- Negocios (cada dueño tiene un negocio en la Fase 1)
 create table if not exists public.businesses (
   id uuid primary key default gen_random_uuid(),
@@ -2096,6 +2102,7 @@ create or replace function public.get_public_prices()
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'basico', price_basico, 'plus', price_plus, 'ultra', price_ultra, 'trial_days', trial_days,
+    'trial_days_int', coalesce(trial_days_int, trial_days),
     'discount_3m', discount_3m, 'discount_6m', discount_6m,
     'int_inicio', price_int_inicio, 'int_basico', price_int_basico, 'int_ultra', price_int_ultra,
     'fx', public._fx_recent())
@@ -3582,7 +3589,9 @@ begin
   if not check_slug_available(p_slug) then raise exception 'ENLACE_NO_DISPONIBLE'; end if;
   if coalesce(p_market, 'cu') not in ('cu', 'int') then raise exception 'MERCADO_INVALIDO'; end if;
 
-  select trial_days, default_timezone into v_trial, v_tz from platform_settings where id = 1;
+  -- Cada versión con sus días de prueba (la internacional, los de Cuba si no tiene propios)
+  select case when p_market = 'int' then coalesce(trial_days_int, trial_days) else trial_days end, default_timezone
+    into v_trial, v_tz from platform_settings where id = 1;
   -- Una zona mal escrita en los ajustes no debe impedir que alguien cree su app
   if v_tz is null or not _is_valid_timezone(v_tz) then v_tz := 'Etc/GMT+4'; end if;
   -- Fuera de Cuba, la hora del móvil de quien la crea (si es una zona válida)

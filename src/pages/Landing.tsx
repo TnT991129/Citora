@@ -8,7 +8,7 @@ import { track } from '../lib/analytics'
 import { setBrandColor } from '../lib/brand'
 import { money } from '../lib/format'
 import { approx, visitorCurrency } from '../lib/fx'
-import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS } from '../lib/plans'
+import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS, trialDaysOf } from '../lib/plans'
 import { supabase } from '../lib/supabase'
 import { IS_INT, MARKET } from '../lib/market'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
@@ -109,7 +109,7 @@ export default function Landing() {
     return () => io.disconnect()
   }, [])
 
-  const trial = prices.trial_days ?? 5
+  const trial = trialDaysOf(prices) ?? 5
   const price = IS_INT ? prices.int_basico ?? 12.99 : prices.basico
   // Las cifras solo se enseñan cuando dicen algo (y siempre las reales)
   const showStats = !!stats && stats.businesses >= 10 && stats.bookings >= 100

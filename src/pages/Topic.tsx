@@ -10,6 +10,8 @@ import { setBrandColor } from '../lib/brand'
 import { track } from '../lib/analytics'
 import { supabase } from '../lib/supabase'
 import { SITE_BASE } from '../lib/market'
+import { trialDaysOf } from '../lib/plans'
+import type { Prices } from '../lib/types'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
 import { waLink } from '../lib/whatsapp'
 import { ThemeToggle } from '../components/ThemeToggle'
@@ -59,8 +61,8 @@ export default function TopicPage() {
     document.documentElement.lang = 'es'
     track('visita', { page: `app/${topic.slug}` })
     supabase.rpc('get_public_prices').then(({ data }) => {
-      const d = data as { trial_days?: number } | null
-      if (d?.trial_days) setTrial(d.trial_days)
+      const days = trialDaysOf(data as Prices | null)
+      if (days) setTrial(days)
     })
   }, [topic])
 
