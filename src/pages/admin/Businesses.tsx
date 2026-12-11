@@ -34,14 +34,14 @@ const FILTERS: { key: BizFilter; label: string; test: (r: AdminRow) => boolean }
 /** Fecha en la que le toca pagar: fin del plan pagado o fin de la prueba */
 const dueDate = (o: AdminOwner) => (o.status === 'activo' ? o.paid_until : o.status === 'prueba' ? o.trial_ends_at : null)
 
-export function Businesses({ initialFilter = 'todos', market }: { initialFilter?: BizFilter; market: Market }) {
+export function Businesses({ initialFilter = 'todos', market, initialOpen = null }: { initialFilter?: BizFilter; market: Market; /** Abrir ya la ficha de este negocio (desde el buscador) */ initialOpen?: string | null }) {
   const [rows, setRows] = useState<AdminRow[] | null>(null)
   const [prices, setPrices] = useState<Prices>({ basico: 1500, plus: 1500, ultra: 1500 })
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<BizFilter>(initialFilter)
   const [sort, setSort] = useState<Sort>('recientes')
   const [q, setQ] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(initialOpen)
 
   const load = useCallback(async () => {
     const [o, a, p] = await Promise.all([

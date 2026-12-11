@@ -145,9 +145,9 @@ export function Drawer({ open, onClose, label, children }: { open: boolean; onCl
 }
 
 /** Grupo de ajustes: en el ordenador, qué es a la izquierda y sus campos a la derecha */
-export function SettingsGroup({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
+export function SettingsGroup({ id, title, desc, children }: { id?: string; title: string; desc: string; children: ReactNode }) {
   return (
-    <section className="grid gap-3 py-6 first:pt-0 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
+    <section id={id} className="scroll-mt-24 grid gap-3 py-6 first:pt-0 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
       <div>
         <h2 className="font-bold">{title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-slate-500">{desc}</p>

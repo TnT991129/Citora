@@ -53,7 +53,7 @@ const months = (n: number) => `${n} ${n === 1 ? 'mes' : 'meses'}`
 /** Versión de un comprobante: la de su negocio (o, si ya no existe, la de su moneda) */
 const claimMarket = (c: AdminClaim): Market => c.businesses?.market || (c.currency === 'USD' ? 'int' : 'cu')
 
-export function Payments({ onChanged, market }: { onChanged: () => void; market: Market }) {
+export function Payments({ onChanged, market, pickNow = 0 }: { onChanged: () => void; market: Market; /** Cambia para abrir «Registrar pago a mano» (desde el menú) */ pickNow?: number }) {
   const [claims, setClaims] = useState<AdminClaim[] | null>(null)
   const [payments, setPayments] = useState<RecentPayment[]>([])
   const [owners, setOwners] = useState<AdminOwner[]>([])
@@ -63,6 +63,9 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
   const [busy, setBusy] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState<AdminClaim | null>(null)
   const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    if (pickNow) setPicking(true)
+  }, [pickNow])
   const [manual, setManual] = useState<OwnerWithBusiness | null>(null)
   const [editing, setEditing] = useState<RecentPayment | null>(null)
 
@@ -132,7 +135,7 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
       />
       {error && <Alert>{error}</Alert>}
 
-      <section>
+      <section id="comprobantes" className="scroll-mt-24">
         <SectionTitle title={`Por revisar · ${pending.length}`} />
         {pending.length === 0 ? (
           <div className="card flex items-center gap-3 text-emerald-800">
@@ -182,7 +185,7 @@ export function Payments({ onChanged, market }: { onChanged: () => void; market:
         )}
       </section>
 
-      <section>
+      <section id="pagos" className="scroll-mt-24">
         <SectionTitle title="Pagos registrados" right={payments.length > 0 ? <span className="text-xs text-slate-400">Toca uno para corregirlo o borrarlo</span> : undefined} />
         <div className="card overflow-hidden p-0 sm:p-0">
           <div className="grid grid-cols-[64px_minmax(0,1fr)_auto] border-b border-slate-100 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-400 md:grid-cols-[80px_minmax(0,1fr)_96px_128px]">
