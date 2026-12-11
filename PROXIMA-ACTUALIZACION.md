@@ -385,10 +385,10 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
 - [x] Parte 1 · Barra de iconos, menú de cada sección que baja a su parte, buscador (negocios y
   opciones, Ctrl K), Cuba / Internacional arriba con sus comprobantes, Mensajes (Encuestas y Avisos,
   antes en Ajustes) y, en el móvil, barra abajo con «Más». Todas las pantallas, las de siempre.
-- [ ] Parte 2 · Inicio con «Para hoy» a la derecha (comprobantes, pruebas que acaban, atascados y
+- [x] Parte 2 · Inicio con «Para hoy» a la derecha (comprobantes, pruebas que acaban, atascados y
   vencidos, cada uno con su botón), las 4 cifras, cobrado por mes y embudo.
 - [x] Parte 3 · Negocios: tabla con la ficha al lado sin salir de ella; «Más opciones» plegado.
-- [ ] Parte 4 · Comprobantes en tarjetas, Números con embudo, móvil (ficha a pantalla completa) y
+- [x] Parte 4 · Comprobantes en tarjetas, Números con embudo, móvil (ficha a pantalla completa) y
   repaso final.
 
 Elegido el 11 de diciembre de 2026, entre 3 propuestas. **Referencia visual:**
