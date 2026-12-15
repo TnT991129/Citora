@@ -188,3 +188,27 @@ body.pn-body.lpx-night .ui-sheet { background-color: var(--pt-sheet, #17110e) !i
 :is(.pn-app.lpx-app, body.pn-body.lpx-night) :focus-visible { outline-color: color-mix(in srgb, rgb(var(--brand-night-rgb, 255 107 26)) 85%, #fff); }
 :is(.pn-app.lpx-app, body.pn-body.lpx-night) ::selection { background: rgb(var(--brand-night-rgb, 255 107 26)); color: rgb(var(--brand-night-on, 20 10 4)); }
 :is(.pn-app.lpx-app, body.pn-body.lpx-night) input[type='range'] { accent-color: rgb(var(--brand-night-rgb, 255 107 26)); }
+
+/* ---- Panel con fondo claro (el dueño lo elige en Ajustes) ----
+   Sin .lpx-app / .lpx-night: las pantallas de dentro llevan sus colores claros de siempre; aquí solo se
+   dan la vuelta las piezas del marco y se usa el color del negocio tal cual, sin aclarar. */
+.pn-app.pn-light {
+  --pn-line: rgb(15 23 42 / 0.09); --pn-line2: rgb(15 23 42 / 0.16);
+  --pn-ink: #0f172a; --pn-mut: #475569; --pn-faint: #94a3b8;
+  --brand-rgb: var(--brand-base-rgb, 240 83 46); --brand-ink-rgb: var(--brand-base-ink, 190 60 30);
+  --pn-acc: rgb(var(--brand-base-ink, 190 60 30)); --pn-accT: rgb(var(--brand-base-ink, 190 60 30));
+  --pn-accSoft: rgb(var(--brand-base-rgb, 240 83 46) / 0.13); --pn-onAcc: #fff;
+  color-scheme: light; scrollbar-color: rgb(15 23 42 / 0.25) transparent;
+}
+.pn-app.pn-light ::-webkit-scrollbar-thumb { background: rgb(15 23 42 / 0.2); background-clip: padding-box; }
+body.pn-body.pn-light-body { background: var(--pt-bg, #f1f5f9) !important; color: #0f172a; }
+.pn-light .pn-cmd:hover { border-color: rgb(15 23 42 / 0.3); }
+.pn-light .pn-btn:hover { filter: brightness(0.93); }
+.pn-light .pn-menu, .pn-light .pn-pal { box-shadow: 0 18px 40px rgb(15 23 42 / 0.18); }
+.pn-light .pn-col:hover { background: rgb(15 23 42 / 0.02); }
+.pn-light .pn-rest { background: repeating-linear-gradient(135deg, rgb(15 23 42 / 0.06) 0 6px, transparent 6px 12px); border-color: rgb(15 23 42 / 0.08); }
+.pn-light .pn-appt-done { color: #065f46; }
+.pn-light .pn-appt-miss { background: rgb(15 23 42 / 0.05); }
+.pn-light .pn-appt-ok { background: rgb(var(--brand-base-rgb, 240 83 46) / 0.14); }
+.pn-light .pn-appt-pend { background: rgb(var(--brand-base-rgb, 240 83 46) / 0.05); }
+.pn-light .pn-tag { background: rgb(var(--brand-base-rgb, 240 83 46) / 0.14); }

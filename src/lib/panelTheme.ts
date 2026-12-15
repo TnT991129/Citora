@@ -1,11 +1,12 @@
 import { load, remove, save } from './storage'
+import { applyTheme, currentTheme } from './theme'
 
 // Color de fondo del panel del dueño. Se guarda en este móvil u ordenador (como el idioma);
 // sin elección se queda el negro de siempre. El color de acento sigue siendo el del negocio.
 export interface PanelTheme {
   id: string
   name: string
-  /** Fondo principal (siempre oscuro: el resto del panel está pensado para letra clara) */
+  /** Fondo principal (oscuro o claro; el panel pone la letra que se lea sobre él) */
   bg: string
 }
 
@@ -20,6 +21,11 @@ export const PANEL_THEMES: PanelTheme[] = [
   { id: 'vino', name: 'Vino tinto', bg: '#2a0e1a' },
   { id: 'bosque', name: 'Bosque', bg: '#0a1e14' },
   { id: 'cafe', name: 'Café', bg: '#25170f' },
+  { id: 'claro', name: 'Claro', bg: '#f1f5f9' },
+  { id: 'crema', name: 'Crema', bg: '#faf3e6' },
+  { id: 'cielo', name: 'Cielo', bg: '#e6f0fb' },
+  { id: 'menta', name: 'Menta', bg: '#e8f5ed' },
+  { id: 'rosa', name: 'Rosa', bg: '#fbebef' },
 ]
 
 const KEY = 'citora:panel-fondo'
@@ -43,10 +49,18 @@ function luminance([r, g, b]: Rgb): number {
   return 0.2126 * R + 0.7152 * G + 0.0722 * B
 }
 
-/** Un color cualquiera llevado a un fondo oscuro: si es claro se oscurece hasta que el texto claro se lea bien */
+/** Fondo claro (letra oscura) u oscuro (letra clara) */
+export function isLightBg(hex: string): boolean {
+  const c = parseHex(hex)
+  return !!c && luminance(c) > 0.5
+}
+
+/** Un color cualquiera llevado a un fondo que se lea: los muy claros se quedan claros; los intermedios
+    se oscurecen hasta que la letra clara se lea bien */
 export function darkBackground(hex: string): string {
   let c = parseHex(hex)
   if (!c) return DEFAULT_PANEL_BG
+  if (luminance(c) > 0.5) return toHex(c)
   for (let i = 0; i < 40 && luminance(c) > 0.05; i++) c = mix(c, [0, 0, 0], 0.08)
   return toHex(c)
 }
@@ -63,22 +77,35 @@ export function applyPanelBg(hex: string): void {
   const bg = hex && parseHex(hex) && hex.toLowerCase() !== DEFAULT_PANEL_BG ? parseHex(darkBackground(hex)) : null
   if (!bg) {
     VARS.forEach((v) => root.removeProperty(v))
+    applyTheme(currentTheme())
     return
   }
+  const light = luminance(bg) > 0.5
   const W: Rgb = [255, 255, 255]
+  const K: Rgb = [0, 0, 0]
   const css = (c: Rgb, a?: number) => (a == null ? toHex(c) : `rgb(${c.map(Math.round).join(' ')} / ${a})`)
   root.setProperty('--pt-bg', css(bg))
-  root.setProperty('--pt-side', css(mix(bg, W, 0.025)))
-  root.setProperty('--pt-card', css(mix(bg, W, 0.05)))
-  root.setProperty('--pt-card2', css(mix(bg, W, 0.08)))
-  root.setProperty('--pt-card3', css(mix(bg, W, 0.115)))
-  root.setProperty('--pt-sheet', css(mix(bg, W, 0.06)))
+  root.setProperty('--pt-side', light ? '#ffffff' : css(mix(bg, W, 0.025)))
+  root.setProperty('--pt-card', light ? '#ffffff' : css(mix(bg, W, 0.05)))
+  root.setProperty('--pt-card2', light ? css(mix(bg, K, 0.04)) : css(mix(bg, W, 0.08)))
+  root.setProperty('--pt-card3', light ? css(mix(bg, K, 0.08)) : css(mix(bg, W, 0.115)))
+  root.setProperty('--pt-sheet', light ? '#ffffff' : css(mix(bg, W, 0.06)))
   root.setProperty('--pt-top', css(bg, 0.94))
   root.setProperty('--pt-bnav', css(bg, 0.96))
+  // Un panel claro se ve con los colores claros de la app: no con el modo oscuro de las otras pantallas
+  if (light) applyTheme('light')
+  else applyTheme(currentTheme())
 }
 
 export function setPanelBg(hex: string): void {
   if (!hex || hex.toLowerCase() === DEFAULT_PANEL_BG) remove(KEY)
   else save(KEY, hex.toLowerCase())
   applyPanelBg(savedPanelBg())
+  window.dispatchEvent(new Event('pn:fondo'))
+}
+
+/** ¿El fondo guardado es claro? */
+export function savedPanelLight(): boolean {
+  const v = savedPanelBg()
+  return !!v && isLightBg(darkBackground(v))
 }

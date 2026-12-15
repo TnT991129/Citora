@@ -226,7 +226,7 @@ function PanelColorSetting() {
               bg === p.bg ? 'ring-2 ring-brand' : 'ring-slate-300 hover:ring-slate-400'
             }`}
           >
-            <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-white/30" style={{ background: p.bg }} aria-hidden />
+            <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-slate-400/60" style={{ background: p.bg }} aria-hidden />
             {tx(p.name)}
           </button>
         ))}

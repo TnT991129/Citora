@@ -2520,4 +2520,9 @@ export const EN: Record<string, string> = {
   "Vino tinto": "Burgundy",
   "Bosque": "Forest",
   "Café": "Coffee",
+  "Claro": "Light",
+  "Crema": "Cream",
+  "Cielo": "Sky",
+  "Menta": "Mint",
+  "Rosa": "Pink",
 }
