@@ -16,6 +16,7 @@ import { Icon } from './Panel'
 import { LANG, setLang, t as tx, type Lang } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 import { hasModule } from '../../lib/plans'
+import { DEFAULT_PANEL_BG, PANEL_THEMES, darkBackground, savedPanelBg, setPanelBg } from '../../lib/panelTheme'
 
 export default function Settings() {
   const { business, reloadBusiness, slugChanged, link } = usePanel()
@@ -96,6 +97,7 @@ export default function Settings() {
       <h1 className="text-2xl font-extrabold">{tx('Ajustes')}</h1>
 
       <PushSection />
+      <PanelColorSetting />
       <InstallButton appName={tx('tu panel')} label={tx('Instalar el panel en este móvil')} block />
 
       <section className="card space-y-4">
@@ -197,6 +199,54 @@ export default function Settings() {
 
       <DeleteAccount />
     </div>
+  )
+}
+
+/** Color de fondo del panel (en este dispositivo): negro, azul noche, vino… o cualquier color oscuro */
+function PanelColorSetting() {
+  const [bg, setBg] = useState(() => savedPanelBg() || DEFAULT_PANEL_BG)
+  const pick = (hex: string) => {
+    setBg(hex)
+    setPanelBg(hex)
+  }
+  const preset = PANEL_THEMES.find((p) => p.bg === bg)
+  return (
+    <section className="card">
+      <h2 className="font-bold">{tx('Colores del panel')}</h2>
+      <p className="mt-1 text-sm text-slate-500">{tx('Elige el color de fondo de tu panel en este dispositivo. Los botones y acentos siguen el color de tu negocio.')}</p>
+      <div role="radiogroup" aria-label={tx('Colores del panel')} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {PANEL_THEMES.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={bg === p.bg}
+            onClick={() => pick(p.bg)}
+            className={`flex min-h-11 items-center gap-2 rounded-btn px-3 text-sm font-semibold ring-1 transition ${
+              bg === p.bg ? 'ring-2 ring-brand' : 'ring-slate-300 hover:ring-slate-400'
+            }`}
+          >
+            <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-slate-400/60" style={{ background: p.bg }} aria-hidden />
+            {tx(p.name)}
+          </button>
+        ))}
+      </div>
+      <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-slate-700">
+        <span
+          className={`relative h-8 w-8 shrink-0 overflow-hidden rounded-full ring-1 ring-slate-300 ${!preset ? 'ring-2 ring-brand' : ''}`}
+          style={{ background: preset ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : bg }}
+        >
+          <input
+            type="color"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            value={bg}
+            onChange={(e) => pick(darkBackground(e.target.value))}
+            aria-label={tx('Elegir cualquier color')}
+          />
+        </span>
+        {tx('Otro color')}
+      </label>
+    </section>
   )
 }
 

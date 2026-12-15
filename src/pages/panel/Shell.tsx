@@ -8,6 +8,7 @@ import { BusinessAvatar } from '../../components/ui'
 import { dayTitle, daysLeft, todayKey } from '../../lib/format'
 import { t, tn } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
+import { applyPanelBg, savedPanelBg, savedPanelLight } from '../../lib/panelTheme'
 import { supabase } from '../../lib/supabase'
 import type { CustomerSummary, MyStatus } from '../../lib/types'
 import { publicUrl } from '../../lib/url'
@@ -109,11 +110,27 @@ export function PanelShell({ blocked, banners, children }: { blocked: boolean; b
   // En la Agenda no: su «Día / Semana» ya está en la propia pantalla y así la agenda tiene más sitio
   const withSub = !blocked && !!section && section.items.length > 1 && section.id !== 'agenda'
 
+  // El color de fondo que eligió el dueño en Ajustes (en este dispositivo); al salir, se quita
+  const [light, setLight] = useState(savedPanelLight)
+  useEffect(() => {
+    applyPanelBg(savedPanelBg())
+    setLight(savedPanelLight())
+    const on = () => setLight(savedPanelLight())
+    window.addEventListener('pn:fondo', on)
+    return () => {
+      window.removeEventListener('pn:fondo', on)
+      applyPanelBg('')
+    }
+  }, [])
+
   // Modales y avisos que se abren en <body>: también en oscuro
   useEffect(() => {
-    document.body.classList.add('lpx-night', 'pn-body')
-    return () => document.body.classList.remove('lpx-night', 'pn-body')
-  }, [])
+    // Con fondo claro no hay paleta de noche: las pantallas usan sus colores claros de siempre
+    document.body.classList.add('pn-body')
+    document.body.classList.toggle('lpx-night', !light)
+    document.body.classList.toggle('pn-light-body', light)
+    return () => document.body.classList.remove('lpx-night', 'pn-body', 'pn-light-body')
+  }, [light])
 
   // Ctrl K / ⌘K abre el buscador (y la lupa de «Más», con el evento pn:buscar)
   useEffect(() => {
@@ -134,7 +151,7 @@ export function PanelShell({ blocked, banners, children }: { blocked: boolean; b
   }, [blocked])
 
   return (
-    <div className="pn-app lpx-app min-h-dvh">
+    <div className={`pn-app min-h-dvh ${light ? 'pn-light' : 'lpx-app'}`}>
       {!blocked && <Rail current={section} />}
       {withSub && <SubMenu section={section!} sub={sub} />}
 

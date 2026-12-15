@@ -10,6 +10,9 @@ export function setBrandColor(hex: string | null | undefined): void {
   // Para letra de color y botones con texto blanco: el mismo color, oscurecido lo justo para leerse bien
   document.documentElement.style.setProperty('--brand-ink-rgb', inkRgb(rgb.split(' ').map(Number) as [number, number, number]).join(' '))
   // Para el panel oscuro: el color aclarado lo justo para verse sobre el fondo, y la letra que va encima
+  // Para el panel con fondo claro: el color tal cual y su versión «tinta», sin aclarar
+  document.documentElement.style.setProperty('--brand-base-rgb', rgb)
+  document.documentElement.style.setProperty('--brand-base-ink', inkRgb(rgb.split(' ').map(Number) as [number, number, number]).join(' '))
   const night = nightRgb(rgb.split(' ').map(Number) as [number, number, number])
   document.documentElement.style.setProperty('--brand-night-rgb', night.join(' '))
   document.documentElement.style.setProperty('--brand-night-on', onColor(night).join(' '))
