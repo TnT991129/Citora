@@ -8,6 +8,7 @@ import { BusinessAvatar } from '../../components/ui'
 import { dayTitle, daysLeft, todayKey } from '../../lib/format'
 import { t, tn } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
+import { applyPanelBg, savedPanelBg } from '../../lib/panelTheme'
 import { supabase } from '../../lib/supabase'
 import type { CustomerSummary, MyStatus } from '../../lib/types'
 import { publicUrl } from '../../lib/url'
@@ -108,6 +109,12 @@ export function PanelShell({ blocked, banners, children }: { blocked: boolean; b
   const [palette, setPalette] = useState(false)
   // En la Agenda no: su «Día / Semana» ya está en la propia pantalla y así la agenda tiene más sitio
   const withSub = !blocked && !!section && section.items.length > 1 && section.id !== 'agenda'
+
+  // El color de fondo que eligió el dueño en Ajustes (en este dispositivo); al salir, se quita
+  useEffect(() => {
+    applyPanelBg(savedPanelBg())
+    return () => applyPanelBg('')
+  }, [])
 
   // Modales y avisos que se abren en <body>: también en oscuro
   useEffect(() => {
