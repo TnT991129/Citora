@@ -23,11 +23,16 @@ export function initPwa(): void {
     listeners.forEach((l) => l())
   })
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    window.addEventListener('load', () => {
+    // La app se carga de forma diferida (main.tsx): si la página ya terminó de cargar, el evento
+    // 'load' ya pasó y no vuelve a llegar, así que el service worker no se registraba nunca (y los
+    // avisos fallaban con «sin service worker»). Se registra al momento en ese caso.
+    const register = () => {
       navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE }).catch(() => {
         /* sin service worker la app sigue funcionando */
       })
-    })
+    }
+    if (document.readyState === 'complete') register()
+    else window.addEventListener('load', register)
   }
 }
 
