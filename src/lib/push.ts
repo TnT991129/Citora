@@ -41,15 +41,18 @@ async function readyRegistration(): Promise<ServiceWorkerRegistration | null> {
 
 async function getOrCreateSubscription(): Promise<PushSubscription | PushProblem> {
   try {
+    // El permiso se pide lo primero, sin esperar a nada antes: iOS solo muestra la pregunta si se
+    // pide en el mismo instante del toque; si antes hay un await, puede perderse y falla sin avisar.
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+    if (permission === 'denied') return 'denied'
+    if (permission !== 'granted') return 'dismissed'
     const reg = await readyRegistration()
     if (!reg) return 'error'
     const existing = await reg.pushManager.getSubscription()
     if (existing) return existing
-    const permission = await Notification.requestPermission()
-    if (permission === 'denied') return 'denied'
-    if (permission !== 'granted') return 'dismissed'
     return await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_KEY) as BufferSource })
-  } catch {
+  } catch (e) {
+    console.error('push: no se pudo suscribir', e)
     return Notification.permission === 'denied' ? 'denied' : 'error'
   }
 }
