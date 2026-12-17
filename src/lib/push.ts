@@ -39,6 +39,9 @@ async function readyRegistration(): Promise<ServiceWorkerRegistration | null> {
   ])
 }
 
+/** Detalle técnico del último fallo (para que quien lo sufre pueda decirlo) */
+let lastDetail = ''
+
 async function getOrCreateSubscription(): Promise<PushSubscription | PushProblem> {
   try {
     // El permiso se pide lo primero, sin esperar a nada antes: iOS solo muestra la pregunta si se
@@ -47,12 +50,16 @@ async function getOrCreateSubscription(): Promise<PushSubscription | PushProblem
     if (permission === 'denied') return 'denied'
     if (permission !== 'granted') return 'dismissed'
     const reg = await readyRegistration()
-    if (!reg) return 'error'
+    if (!reg) {
+      lastDetail = 'sin service worker'
+      return 'error'
+    }
     const existing = await reg.pushManager.getSubscription()
     if (existing) return existing
     return await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_KEY) as BufferSource })
   } catch (e) {
     console.error('push: no se pudo suscribir', e)
+    lastDetail = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 120) : String(e)
     return Notification.permission === 'denied' ? 'denied' : 'error'
   }
 }
@@ -67,7 +74,7 @@ export function pushProblemMessage(p: PushProblem): string {
   }
   if (p === 'dismissed') return t('No aceptaste el permiso. Vuelve a pulsar y, cuando el navegador pregunte, elige «Permitir».')
   if (p === 'server') return t('Tu móvil aceptó los avisos, pero no se pudieron guardar. Revisa tu conexión y vuelve a intentarlo.')
-  return t('No se pudieron activar en este navegador. Recarga la página y vuelve a intentarlo; si sigue igual, instala la app desde el menú del navegador («Añadir a pantalla de inicio») y actívalos desde ahí.')
+  return t('No se pudieron activar en este navegador. Recarga la página y vuelve a intentarlo; si sigue igual, instala la app desde el menú del navegador («Añadir a pantalla de inicio») y actívalos desde ahí.') + (lastDetail ? ` [${lastDetail}]` : '')
 }
 
 function subKeys(sub: PushSubscription): { endpoint: string; p256dh: string; auth: string } {
