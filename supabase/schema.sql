@@ -820,6 +820,56 @@ begin
 end;
 $$;
 
+-- Versión 1.7 --------------------------------------------------------------------------------------
+-- Texto propio del recordatorio de WhatsApp (vacío = el de Citora). Los huecos ({nombre}, {hora}…) los
+-- rellena el panel: ver src/lib/reminderText.ts
+alter table public.businesses add column if not exists reminder_text text check (char_length(reminder_text) <= 600);
+-- Tiempo de limpieza después de un servicio (ej. 10 min tras un tinte): nadie puede reservarlo. La cita
+-- guarda el mayor de los de sus servicios y block_ends_at lo incluye; ends_at, lo que ve el cliente, no cambia.
+alter table public.services add column if not exists cleanup_min int not null default 0 check (cleanup_min between 0 and 120);
+alter table public.appointments add column if not exists cleanup_min int not null default 0 check (cleanup_min between 0 and 120);
+-- Cumpleaños del cliente, sin el año ("MM-DD"): lo apunta el dueño en su ficha (ver _send_birthday_alerts)
+alter table public.customer_notes add column if not exists birthday text;
+alter table public.customer_notes drop constraint if exists customer_notes_birthday_check;
+alter table public.customer_notes add constraint customer_notes_birthday_check
+  check (birthday is null or birthday ~ '^((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))$');
+-- Comisión de cada profesional (% de lo que cobra): para saber cuánto pagarle (ver owner_staff_stats)
+alter table public.staff add column if not exists commission_pct numeric(5, 2) check (commission_pct between 0 and 100);
+
+-- Precio propio de un profesional en un servicio (plan Equipo). option_id vacío = el precio del servicio;
+-- si el servicio tiene opciones, una fila por opción. Sin fila: el precio normal (ver _chosen_services).
+-- Va aparte de staff_services porque esa se borra y se vuelve a llenar al repartir los servicios.
+create table if not exists public.staff_service_prices (
+  staff_id uuid not null references public.staff(id) on delete cascade,
+  service_id uuid not null references public.services(id) on delete cascade,
+  option_id text not null default '' check (char_length(option_id) <= 10),
+  price numeric(10, 2) not null check (price >= 0),
+  primary key (staff_id, service_id, option_id)
+);
+
+-- Citas fijas: la misma cita cada semana o cada 15 días. _extend_series va creando las citas de verdad
+-- con antelación; created_until es la última fecha ya creada (o saltada): cada una se intenta una sola
+-- vez, así que si el dueño cancela o borra una, no vuelve a salir.
+create table if not exists public.appointment_series (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  staff_id uuid references public.staff(id) on delete cascade,
+  customer_name text not null,
+  customer_phone text not null default '',
+  customer_note text,
+  service_ids uuid[] not null default '{}',
+  options jsonb,
+  every_days int not null check (every_days in (7, 14)),
+  start_day date not null,
+  local_time time not null,
+  created_until date,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists appointment_series_business_idx on public.appointment_series (business_id) where active;
+alter table public.appointments add column if not exists series_id uuid references public.appointment_series(id) on delete set null;
+create index if not exists appointments_series_idx on public.appointments (series_id) where series_id is not null;
+
 -- Suscripciones a notificaciones push (Web Push): una fila por dispositivo/navegador.
 -- kind = 'owner' (dueño del negocio, para citas nuevas/canceladas/cambiadas por el cliente) o
 -- 'customer' (cliente de una cita concreta, para avisos de esa cita y recordatorios).
@@ -1347,6 +1397,50 @@ begin
 end;
 $$;
 
+-- Clientes de un negocio que cumplen años un día (los del 29 de febrero, el 28 si el año no es bisiesto)
+create or replace function public._birthdays(p_business uuid, p_day date)
+returns table (phone text, name text) language sql stable security definer set search_path = public as $$
+  select n.phone, coalesce((select a.customer_name from appointments a
+                             where a.business_id = n.business_id and a.customer_phone = n.phone
+                             order by a.created_at desc limit 1), n.phone)
+    from customer_notes n
+   where n.business_id = p_business
+     and (n.birthday = to_char(p_day, 'MM-DD')
+          or (n.birthday = '02-29' and to_char(p_day, 'MM-DD') = '02-28' and to_char(p_day + 1, 'MM-DD') = '03-01'))
+   order by 2;
+$$;
+
+-- Avisa al dueño (push) de los clientes que cumplen años hoy, para que los felicite. Se llama cada hora
+-- y a cada negocio le toca a las 9:00 de su zona horaria.
+create or replace function public._send_birthday_alerts()
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+  v_names text[];
+  n int;
+  v_list text;
+begin
+  for r in
+    select b.id, b.lang, (now() at time zone b.timezone)::date as today
+    from businesses b
+    where plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'clientes')
+      and extract(hour from now() at time zone b.timezone) = 9
+      and exists (select 1 from customer_notes x where x.business_id = b.id and x.birthday is not null)
+  loop
+    select array_agg(x.name order by x.name) into v_names from _birthdays(r.id, r.today) x;
+    n := coalesce(cardinality(v_names), 0);
+    if n = 0 then continue; end if;
+    v_list := array_to_string(v_names[1:3], ', ') || case when n > 3 then ' +' || (n - 3) else '' end;
+    perform _notify_push(r.id, 'owner', null,
+      case when n = 1 then _l(r.lang, '🎂 Hoy cumple años ' || v_names[1], '🎂 It is ' || v_names[1] || '''s birthday today')
+           else _l(r.lang, '🎂 Hoy cumplen años ' || n || ' clientes', '🎂 ' || n || ' clients have a birthday today') end,
+      case when n = 1 then '' else v_list || '. ' end
+        || _l(r.lang, 'Entra en Clientes y envía tu felicitación, con un descuento si quieres.',
+                      'Open Clients and send your wishes, with a discount if you like.'));
+  end loop;
+end;
+$$;
+
 -- "1500" → "1.500" (en español los miles llevan punto)
 create or replace function public._thousands(p numeric)
 returns text language sql immutable as $$
@@ -1462,6 +1556,7 @@ begin
   if new.usd_prices then
     new.currency := 'USD';
   end if;
+  new.reminder_text := nullif(btrim(coalesce(new.reminder_text, '')), '');
   if new.cover_url is not null and new.cover_url !~ '^https://' then
     new.cover_url := null;
   end if;
@@ -1590,6 +1685,9 @@ create trigger services_guard before insert or update on public.services
 
 drop trigger if exists staff_services_guard on public.staff_services;
 create trigger staff_services_guard before insert or update on public.staff_services
+  for each row execute function public.staff_services_guard();
+drop trigger if exists staff_service_prices_guard on public.staff_service_prices;
+create trigger staff_service_prices_guard before insert or update on public.staff_service_prices
   for each row execute function public.staff_services_guard();
 
 -- Cuando una profesional deja el equipo (se desactiva o se borra), sus servicios propios (los que
@@ -1818,6 +1916,19 @@ create policy staff_services_owner_all on public.staff_services for all to authe
   using (exists (select 1 from staff st where st.id = staff_id and st.business_id = my_business_id()))
   with check (exists (select 1 from staff st where st.id = staff_id and st.business_id = my_business_id()));
 
+-- staff_service_prices: igual, y solo con el plan que incluye el equipo
+alter table public.staff_service_prices enable row level security;
+drop policy if exists staff_service_prices_owner_all on public.staff_service_prices;
+create policy staff_service_prices_owner_all on public.staff_service_prices for all to authenticated
+  using (exists (select 1 from staff st where st.id = staff_id and st.business_id = my_business_id()))
+  with check (exists (select 1 from staff st where st.id = staff_id and st.business_id = my_business_id()) and my_plan_has('empleados'));
+
+-- appointment_series: el dueño solo las lee; se crean y se paran con owner_create_series y owner_stop_series
+alter table public.appointment_series enable row level security;
+drop policy if exists appointment_series_owner_select on public.appointment_series;
+create policy appointment_series_owner_select on public.appointment_series for select to authenticated
+  using (business_id = my_business_id() and my_business_active());
+
 -- waitlist: el dueño ve y gestiona la suya (los clientes se apuntan con join_waitlist)
 drop policy if exists waitlist_owner_select on public.waitlist;
 create policy waitlist_owner_select on public.waitlist for select to authenticated
@@ -1928,6 +2039,8 @@ begin
     new.token := old.token;
     new.business_id := old.business_id;
     new.created_at := old.created_at;
+    -- De qué cita fija salió lo pone solo la base de datos (_extend_series)
+    if current_user in ('authenticated', 'anon') then new.series_id := old.series_id; end if;
     if new.staff_id is distinct from old.staff_id and new.staff_id is not null
        and not exists (select 1 from staff where id = new.staff_id and business_id = new.business_id) then
       raise exception 'PROFESIONAL_INVALIDO';
@@ -2072,6 +2185,16 @@ begin
   end if;
   -- Cada hora: los gastos fijos se apuntan el día que tocan, en la zona horaria de cada negocio
   perform cron.schedule('citora-gastos-fijos', '10 * * * *', $cron$select public._apply_recurring_expenses();$cron$);
+  if exists (select 1 from cron.job where jobname = 'citora-citas-fijas') then
+    perform cron.unschedule('citora-citas-fijas');
+  end if;
+  -- Una vez al día (7:40 UTC): crea las próximas citas de las citas fijas
+  perform cron.schedule('citora-citas-fijas', '40 7 * * *', $cron$select public._extend_series();$cron$);
+  if exists (select 1 from cron.job where jobname = 'citora-cumpleanos') then
+    perform cron.unschedule('citora-cumpleanos');
+  end if;
+  -- Cada hora: a cada negocio le llega a las 9:00 de su zona horaria
+  perform cron.schedule('citora-cumpleanos', '2 * * * *', $cron$select public._send_birthday_alerts();$cron$);
   if exists (select 1 from cron.job where jobname = 'citora-borrar-pruebas-vencidas') then
     perform cron.unschedule('citora-borrar-pruebas-vencidas');
   end if;
@@ -2245,7 +2368,10 @@ begin
         -- tiene servicios propios (all_services = false): entonces solo los de la lista
         'service_ids', coalesce((select jsonb_agg(ss.service_id) from staff_services ss where ss.staff_id = st.id), '[]'::jsonb),
         'all_services', not st.own_services and not exists (select 1 from staff_services ss where ss.staff_id = st.id),
-        'specialty', st.specialty)
+        'specialty', st.specialty,
+        -- Sus precios propios: {"<servicio>": 25, "<servicio>:<opción>": 30}. Sin nada, el precio normal
+        'prices', coalesce((select jsonb_object_agg(sp.service_id::text || case when sp.option_id = '' then '' else ':' || sp.option_id end, sp.price)
+                              from staff_service_prices sp where sp.staff_id = st.id), '{}'::jsonb))
         order by st.position, st.created_at)
       from staff st where st.business_id = b.id and st.active), '[]'::jsonb)
       else '[]'::jsonb end,
@@ -2295,16 +2421,22 @@ begin
 end;
 $$;
 
--- Guarda en cada cita hasta cuándo ocupa la agenda (ver _block_end)
+-- Minutos de limpieza después de estos servicios: el mayor de todos (se limpia una vez, al final)
+create or replace function public._cleanup_for(p_service_ids uuid[])
+returns int language sql stable security definer set search_path = public as $$
+  select coalesce(max(cleanup_min), 0) from services where id = any (coalesce(p_service_ids, '{}'));
+$$;
+
+-- Guarda en cada cita hasta cuándo ocupa la agenda, con su limpieza (ver _block_end)
 create or replace function public.appointments_block_end()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_end timestamptz;
 begin
   if tg_op = 'INSERT' or new.starts_at is distinct from old.starts_at or new.ends_at is distinct from old.ends_at
-     or new.staff_id is distinct from old.staff_id then
-    v_end := _block_end(new.business_id, new.staff_id, new.starts_at, new.ends_at);
-    new.block_ends_at := case when v_end < new.ends_at then v_end end;
+     or new.staff_id is distinct from old.staff_id or new.cleanup_min is distinct from old.cleanup_min then
+    v_end := _block_end(new.business_id, new.staff_id, new.starts_at, new.ends_at + make_interval(mins => new.cleanup_min));
+    new.block_ends_at := case when v_end <> new.ends_at then v_end end;
   end if;
   return new;
 end;
@@ -2321,8 +2453,8 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if new.allow_overrun and not old.allow_overrun then
     update appointments a
-       set block_ends_at = case when x.e < a.ends_at then x.e end
-      from (select id, _block_end(business_id, staff_id, starts_at, ends_at) as e
+       set block_ends_at = case when x.e <> a.ends_at then x.e end
+      from (select id, _block_end(business_id, staff_id, starts_at, ends_at + make_interval(mins => cleanup_min)) as e
               from appointments where business_id = new.id and ends_at > now()) x
      where a.id = x.id;
   end if;
@@ -2334,12 +2466,14 @@ create trigger businesses_overrun_changed after update of allow_overrun on publi
   for each row execute function public._businesses_overrun_changed();
 
 -- Primera silla libre de un profesional (null = la agenda común, con slot_capacity sillas) en un
--- intervalo, o null si están todas ocupadas
-create or replace function public._free_lane(p_business uuid, p_staff uuid, p_start timestamptz, p_end timestamptz, p_exclude uuid default null)
+-- intervalo (más la limpieza de después), o null si están todas ocupadas
+drop function if exists public._free_lane(uuid, uuid, timestamptz, timestamptz, uuid);
+create or replace function public._free_lane(p_business uuid, p_staff uuid, p_start timestamptz, p_end timestamptz,
+                                             p_exclude uuid default null, p_cleanup int default 0)
 returns smallint language plpgsql stable security definer set search_path = public as $$
 declare
   v_cap int := 1;
-  v_end timestamptz := _block_end(p_business, p_staff, p_start, p_end);
+  v_end timestamptz := _block_end(p_business, p_staff, p_start, p_end + make_interval(mins => coalesce(p_cleanup, 0)));
   l int;
 begin
   if p_staff is null then
@@ -2370,9 +2504,11 @@ end;
 $$;
 
 -- ¿Queda alguna silla libre en la agenda de un profesional (null = la agenda común) en un intervalo?
-create or replace function public._lane_free(p_business uuid, p_staff uuid, p_start timestamptz, p_end timestamptz, p_exclude uuid default null)
+drop function if exists public._lane_free(uuid, uuid, timestamptz, timestamptz, uuid);
+create or replace function public._lane_free(p_business uuid, p_staff uuid, p_start timestamptz, p_end timestamptz,
+                                             p_exclude uuid default null, p_cleanup int default 0)
 returns boolean language sql stable security definer set search_path = public as $$
-  select _free_lane(p_business, p_staff, p_start, p_end, p_exclude) is not null;
+  select _free_lane(p_business, p_staff, p_start, p_end, p_exclude, p_cleanup) is not null;
 $$;
 
 -- ¿Trabaja este profesional ese día y esa hora? Sin profesional, o si no configuró su propia
@@ -2440,13 +2576,14 @@ returns table (ok boolean, staff_id uuid)
 language plpgsql stable security definer set search_path = public as $$
 declare
   v_tz text;
+  v_cleanup int := _cleanup_for(p_service_ids);
   s record;
 begin
   -- Sin equipo, o sin el plan Equipo (sus profesionales no se ven ni reciben citas): la agenda del negocio
   if not exists (select 1 from staff x where x.business_id = p_business and x.active)
      or not (select plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'empleados')
              from businesses b where b.id = p_business) then
-    ok := _lane_free(p_business, null, p_start, p_end, p_exclude);
+    ok := _lane_free(p_business, null, p_start, p_end, p_exclude, v_cleanup);
     staff_id := null;
     return next;
     return;
@@ -2462,7 +2599,7 @@ begin
                 and a.starts_at >= date_trunc('day', p_start) and a.starts_at < date_trunc('day', p_start) + interval '1 day'),
              st.position, st.created_at
   loop
-    if _lane_free(p_business, s.id, p_start, p_end, p_exclude) then
+    if _lane_free(p_business, s.id, p_start, p_end, p_exclude, v_cleanup) then
       ok := true;
       staff_id := s.id;
       return next;
@@ -2474,7 +2611,7 @@ begin
   if p_staff is null and p_service_ids is not null and _owner_does(_required_services(p_service_ids))
      and not exists (select 1 from staff st where st.business_id = p_business and st.active
                      and _staff_can_do(st.id, p_service_ids)) then
-    ok := _lane_free(p_business, null, p_start, p_end, p_exclude);
+    ok := _lane_free(p_business, null, p_start, p_end, p_exclude, v_cleanup);
     staff_id := null;
     return next;
     return;
@@ -2645,9 +2782,11 @@ $$;
 -- Los servicios elegidos con su precio, ya con las opciones elegidas de cada uno (p_options:
 -- {"<id del servicio>": ["<id de la opción>", ...]}). Un servicio con opciones necesita una válida,
 -- o varias si el dueño lo permite (se suman sus precios). Es la única forma de calcular precios al
--- reservar: el precio nunca viene del navegador.
+-- reservar: el precio nunca viene del navegador. Con p_staff, sus precios propios (staff_service_prices)
+-- en los servicios donde los tenga; solo con el plan que incluye el equipo.
+drop function if exists public._chosen_services(uuid, uuid[], jsonb, boolean);
 create or replace function public._chosen_services(p_business uuid, p_service_ids uuid[], p_options jsonb,
-                                                   p_active_only boolean default true)
+                                                   p_active_only boolean default true, p_staff uuid default null)
 returns table (service_id uuid, option_id text, name text, price numeric, duration_min int, is_extra boolean, pos int)
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -2657,7 +2796,13 @@ declare
   v_names text;
   v_sum numeric;
   v_n int;
+  v_staff uuid;
 begin
+  if p_staff is not null then
+    select st.id into v_staff from staff st join businesses b on b.id = st.business_id
+     where st.id = p_staff and b.id = p_business
+       and plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'empleados');
+  end if;
   for sv in
     select x.* from services x
     where x.business_id = p_business and x.id = any (coalesce(p_service_ids, '{}'))
@@ -2673,15 +2818,18 @@ begin
       if v_ids is null or cardinality(v_ids) = 0 or (cardinality(v_ids) > 1 and not sv.multi_options) then
         raise exception 'FALTA_OPCION';
       end if;
-      select string_agg(t.x->>'name', ' + ' order by t.ord), sum((t.x->>'price')::numeric), count(*)
+      select string_agg(t.x->>'name', ' + ' order by t.ord), sum(coalesce(sp.price, (t.x->>'price')::numeric)), count(*)
         into v_names, v_sum, v_n
-        from jsonb_array_elements(sv.options) with ordinality t(x, ord) where t.x->>'id' = any (v_ids);
+        from jsonb_array_elements(sv.options) with ordinality t(x, ord)
+        left join staff_service_prices sp on sp.staff_id = v_staff and sp.service_id = sv.id and sp.option_id = t.x->>'id'
+       where t.x->>'id' = any (v_ids);
       if v_n <> cardinality(v_ids) then raise exception 'FALTA_OPCION'; end if;
     end if;
     service_id := sv.id;
     option_id := v_key;
     name := case when v_names is null then sv.name else sv.name || ' · ' || v_names end;
-    price := coalesce(v_sum, sv.price);
+    price := coalesce(v_sum, (select sp.price from staff_service_prices sp
+                               where sp.staff_id = v_staff and sp.service_id = sv.id and sp.option_id = ''), sv.price);
     duration_min := sv.duration_min;
     is_extra := sv.is_extra;
     pos := sv.position;
@@ -2692,7 +2840,9 @@ $$;
 
 -- Comprueba un cupón antes de reservar (no lo gasta)
 drop function if exists public.check_discount(text, text, uuid[]);
-create or replace function public.check_discount(p_slug text, p_code text, p_service_ids uuid[], p_options jsonb default null)
+drop function if exists public.check_discount(text, text, uuid[], jsonb);
+create or replace function public.check_discount(p_slug text, p_code text, p_service_ids uuid[], p_options jsonb default null,
+                                                 p_staff uuid default null)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare
   b businesses;
@@ -2703,10 +2853,44 @@ begin
   if not found or business_effective_plan(b.plan, b.trial_ends_at, b.paid_until) is null then
     raise exception 'NEGOCIO_INACTIVO';
   end if;
-  select coalesce(sum(c.price), 0) into v_sub from _chosen_services(b.id, p_service_ids, p_options) c;
+  select coalesce(sum(c.price), 0) into v_sub from _chosen_services(b.id, p_service_ids, p_options, true, p_staff) c;
   select * into r from _discount_for(b.id, p_code, v_sub);
   return jsonb_build_object('code', r.code, 'percent', r.percent, 'amount', r.amount,
                             'subtotal', v_sub, 'discount', r.discount, 'total', v_sub - r.discount);
+end;
+$$;
+
+-- Quién atendería en un turno y cuánto costaría con esa persona. Lo usa la web cuando el cliente elige
+-- "Cualquiera disponible" y no todos cobran lo mismo: ve el precio exacto antes de confirmar.
+create or replace function public.quote_booking(p_slug text, p_service_ids uuid[], p_date date, p_time text,
+                                                p_options jsonb default null, p_staff uuid default null, p_exclude_token text default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses;
+  v_exclude uuid;
+  v_dur int;
+  v_total numeric;
+  v_check text;
+  v_start timestamptz;
+  v_staff uuid;
+begin
+  select * into b from businesses where slug = lower(p_slug);
+  if not found or business_effective_plan(b.plan, b.trial_ends_at, b.paid_until) is null then
+    raise exception 'NEGOCIO_INACTIVO';
+  end if;
+  if p_exclude_token is not null then
+    select a.id into v_exclude from appointments a where a.token = p_exclude_token and a.business_id = b.id;
+  end if;
+  select sum(c.duration_min) into v_dur from _chosen_services(b.id, p_service_ids, p_options) c;
+  if v_dur is null then raise exception 'SERVICIOS_INVALIDOS'; end if;
+  v_check := _check_slot(b.id, p_date, p_time, v_dur, v_exclude, p_staff, p_service_ids);
+  if v_check = 'invalido' then raise exception 'TURNO_INVALIDO'; end if;
+  if v_check = 'ocupado' then raise exception 'TURNO_OCUPADO'; end if;
+  v_start := (p_date + p_time::time) at time zone b.timezone;
+  select f.staff_id into v_staff
+    from _free_staff(b.id, v_start, v_start + make_interval(mins => greatest(v_dur, 5)), p_staff, v_exclude, p_service_ids) f;
+  select sum(c.price) into v_total from _chosen_services(b.id, p_service_ids, p_options, true, v_staff) c;
+  return jsonb_build_object('staff_id', v_staff, 'staff_name', (select name from staff where id = v_staff), 'total', v_total);
 end;
 $$;
 
@@ -2724,6 +2908,7 @@ declare
   b businesses;
   v_staff uuid;
   v_lane smallint;
+  v_cleanup int;
   v_disc numeric := 0;
   v_code text;
   v_phone text;
@@ -2760,7 +2945,7 @@ begin
   if p_service_ids is null or cardinality(p_service_ids) = 0 or cardinality(p_service_ids) > 10 then
     raise exception 'SERVICIOS_INVALIDOS';
   end if;
-  select count(*), sum(c.duration_min), sum(c.price) into v_count, v_dur, v_total
+  select count(*), sum(c.duration_min) into v_count, v_dur
     from _chosen_services(b.id, p_service_ids, p_options) c;
   if v_count = 0 or v_count <> (select count(distinct x) from unnest(p_service_ids) x) then
     raise exception 'SERVICIOS_INVALIDOS';
@@ -2773,11 +2958,13 @@ begin
   -- Límites antiabuso
   if b.max_pending_bookings is not null and (select count(*) from appointments
       where business_id = b.id and customer_phone = v_phone
+        and series_id is null -- sus citas fijas no cuentan
         and status in ('pendiente', 'confirmada') and starts_at > now()) >= b.max_pending_bookings then
     raise exception 'LIMITE_CITAS';
   end if;
   if b.max_daily_bookings is not null and (select count(*) from appointments
       where business_id = b.id and customer_phone = v_phone
+        and series_id is null
         and created_at > now() - interval '1 day') >= b.max_daily_bookings then
     raise exception 'LIMITE_DIARIO';
   end if;
@@ -2786,25 +2973,29 @@ begin
   if v_check = 'invalido' then raise exception 'TURNO_INVALIDO'; end if;
   if v_check = 'ocupado' then raise exception 'TURNO_OCUPADO'; end if;
 
+  -- Quién atiende: de eso depende el precio (cada profesional puede tener el suyo)
+  v_start := (p_date + p_time::time) at time zone b.timezone;
+  v_cleanup := _cleanup_for(p_service_ids);
+  select f.staff_id into v_staff from _free_staff(b.id, v_start, v_start + make_interval(mins => v_dur), p_staff, null, p_service_ids) f;
+  v_lane := _free_lane(b.id, v_staff, v_start, v_start + make_interval(mins => v_dur), null, v_cleanup);
+  if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
+  select sum(c.price) into v_total from _chosen_services(b.id, p_service_ids, p_options, true, v_staff) c;
+
   -- Cupón: se valida y se gasta en la misma transacción que la reserva
   if nullif(btrim(coalesce(p_code, '')), '') is not null then
     select d.code, d.discount into v_code, v_disc from _discount_for(b.id, p_code, v_total, true) d;
     update discounts set uses = uses + 1 where business_id = b.id and code = v_code;
   end if;
 
-  v_start := (p_date + p_time::time) at time zone b.timezone;
   v_token := replace(gen_random_uuid()::text, '-', '');
-  select f.staff_id into v_staff from _free_staff(b.id, v_start, v_start + make_interval(mins => v_dur), p_staff, null, p_service_ids) f;
-  v_lane := _free_lane(b.id, v_staff, v_start, v_start + make_interval(mins => v_dur));
-  if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
   begin
     insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone,
                               customer_note, total, status, source, discount_code, discount, staff_id, usd_rate, lane,
-                              customer_email, deposit_hold_until)
+                              customer_email, deposit_hold_until, cleanup_min)
     values (b.id, v_token, v_start, v_start + make_interval(mins => v_dur), v_name, v_phone,
             nullif(left(btrim(coalesce(p_note, '')), 500), ''), v_total - v_disc, 'pendiente', 'web',
             v_code, v_disc, v_staff, case when b.usd_prices then b.usd_rate end, v_lane, v_email,
-            case when v_hold then now() + interval '20 minutes' end)
+            case when v_hold then now() + interval '20 minutes' end, v_cleanup)
     returning id into v_id;
   exception when exclusion_violation then
     raise exception 'TURNO_OCUPADO';
@@ -2812,7 +3003,7 @@ begin
 
   insert into appointment_services (appointment_id, service_id, option_id, name, price, duration_min)
   select v_id, c.service_id, c.option_id, c.name, c.price, c.duration_min
-    from _chosen_services(b.id, p_service_ids, p_options) c;
+    from _chosen_services(b.id, p_service_ids, p_options, true, v_staff) c;
 
   -- Aún sin pagar: el aviso al dueño y el correo al cliente salen al pagar (deposit_paid)
   if v_hold then return v_token; end if;
@@ -3103,11 +3294,11 @@ begin
 
   v_start := (p_date + p_time::time) at time zone b.timezone;
   v_staff := (select f.staff_id from _free_staff(b.id, v_start, v_start + make_interval(mins => v_dur), v_pref, a.id, v_ids) f);
-  v_lane := _free_lane(b.id, v_staff, v_start, v_start + make_interval(mins => v_dur), a.id);
+  v_lane := _free_lane(b.id, v_staff, v_start, v_start + make_interval(mins => v_dur), a.id, _cleanup_for(v_ids));
   if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
   begin
     update appointments
-       set starts_at = v_start, ends_at = v_start + make_interval(mins => v_dur),
+       set cleanup_min = _cleanup_for(v_ids), starts_at = v_start, ends_at = v_start + make_interval(mins => v_dur),
            reschedule_count = reschedule_count + 1, status = 'pendiente',
            staff_id = v_staff, lane = v_lane
      where id = a.id;
@@ -3135,6 +3326,7 @@ declare
   v_lane smallint;
   v_same boolean;
   v_changed boolean;
+  v_reprice boolean;
   v_count int;
   v_dur int;
   v_total numeric;
@@ -3173,19 +3365,13 @@ begin
   if v_same then
     v_dur := greatest(5, (extract(epoch from (a.ends_at - a.starts_at)) / 60)::int);
   else
-    select count(*), sum(c.duration_min), sum(c.price) into v_count, v_dur, v_total
+    select count(*), sum(c.duration_min) into v_count, v_dur
       from _chosen_services(b.id, p_service_ids, p_options) c;
     if v_count = 0 or v_count <> (select count(distinct x) from unnest(p_service_ids) x) then
       raise exception 'SERVICIOS_INVALIDOS';
     end if;
     if not exists (select 1 from services where business_id = b.id and active and not is_extra and id = any (p_service_ids)) then
       raise exception 'FALTA_SERVICIO_PRINCIPAL';
-    end if;
-    -- El cupón ya usado se vuelve a aplicar al nuevo total (sin gastar otro uso)
-    if a.discount_code is not null then
-      select * into d from discounts where business_id = b.id and code = a.discount_code;
-      v_disc := case when found then least(v_total, coalesce(d.amount, round(v_total * d.percent / 100.0, 2)))
-                     else least(v_total, a.discount) end;
     end if;
   end if;
 
@@ -3200,8 +3386,22 @@ begin
     if v_check = 'invalido' then raise exception 'TURNO_INVALIDO'; end if;
     if v_check = 'ocupado' then raise exception 'TURNO_OCUPADO'; end if;
     v_staff := (select f.staff_id from _free_staff(b.id, v_start, v_start + make_interval(mins => v_dur), p_staff, a.id, p_service_ids) f);
-    v_lane := _free_lane(b.id, v_staff, v_start, v_start + make_interval(mins => v_dur), a.id);
+    v_lane := _free_lane(b.id, v_staff, v_start, v_start + make_interval(mins => v_dur), a.id, _cleanup_for(p_service_ids));
     if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
+  end if;
+
+  -- El precio se vuelve a calcular si cambian los servicios, o si pasa a otra persona y alguna de las
+  -- dos tiene precios propios en estos servicios
+  v_reprice := not v_same or (v_changed and v_staff is distinct from a.staff_id
+    and exists (select 1 from staff_service_prices sp where sp.staff_id in (v_staff, a.staff_id) and sp.service_id = any (p_service_ids)));
+  if v_reprice then
+    select sum(c.price) into v_total from _chosen_services(b.id, p_service_ids, p_options, not v_same, v_staff) c;
+    -- El cupón ya usado se vuelve a aplicar al nuevo total (sin gastar otro uso)
+    if a.discount_code is not null then
+      select * into d from discounts where business_id = b.id and code = a.discount_code;
+      v_disc := case when found then least(v_total, coalesce(d.amount, round(v_total * d.percent / 100.0, 2)))
+                     else least(v_total, a.discount) end;
+    end if;
   end if;
 
   begin
@@ -3212,9 +3412,10 @@ begin
            ends_at = case when v_changed then v_start + make_interval(mins => v_dur) else ends_at end,
            staff_id = case when v_changed then v_staff else staff_id end,
            lane = case when v_changed then v_lane else lane end,
-           total = case when v_same then total else v_total - v_disc end,
-           discount = case when v_same then discount else v_disc end,
-           usd_rate = case when v_same then usd_rate when b.usd_prices then b.usd_rate end,
+           cleanup_min = case when v_changed then _cleanup_for(p_service_ids) else cleanup_min end,
+           total = case when v_reprice then v_total - v_disc else total end,
+           discount = case when v_reprice then v_disc else discount end,
+           usd_rate = case when not v_reprice then usd_rate when b.usd_prices then b.usd_rate end,
            reschedule_count = reschedule_count + case when v_start <> a.starts_at then 1 else 0 end,
            status = case when v_changed then 'pendiente' else status end
      where id = a.id;
@@ -3226,7 +3427,11 @@ begin
     delete from appointment_services where appointment_id = a.id;
     insert into appointment_services (appointment_id, service_id, option_id, name, price, duration_min)
     select a.id, c.service_id, c.option_id, c.name, c.price, c.duration_min
-      from _chosen_services(b.id, p_service_ids, p_options) c;
+      from _chosen_services(b.id, p_service_ids, p_options, true, v_staff) c;
+  elsif v_reprice then
+    update appointment_services s set price = c.price
+      from _chosen_services(b.id, p_service_ids, p_options, false, v_staff) c
+     where s.appointment_id = a.id and s.service_id = c.service_id;
   end if;
 end;
 $$;
@@ -3354,7 +3559,9 @@ begin
     'all_services', not st.own_services and not exists (select 1 from staff_services where staff_id = st.id),
     'services', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'id', s.id, 'name', s.name, 'description', s.description, 'price', s.price,
+               'id', s.id, 'name', s.name, 'description', s.description,
+               'price', coalesce((select sp.price from staff_service_prices sp
+                                   where sp.staff_id = st.id and sp.service_id = s.id and sp.option_id = ''), s.price),
                'duration_min', s.duration_min, 'active', s.active, 'is_extra', s.is_extra,
                'has_options', jsonb_array_length(s.options) > 0,
                'shared', (select count(*) from staff_services x where x.service_id = s.id) > 1)
@@ -3413,7 +3620,11 @@ begin
      or exists (select 1 from services where id = p_id and jsonb_array_length(options) > 0) then
     raise exception 'SERVICIO_COMPARTIDO';
   end if;
-  select price into v_old_price from services where id = p_id;
+  select coalesce((select sp.price from staff_service_prices sp
+                    where sp.staff_id = st.id and sp.service_id = p_id and sp.option_id = ''), s.price)
+    into v_old_price from services s where s.id = p_id;
+  -- El servicio es solo suyo: su precio pasa a ser el del servicio y ya no hace falta uno aparte
+  delete from staff_service_prices where staff_id = st.id and service_id = p_id;
   if v_old_price is distinct from round(p_price, 2) then
     perform _notify_push(st.business_id, 'owner', null,
                          st.name || _l((select lang from businesses where id = st.business_id), ' cambió un precio', ' changed a price'),
@@ -3796,6 +4007,7 @@ declare
   v_total numeric;
   v_start timestamptz;
   v_lane smallint;
+  v_cleanup int := _cleanup_for(p_service_ids);
   v_id uuid;
 begin
   if business_effective_plan(b.plan, b.trial_ends_at, b.paid_until) is null then
@@ -3807,19 +4019,19 @@ begin
   end if;
 
   select coalesce(sum(c.duration_min), 0), coalesce(sum(c.price), 0) into v_dur, v_total
-    from _chosen_services(b.id, p_service_ids, p_options, false) c;
+    from _chosen_services(b.id, p_service_ids, p_options, false, p_staff) c;
   if v_dur = 0 then v_dur := 60; end if;
 
   v_start := (p_date + p_time::time) at time zone b.timezone;
-  v_lane := _free_lane(b.id, p_staff, v_start, v_start + make_interval(mins => v_dur));
+  v_lane := _free_lane(b.id, p_staff, v_start, v_start + make_interval(mins => v_dur), null, v_cleanup);
   if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
   begin
     insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone,
-                              customer_note, total, status, source, staff_id, usd_rate, lane)
+                              customer_note, total, status, source, staff_id, usd_rate, lane, cleanup_min)
     values (b.id, replace(gen_random_uuid()::text, '-', ''), v_start,
             v_start + make_interval(mins => v_dur), btrim(p_name), _clean_phone(p_phone),
             nullif(btrim(coalesce(p_note, '')), ''), v_total, 'confirmada', 'manual', p_staff,
-            case when b.usd_prices then b.usd_rate end, v_lane)
+            case when b.usd_prices then b.usd_rate end, v_lane, v_cleanup)
     returning id into v_id;
   exception when exclusion_violation then
     raise exception 'TURNO_OCUPADO';
@@ -3827,7 +4039,7 @@ begin
 
   insert into appointment_services (appointment_id, service_id, option_id, name, price, duration_min)
   select v_id, c.service_id, c.option_id, c.name, c.price, c.duration_min
-    from _chosen_services(b.id, p_service_ids, p_options, false) c;
+    from _chosen_services(b.id, p_service_ids, p_options, false, p_staff) c;
   return v_id;
 end;
 $$;
@@ -3842,6 +4054,118 @@ begin
   select * into b from businesses where owner_id = auth.uid();
   if not found then raise exception 'SIN_NEGOCIO'; end if;
   return _manual_appointment(b, p_service_ids, p_date, p_time, p_name, p_phone, p_note, p_staff, p_options);
+end;
+$$;
+
+-- Crea las citas que faltan de las citas fijas (de una, o de todas con la tarea diaria), hasta dos
+-- semanas más allá de lo que pueden reservar los clientes: así nadie le quita el sitio. Las fechas
+-- cerradas u ocupadas se saltan; se devuelven y, si es la tarea diaria, se avisa al dueño.
+create or replace function public._extend_series(p_series uuid default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  s appointment_series;
+  b businesses;
+  d date;
+  v_today date;
+  v_until date;
+  v_id uuid;
+  v_reason text;
+  v_created int := 0;
+  v_skipped jsonb := '[]'::jsonb;
+  v_days text[];
+begin
+  for s in
+    select x.* from appointment_series x join businesses y on y.id = x.business_id
+    where x.active and (p_series is null or x.id = p_series)
+      and business_effective_plan(y.plan, y.trial_ends_at, y.paid_until) is not null
+      -- Si su profesional está desactivado, espera a que vuelva
+      and (x.staff_id is null or exists (select 1 from staff st where st.id = x.staff_id and st.active))
+    for update of x skip locked
+  loop
+    select * into b from businesses where id = s.business_id;
+    v_today := (now() at time zone b.timezone)::date;
+    v_until := v_today + least(greatest(b.max_days_ahead, 28) + 14, 200);
+    v_days := '{}';
+    d := coalesce(s.created_until + s.every_days, s.start_day);
+    while d <= v_until loop
+      if d >= v_today then
+        v_reason := null;
+        if exists (select 1 from closed_days c where c.business_id = b.id and c.day = d) then
+          v_reason := 'cerrado';
+        else
+          begin
+            v_id := _manual_appointment(b, s.service_ids, d, to_char(s.local_time, 'HH24:MI'), s.customer_name,
+                                        s.customer_phone, s.customer_note, s.staff_id, s.options);
+            update appointments set series_id = s.id where id = v_id;
+            v_created := v_created + 1;
+          exception when others then
+            v_reason := case when sqlerrm like '%TURNO_OCUPADO%' then 'ocupado' else 'error' end;
+          end;
+        end if;
+        if v_reason is not null then
+          v_skipped := v_skipped || jsonb_build_object('day', d, 'reason', v_reason);
+          v_days := v_days || to_char(d, _l(b.lang, 'DD/MM', 'MM/DD'));
+        end if;
+      end if;
+      update appointment_series set created_until = d where id = s.id;
+      d := d + s.every_days;
+    end loop;
+    if p_series is null and cardinality(v_days) > 0 then
+      perform _notify_push(b.id, 'owner', null,
+        _l(b.lang, 'Cita fija sin apuntar: ', 'Recurring appointment not booked: ') || s.customer_name,
+        _l(b.lang, 'Ese día está cerrado u ocupado: ', 'That day is closed or taken: ') || array_to_string(v_days, ', '));
+    end if;
+  end loop;
+  return jsonb_build_object('created', v_created, 'skipped', v_skipped);
+end;
+$$;
+
+-- El dueño crea una cita fija: cada 7 o cada 14 días, a la misma hora. La primera tiene que caber; de
+-- las demás se devuelve cuántas se crearon y qué fechas se saltaron.
+create or replace function public.owner_create_series(
+  p_every int, p_service_ids uuid[], p_date date, p_time text, p_name text, p_phone text, p_note text default null,
+  p_staff uuid default null, p_options jsonb default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses;
+  v_first uuid;
+  v_id uuid;
+  v_out jsonb;
+begin
+  select * into b from businesses where owner_id = auth.uid();
+  if not found then raise exception 'SIN_NEGOCIO'; end if;
+  if p_every is null or p_every not in (7, 14) or p_date is null
+     or p_date < (now() at time zone b.timezone)::date
+     or (select count(*) from appointment_series where business_id = b.id and active) >= 300 then
+    raise exception 'DATOS_INVALIDOS';
+  end if;
+  v_first := _manual_appointment(b, p_service_ids, p_date, p_time, p_name, p_phone, p_note, p_staff, p_options);
+  insert into appointment_series (business_id, staff_id, customer_name, customer_phone, customer_note, service_ids,
+                                  options, every_days, start_day, local_time, created_until)
+  values (b.id, p_staff, btrim(p_name), _clean_phone(p_phone), nullif(btrim(coalesce(p_note, '')), ''),
+          coalesce(p_service_ids, '{}'), p_options, p_every, p_date, p_time::time, p_date)
+  returning id into v_id;
+  update appointments set series_id = v_id where id = v_first;
+  v_out := _extend_series(v_id);
+  return jsonb_build_object('id', v_id, 'created', (v_out->>'created')::int + 1, 'skipped', v_out->'skipped');
+end;
+$$;
+
+-- El dueño para una cita fija: no se crean más y se cancelan las que quedan desde p_from (por defecto,
+-- desde ahora). Devuelve cuántas canceló.
+create or replace function public.owner_stop_series(p_id uuid, p_from timestamptz default null)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  n int;
+begin
+  update appointment_series set active = false
+   where id = p_id and business_id = (select id from businesses where owner_id = auth.uid());
+  if not found then raise exception 'CITA_NO_EXISTE'; end if;
+  update appointments set status = 'cancelada', cancelled_by = 'negocio'
+   where series_id = p_id and status in ('pendiente', 'confirmada')
+     and starts_at > now() and starts_at >= coalesce(p_from, now());
+  get diagnostics n = row_count;
+  return n;
 end;
 $$;
 
@@ -3864,7 +4188,7 @@ begin
   if not found then raise exception 'CITA_NO_EXISTE'; end if;
   v_dur := greatest(5, (extract(epoch from (a.ends_at - a.starts_at)) / 60)::int);
   v_start := (p_date + p_time::time) at time zone b.timezone;
-  v_lane := _free_lane(b.id, a.staff_id, v_start, v_start + make_interval(mins => v_dur), a.id);
+  v_lane := _free_lane(b.id, a.staff_id, v_start, v_start + make_interval(mins => v_dur), a.id, a.cleanup_min);
   if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
   begin
     update appointments set starts_at = v_start, ends_at = v_start + make_interval(mins => v_dur), lane = v_lane
@@ -3916,13 +4240,68 @@ begin
           'last_visit', max(a.starts_at) filter (where _appt_done(a.status, a.ends_at)),
           'next_at', min(a.starts_at) filter (where a.status in ('pendiente', 'confirmada') and a.starts_at > now()),
           'note', n.note,
-          'tags', coalesce(to_jsonb(n.tags), '[]'::jsonb)
+          'tags', coalesce(to_jsonb(n.tags), '[]'::jsonb),
+          'birthday', n.birthday
         ) as j
       from appointments a
       left join customer_notes n on n.business_id = a.business_id and n.phone = a.customer_phone
       where a.business_id = b.id and a.customer_phone <> '' and a.deposit_hold_until is null
-      group by a.customer_phone, n.note, n.tags
+      group by a.customer_phone, n.note, n.tags, n.birthday
     ) c), '[]'::jsonb);
+end;
+$$;
+
+-- Clientes que cumplen años hoy (para la tarjeta del panel): [{phone, name}]
+create or replace function public.owner_birthdays()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('clientes');
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('phone', x.phone, 'name', x.name) order by x.name)
+                     from _birthdays(b.id, (now() at time zone b.timezone)::date) x), '[]'::jsonb);
+end;
+$$;
+
+-- Lo que hizo cada profesional entre dos días (incluidos): citas, clientes, ausencias, lo cobrado y su
+-- comisión (sin contar propinas). La fila con id nulo son las citas de la agenda del dueño.
+create or replace function public.owner_staff_stats(p_from date, p_to date)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('finanzas');
+begin
+  if not my_plan_has('empleados') then raise exception 'NO_DISPONIBLE'; end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 400 then
+    raise exception 'RANGO_INVALIDO';
+  end if;
+  return coalesce((
+    with x as (
+      select a.staff_id,
+        count(*) filter (where a.status <> 'cancelada') as bookings,
+        count(*) filter (where _appt_done(a.status, a.ends_at)) as done,
+        count(distinct nullif(a.customer_phone, '')) filter (where _appt_done(a.status, a.ends_at)) as customers,
+        count(*) filter (where a.status = 'no_asistio') as no_shows,
+        coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at)), 0) as revenue,
+        coalesce(sum(a.tip) filter (where _appt_done(a.status, a.ends_at)), 0) as tips
+      from appointments a
+      where a.business_id = b.id
+        and a.starts_at >= (p_from::timestamp at time zone b.timezone)
+        and a.starts_at < ((p_to + 1)::timestamp at time zone b.timezone)
+      group by a.staff_id
+    ), rows as (
+      select st.id, st.name, st.photo_url, st.active, st.commission_pct, st.position as pos, x.*
+        from staff st left join x on x.staff_id = st.id
+       where st.business_id = b.id and (st.active or x.bookings > 0)
+      union all
+      select null, coalesce(b.owner_name, ''), null, true, null, -1, x.* from x where x.staff_id is null and x.bookings > 0
+    )
+    select jsonb_agg(jsonb_build_object(
+             'id', r.id, 'name', r.name, 'photo_url', r.photo_url, 'active', r.active,
+             'bookings', coalesce(r.bookings, 0), 'done', coalesce(r.done, 0), 'customers', coalesce(r.customers, 0),
+             'no_shows', coalesce(r.no_shows, 0), 'revenue', coalesce(r.revenue, 0), 'tips', coalesce(r.tips, 0),
+             'commission_pct', r.commission_pct,
+             'commission', round(coalesce(r.revenue, 0) * coalesce(r.commission_pct, 0) / 100, 2))
+           order by coalesce(r.revenue, 0) desc, r.pos, r.name)
+      from rows r), '[]'::jsonb);
 end;
 $$;
 
@@ -5154,7 +5533,8 @@ grant execute on function public.get_available_slots(text, date, int, uuid, text
 grant execute on function public.get_available_days(text, date, date, int, uuid, uuid[]) to anon, authenticated;
 grant execute on function public.get_public_stats() to anon, authenticated;
 grant execute on function public.create_booking(text, uuid[], date, text, text, text, text, text, uuid, jsonb, text) to anon, authenticated;
-grant execute on function public.check_discount(text, text, uuid[], jsonb) to anon, authenticated;
+grant execute on function public.check_discount(text, text, uuid[], jsonb, uuid) to anon, authenticated;
+grant execute on function public.quote_booking(text, uuid[], date, text, jsonb, uuid, text) to anon, authenticated;
 grant execute on function public.join_waitlist(text, date, text, text, text) to anon, authenticated;
 grant execute on function public.save_customer_push_subscription(text, text, text, text) to anon, authenticated;
 grant execute on function public.delete_push_subscription(text) to anon, authenticated;
@@ -5218,6 +5598,10 @@ grant execute on function public.track_event(uuid, uuid, text, text, text, int, 
 grant execute on function public.submit_review(text, int, text) to anon, authenticated;
 grant execute on function public.owner_customers() to authenticated;
 grant execute on function public.owner_stats(date, date) to authenticated;
+grant execute on function public.owner_staff_stats(date, date) to authenticated;
+grant execute on function public.owner_birthdays() to authenticated;
+grant execute on function public.owner_create_series(int, uuid[], date, text, text, text, text, uuid, jsonb) to authenticated;
+grant execute on function public.owner_stop_series(uuid, timestamptz) to authenticated;
 grant execute on function public.owner_investments() to authenticated;
 grant execute on function public.owner_apply_recurring() to authenticated;
 grant execute on function public.recurring_expenses_guard() to authenticated;
@@ -5256,11 +5640,19 @@ revoke execute on function public._block_end(uuid, uuid, timestamptz, timestampt
 revoke execute on function public.appointments_block_end() from anon;
 revoke execute on function public._businesses_overrun_changed() from anon;
 revoke execute on function public._check_slot(uuid, date, text, int, uuid, uuid, uuid[]) from anon, authenticated;
-revoke execute on function public._lane_free(uuid, uuid, timestamptz, timestamptz, uuid) from anon, authenticated;
+revoke execute on function public._lane_free(uuid, uuid, timestamptz, timestamptz, uuid, int) from anon, authenticated;
 revoke execute on function public._staff_slot_valid(uuid, uuid, date, time) from anon, authenticated;
 revoke execute on function public._staff_can_do(uuid, uuid[]) from anon, authenticated;
 revoke execute on function public._slot_blocked(uuid, date, time, int) from anon, authenticated;
-revoke execute on function public._free_lane(uuid, uuid, timestamptz, timestamptz, uuid) from anon, authenticated;
+revoke execute on function public._free_lane(uuid, uuid, timestamptz, timestamptz, uuid, int) from anon, authenticated;
+revoke execute on function public._cleanup_for(uuid[]) from anon, authenticated;
+revoke execute on function public._extend_series(uuid) from anon, authenticated;
+revoke execute on function public._birthdays(uuid, date) from anon, authenticated;
+revoke execute on function public._send_birthday_alerts() from anon, authenticated;
+revoke execute on function public.owner_staff_stats(date, date) from anon;
+revoke execute on function public.owner_birthdays() from anon;
+revoke execute on function public.owner_create_series(int, uuid[], date, text, text, text, text, uuid, jsonb) from anon;
+revoke execute on function public.owner_stop_series(uuid, timestamptz) from anon;
 revoke execute on function public._free_staff(uuid, timestamptz, timestamptz, uuid, uuid, uuid[]) from anon, authenticated;
 revoke execute on function public._owner_business(text) from anon, authenticated;
 revoke execute on function public._profit_between(uuid, text, date, date) from anon, authenticated;
@@ -5311,7 +5703,7 @@ revoke execute on function public._clean_survey_questions(jsonb) from anon, auth
 revoke execute on function public._appointments_notify() from anon;
 revoke execute on function public.staff_services_guard() from anon;
 revoke execute on function public.services_guard() from anon;
-revoke execute on function public._chosen_services(uuid, uuid[], jsonb, boolean) from anon, authenticated;
+revoke execute on function public._chosen_services(uuid, uuid[], jsonb, boolean, uuid) from anon, authenticated;
 revoke execute on function public._staff_by_token(text) from anon, authenticated;
 revoke execute on function public._manual_appointment(businesses, uuid[], date, text, text, text, text, uuid, jsonb) from anon, authenticated;
 revoke execute on function public._required_services(uuid[]) from anon, authenticated;

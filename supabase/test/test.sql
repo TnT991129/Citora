@@ -1238,13 +1238,13 @@ delete from appointments where token in ('zona1', 'zona2');
 reset role;
 update businesses set timezone = 'America/Havana' where slug = 'spa-mar';
 insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, status, source)
-select id, 'cuba1', '2027-01-20 15:00+00', '2027-01-20 16:00+00', 'Cuca Cuba', '5355550003', 'confirmada', 'manual'
+select id, 'cuba1', '2028-01-20 15:00+00', '2028-01-20 16:00+00', 'Cuca Cuba', '5355550003', 'confirmada', 'manual'
   from businesses where slug = 'spa-mar';
 do $$ begin assert to_char((select starts_at from appointments where token = 'cuba1') at time zone 'America/Havana', 'HH24:MI') = '10:00'; end $$;
 select _move_business_timezone((select id from businesses where slug = 'spa-mar'), 'Etc/GMT+4', true);
 do $$ begin
   assert (select timezone from businesses where slug = 'spa-mar') = 'Etc/GMT+4';
-  assert (select starts_at from appointments where token = 'cuba1') = '2027-01-20 14:00+00', 'a las 10:00 de UTC−4';
+  assert (select starts_at from appointments where token = 'cuba1') = '2028-01-20 14:00+00', 'a las 10:00 de UTC−4';
   assert to_char((select starts_at from appointments where token = 'cuba1') at time zone 'Etc/GMT+4', 'HH24:MI') = '10:00';
 end $$;
 set role authenticated;
@@ -2210,6 +2210,207 @@ begin
 end $$;
 delete from businesses where slug in ('invitado-uno', 'invitado-dos', 'ninfas-test');
 delete from auth.users where id::text like 'dddddddd-0000-0000-0000-00000000000%';
+set role authenticated;
+
+-- ===== Versión 1.7: limpieza, precio por profesional, citas fijas, cumpleaños y comisiones =====
+reset role;
+insert into auth.users (id, email) values ('eeeeeeee-0000-0000-0000-000000000017', 'v17@test.com');
+set role authenticated;
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000017';
+select create_business('Salón V17', 'salon-v17', 'salon', '55558817', '', '#db2777',
+  '[{"name":"Tinte","price":100,"duration_min":60},{"name":"Corte","price":50,"duration_min":30}]',
+  (select jsonb_agg(jsonb_build_object('weekday', d, 'is_open', true, 'slots', jsonb_build_array('09:00','10:00','10:30','11:00','12:00','15:00'))) from generate_series(0,6) d));
+create or replace function pg_temp.v17(k text) returns uuid language sql as $$
+  select case k when 'biz' then (select id from public.businesses where slug = 'salon-v17')
+    when 'Tinte' then (select id from public.services where name = 'Tinte' and business_id = (select id from public.businesses where slug = 'salon-v17'))
+    when 'Corte' then (select id from public.services where name = 'Corte' and business_id = (select id from public.businesses where slug = 'salon-v17'))
+    else (select id from public.staff where name = k and business_id = (select id from public.businesses where slug = 'salon-v17')) end $$;
+insert into ctx values ('v17day', ((now() at time zone 'Etc/GMT+4')::date + 3)::text);
+insert into ctx select 'v17tinte', pg_temp.v17('Tinte')::text;
+insert into ctx select 'v17corte', pg_temp.v17('Corte')::text;
+
+-- Limpieza: 15 min después del tinte. El cliente ve su hora de siempre, pero las 11:00 ya no están libres
+select expect_error($$update services set cleanup_min = 200 where name = 'Tinte'$$, 'services_cleanup_min_check');
+update services set cleanup_min = 15 where id = pg_temp.v17('Tinte');
+do $$ declare d date := (select v from ctx where k='v17day')::date; t uuid := pg_temp.v17('Tinte'); c uuid := pg_temp.v17('Corte'); a appointments; begin
+  perform create_booking('salon-v17', array[t], d, '10:00', 'Clienta Limpieza', '5355590001');
+  select * into a from appointments where customer_name = 'Clienta Limpieza';
+  assert a.ends_at = a.starts_at + interval '60 min' and a.block_ends_at = a.starts_at + interval '75 min', 'la limpieza ocupa pero no se ve en la hora de fin';
+  assert not (select available from get_available_slots('salon-v17', d, 30, null, null, array[c]) where slot = '11:00'), '11:00 es la limpieza';
+  assert (select available from get_available_slots('salon-v17', d, 30, null, null, array[c]) where slot = '12:00'), '12:00 libre';
+  assert not (select available from get_available_slots('salon-v17', d, 60, null, null, array[t]) where slot = '09:00'), 'un tinte a las 9 no cabe: su limpieza pisa la cita de las 10';
+  perform expect_error(format('select create_booking(%L, array[%L::uuid], %L, %L, %L, %L)', 'salon-v17', t, d, '09:00', 'Otra', '5355590002'), 'TURNO_OCUPADO');
+  perform expect_error(format('select owner_create_appointment(array[%L::uuid], %L, %L, %L, %L)', c, d, '11:10', 'Otra', '5355590002'), 'TURNO_OCUPADO');
+  -- Al moverla, la limpieza va con ella
+  perform owner_reschedule_appointment(a.id, d, '14:50');
+  assert (select block_ends_at - ends_at from appointments where id = a.id) = interval '15 min', 'se mueve con su limpieza';
+  assert not (select available from get_available_slots('salon-v17', d, 30, null, null, array[c]) where slot = '15:00');
+  -- El cliente también puede cambiarla
+  perform reschedule_booking(a.token, d, '12:00');
+  assert (select block_ends_at - ends_at from appointments where id = a.id) = interval '15 min', 'también si la mueve el cliente';
+  delete from appointments where id = a.id;
+end $$;
+
+-- Precio según el profesional
+insert into staff (business_id, name, position, commission_pct) values (pg_temp.v17('biz'), 'Vera', 0, 40), (pg_temp.v17('biz'), 'Wendy', 1, null);
+select expect_error($$update staff set commission_pct = 120 where name = 'Vera'$$, 'commission_pct_check');
+insert into staff_service_prices (staff_id, service_id, price) values (pg_temp.v17('Wendy'), pg_temp.v17('Corte'), 80);
+insert into ctx select 'v17vera', pg_temp.v17('Vera')::text;
+insert into ctx select 'v17wendy', pg_temp.v17('Wendy')::text;
+-- Nadie más las ve ni las toca, y un servicio de otro negocio no vale
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from staff_service_prices) = 0, 'los precios de otro negocio no se ven'; end $$;
+select expect_error($$insert into staff_service_prices values ((select v from ctx where k='v17vera')::uuid, (select v from ctx where k='v17corte')::uuid, '', 1)$$, 'row-level security');
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000017';
+reset request.jwt.claim.sub;
+set role anon;
+select expect_error('select * from staff_service_prices', 'permission denied');
+do $$ declare d date := (select v from ctx where k='v17day')::date; c uuid := (select v from ctx where k='v17corte')::uuid;
+  vera uuid := (select v from ctx where k='v17vera')::uuid; wendy uuid := (select v from ctx where k='v17wendy')::uuid; q jsonb; begin
+  assert (select (x->'prices'->>c::text)::numeric from jsonb_array_elements(get_public_business('salon-v17')->'staff') x where x->>'name' = 'Wendy') = 80, 'la web ve su precio';
+  assert (quote_booking('salon-v17', array[c], d, '09:00', null, wendy)->>'total')::numeric = 80;
+  assert (quote_booking('salon-v17', array[c], d, '09:00', null, vera)->>'total')::numeric = 50;
+  q := quote_booking('salon-v17', array[c], d, '09:00');
+  assert q->>'staff_name' = 'Vera' and (q->>'total')::numeric = 50, 'cualquiera: dice quién y cuánto';
+  insert into ctx values ('v17t1', create_booking('salon-v17', array[c], d, '09:00', 'Clienta Wendy', '5355590003', null, null, wendy));
+  -- Ahora solo queda Vera: "cualquiera" se la da a ella, con su precio
+  insert into ctx values ('v17t2', create_booking('salon-v17', array[c], d, '09:00', 'Clienta Vera', '5355590004'));
+end $$;
+reset role;
+do $$ declare a appointments; begin
+  select * into a from appointments where token = (select v from ctx where k='v17t1');
+  assert a.total = 80 and (select price from appointment_services where appointment_id = a.id) = 80, 'cita al precio de Wendy';
+  assert (select total from appointments where token = (select v from ctx where k='v17t2')) = 50, 'cita al precio de Vera';
+end $$;
+-- El cliente cambia de profesional sin cambiar el servicio: cambia el precio. Solo la hora: no cambia
+update businesses set reschedule_notice_hours = 0, max_reschedules = null where slug = 'salon-v17';
+set role anon;
+do $$ declare d date := (select v from ctx where k='v17day')::date; c uuid := (select v from ctx where k='v17corte')::uuid; t text := (select v from ctx where k='v17t1'); begin
+  perform edit_booking(t, array[c], d, '10:00', 'Clienta Wendy', null, (select v from ctx where k='v17wendy')::uuid);
+  assert (get_booking(t)->>'total')::numeric = 80, 'misma persona, mismo precio';
+  perform edit_booking(t, array[c], d, '10:00', 'Clienta Wendy', null, (select v from ctx where k='v17vera')::uuid);
+  assert (get_booking(t)->>'total')::numeric = 50 and (get_booking(t)->'services'->0->>'price')::numeric = 50, 'con Vera, el precio de Vera';
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000017';
+-- Con opciones de precio, cada opción puede tener el suyo; el cupón descuenta sobre el precio de esa persona
+insert into discounts (business_id, code, percent) values (pg_temp.v17('biz'), 'V17', 10);
+update services set options = '[{"name":"Corto","price":100},{"name":"Largo","price":150}]' where id = pg_temp.v17('Tinte');
+insert into staff_service_prices (staff_id, service_id, option_id, price) values (pg_temp.v17('Wendy'), pg_temp.v17('Tinte'), 'o2', 200);
+do $$ declare t uuid := pg_temp.v17('Tinte'); w uuid := pg_temp.v17('Wendy'); begin
+  assert (check_discount('salon-v17', 'V17', array[t], jsonb_build_object(t, 'o2'), w)->>'total')::numeric = 180;
+  assert (check_discount('salon-v17', 'V17', array[t], jsonb_build_object(t, 'o1'), w)->>'total')::numeric = 90, 'la otra opción, al precio normal';
+  assert (check_discount('salon-v17', 'V17', array[t], jsonb_build_object(t, 'o2'))->>'total')::numeric = 135, 'sin profesional, el normal';
+end $$;
+-- Repartir los servicios otra vez no borra los precios propios
+select owner_set_team_services(jsonb_build_object(pg_temp.v17('Vera'), jsonb_build_array(pg_temp.v17('Corte')), pg_temp.v17('Wendy'), jsonb_build_array(pg_temp.v17('Corte'), pg_temp.v17('Tinte'))));
+do $$ begin assert (select count(*) from staff_service_prices) = 2, 'los precios siguen'; end $$;
+-- En el plan de una sola agenda no se aplican
+reset role;
+update businesses set plan = 'basico', paid_until = now() + interval '10 days', trial_ends_at = now() - interval '1 day' where slug = 'salon-v17';
+do $$ begin
+  assert (select price from _chosen_services(pg_temp.v17('biz'), array[pg_temp.v17('Corte')], null, true, pg_temp.v17('Wendy'))) = 50, 'sin plan Equipo, el precio normal';
+end $$;
+update businesses set plan = 'ultra' where slug = 'salon-v17';
+set role authenticated;
+
+-- Citas fijas: cada semana; las fechas cerradas u ocupadas se saltan y se dicen
+insert into closed_days (business_id, day) values (pg_temp.v17('biz'), (select v from ctx where k='v17day')::date + 7);
+select owner_create_appointment(array[pg_temp.v17('Corte')], (select v from ctx where k='v17day')::date + 14, '15:00', 'Ocupa el sitio', '', null, pg_temp.v17('Vera'));
+do $$ declare d date := (select v from ctx where k='v17day')::date; r jsonb; n int; h int; begin
+  perform expect_error(format('select owner_create_series(10, array[%L::uuid], %L, %L, %L, %L)', pg_temp.v17('Corte'), d, '15:00', 'Fija', '5355590010'), 'DATOS_INVALIDOS');
+  r := owner_create_series(7, array[pg_temp.v17('Corte')], d, '15:00', 'Clienta Fija', '+53 5559 0010', null, pg_temp.v17('Vera'));
+  assert r->'skipped' = jsonb_build_array(jsonb_build_object('day', d + 7, 'reason', 'cerrado'), jsonb_build_object('day', d + 14, 'reason', 'ocupado')), r::text;
+  select least(greatest(max_days_ahead, 28) + 14, 200) into h from businesses where slug = 'salon-v17';
+  select count(*) into n from appointments where series_id = (r->>'id')::uuid;
+  assert n = (r->>'created')::int and n = (h - 3) / 7 + 1 - 2, 'todas las semanas hasta el horizonte menos las dos saltadas: ' || n;
+  assert (select count(distinct to_char(starts_at at time zone 'Etc/GMT+4', 'D HH24:MI')) from appointments where series_id = (r->>'id')::uuid) = 1, 'mismo día y hora';
+  insert into ctx values ('v17series', r->>'id');
+  -- La primera tiene que caber
+  perform expect_error(format('select owner_create_series(14, array[%L::uuid], %L, %L, %L, %L, null, %L)', pg_temp.v17('Corte'), d, '15:00', 'Otra', '', pg_temp.v17('Vera')), 'TURNO_OCUPADO');
+  assert (select count(*) from appointment_series) = 1, 'si falla no queda a medias';
+end $$;
+-- Sus citas fijas no cuentan para el límite de citas pendientes de la web
+reset role;
+update businesses set max_pending_bookings = 1 where slug = 'salon-v17';
+set role anon;
+do $$ begin
+  assert create_booking('salon-v17', array[(select v from ctx where k='v17corte')::uuid], (select v from ctx where k='v17day')::date, '12:00', 'Clienta Fija', '5355590010') is not null;
+end $$;
+select expect_error($$select owner_create_series(7, null, current_date, '10:00', 'X y', '')$$, 'permission denied');
+select expect_error($$select _extend_series()$$, 'permission denied');
+reset role;
+-- La tarea diaria: no repite nada; al pasar los días crea las que faltan; una borrada no vuelve
+do $$ declare s uuid := (select v from ctx where k='v17series')::uuid; n int; begin
+  select count(*) into n from appointments where series_id = s;
+  assert (_extend_series()->>'created')::int = 0, 'nada nuevo que crear';
+  delete from appointments where id = (select id from appointments where series_id = s order by starts_at desc limit 1);
+  perform _extend_series();
+  assert (select count(*) from appointments where series_id = s) = n - 1, 'la que borró el dueño no vuelve';
+  update appointment_series set created_until = created_until - 7 where id = s;
+  assert (_extend_series()->>'created')::int = 1, 'crea la que falta';
+end $$;
+-- Otro dueño no la ve ni la para; el suyo, desde una fecha
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from appointment_series) = 0; end $$;
+select expect_error($$select owner_stop_series((select v from ctx where k='v17series')::uuid)$$, 'CITA_NO_EXISTE');
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000017';
+do $$ declare s uuid := (select v from ctx where k='v17series')::uuid; total int; n int; begin
+  update appointments set series_id = null where series_id = s;
+  select count(*) into total from appointments where series_id = s;
+  assert total > 1, 'el dueño no puede soltar la cita de su serie a mano';
+  n := owner_stop_series(s, (select starts_at + interval '1 hour' from appointments where series_id = s order by starts_at limit 1));
+  assert n = total - 1, 'cancela las siguientes y deja la primera: ' || n;
+  assert not (select active from appointment_series where id = s);
+end $$;
+reset role;
+do $$ begin assert (_extend_series()->>'created')::int = 0, 'parada: no crea más'; end $$;
+
+-- Cumpleaños: el día y el mes; solo fechas que existen; el 29 de febrero se felicita el 28 si no es bisiesto
+set role authenticated;
+insert into customer_notes (business_id, phone, birthday) values (pg_temp.v17('biz'), '5355590003', to_char(now() at time zone 'Etc/GMT+4', 'MM-DD'));
+insert into customer_notes (business_id, phone, birthday) values (pg_temp.v17('biz'), '5355590004', '02-29');
+select expect_error($$update customer_notes set birthday = '02-30' where phone = '5355590004'$$, 'birthday_check');
+select expect_error($$update customer_notes set birthday = '1990-02-03' where phone = '5355590004'$$, 'birthday_check');
+do $$ begin
+  assert owner_birthdays() @> '[{"phone": "5355590003", "name": "Clienta Wendy"}]', 'hoy cumple años';
+  assert (select x->>'birthday' from jsonb_array_elements(owner_customers()) x where x->>'phone' = '5355590004') = '02-29', 'sale en su ficha';
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from _birthdays(pg_temp.v17('biz'), '2027-02-28') where phone = '5355590004');
+  assert not exists (select 1 from _birthdays(pg_temp.v17('biz'), '2028-02-28') where phone = '5355590004');
+  assert exists (select 1 from _birthdays(pg_temp.v17('biz'), '2028-02-29') where phone = '5355590004');
+  perform _send_birthday_alerts();
+end $$;
+
+-- Texto del recordatorio: vacío vuelve a ser el de siempre
+set role authenticated;
+update businesses set reminder_text = '  Hola {nombre}  ' where slug = 'salon-v17';
+do $$ begin assert (select reminder_text from businesses where slug = 'salon-v17') = 'Hola {nombre}'; end $$;
+update businesses set reminder_text = '   ' where slug = 'salon-v17';
+do $$ begin assert (select reminder_text from businesses where slug = 'salon-v17') is null; end $$;
+
+-- Comisiones: por lo cobrado de verdad, sin propinas; las ausencias aparte
+reset role;
+delete from appointments where business_id = pg_temp.v17('biz');
+insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, total, status, source, staff_id, paid_amount, tip) values
+  (pg_temp.v17('biz'), 'v17a', now() - interval '26 hours', now() - interval '25 hours', 'Uno', '1', 100, 'completada', 'manual', pg_temp.v17('Vera'), 80, 15),
+  (pg_temp.v17('biz'), 'v17b', now() - interval '28 hours', now() - interval '27 hours', 'Uno', '1', 50, 'completada', 'manual', pg_temp.v17('Vera'), null, 0),
+  (pg_temp.v17('biz'), 'v17c', now() - interval '30 hours', now() - interval '29 hours', 'Dos', '2', 70, 'no_asistio', 'manual', pg_temp.v17('Vera'), null, 0),
+  (pg_temp.v17('biz'), 'v17d', now() - interval '30 hours', now() - interval '29 hours', 'Tres', '3', 60, 'completada', 'manual', null, null, 0);
+set role authenticated;
+do $$ declare r jsonb := owner_staff_stats(current_date - 5, current_date + 1); v jsonb; begin
+  select x into v from jsonb_array_elements(r) x where x->>'name' = 'Vera';
+  assert (v->>'revenue')::numeric = 130 and (v->>'commission')::numeric = 52 and (v->>'tips')::numeric = 15, v::text;
+  assert (v->>'done')::int = 2 and (v->>'customers')::int = 1 and (v->>'no_shows')::int = 1, v::text;
+  assert (select (x->>'revenue')::numeric from jsonb_array_elements(r) x where x->>'id' is null) = 60, 'las citas del dueño, aparte';
+  assert (select (x->>'done')::int from jsonb_array_elements(r) x where x->>'name' = 'Wendy') = 0, 'quien no atendió sale a cero';
+end $$;
+reset role;
+delete from businesses where slug = 'salon-v17';
+delete from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000017';
 set role authenticated;
 
 -- ===== Borrar dueños =====
