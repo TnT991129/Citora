@@ -449,12 +449,13 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
 6. Después, por este orden: resto de la sección 3, comisiones, precio por profesional, cuentas de
    trabajadores, productos y sucursales.
 
-## 9. Versión 1.7.0 — hecha el 23 de diciembre de 2026, pendiente de probar en `staging` y publicar
+## 9. Versión 1.7.0 — ✅ publicada el 23 de diciembre de 2026
 
 - Texto propio del recordatorio de WhatsApp, citas fijas (semanales o cada 15 días), limpieza entre
   citas, cumpleaños de clientes, estadísticas y comisión por profesional, precio por profesional y
   tienda de temas.
-- **Cambia la base de datos:** hay que aplicar `supabase/schema.sql` (primero en staging).
+- **Base de datos:** `supabase/schema.sql` ya aplicado en la oficial. La de staging no: falta el secreto
+  `SUPABASE_DB_URL_STAGING` en GitHub.
 - **Quedó fuera:** ausencias por profesional, tarjetas de fidelidad, cuentas para trabajadores,
   productos, sucursales y citas con varios profesionales.
 - **Por comprobar en un móvil de verdad:** los avisos push en iPhone.
