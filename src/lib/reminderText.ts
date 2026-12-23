@@ -38,11 +38,13 @@ export function fillReminder(text: string, d: ReminderData): string {
     .split('\n')
     .map((line) => {
       let empty = false
-      const out = line.replace(/\{([^{}\n]{1,20})\}/g, (all, w: string) => {
+      const out = line.replace(/\{([^{}\n]{1,20})\}/g, (all, w: string, at: number) => {
         const f = field(w)
         if (!f) return all
         if (!d[f]) empty = true
-        return d[f]
+        // «a las {hora}.» con «4:00 p.m.»: un solo punto
+        const next = line.slice(at + all.length)
+        return d[f].endsWith('.') && /^\.(?!\.)/.test(next) ? d[f].slice(0, -1) : d[f]
       })
       return empty && !/[\p{L}\p{N}]/u.test(out) ? null : out
     })

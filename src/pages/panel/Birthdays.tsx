@@ -90,7 +90,7 @@ export function Congratulate({ person, onClose }: { person: Person; onClose: () 
         )}
         <div>
           <p className="mb-2 text-sm font-semibold">{t('Así le llegará')}</p>
-          <p className="whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-emerald-50 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200">{text}</p>
+          <p className="whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-emerald-50 p-3.5 text-sm text-emerald-900 ring-1 ring-emerald-200">{text}</p>
         </div>
       </div>
     </Modal>

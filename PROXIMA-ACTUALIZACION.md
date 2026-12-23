@@ -289,14 +289,12 @@ Está en la rama `claude/dias-prueba-por-version` (sale de `main`, sin el redise
 4. Cuando se publique el rediseño de noche (portada, asistente y páginas de temas), usar en él
    `trialDaysOf(prices)` en lugar de `prices.trial_days`.
 
-## 6. Para la actualización siguiente (no esta): tienda de temas y tarjetas de fidelidad
+## 6. Tienda de temas (✅ hecha, versión 1.7.0) y tarjetas de fidelidad (pendiente)
 
-Decidido el 11 de diciembre de 2026. **En esta actualización solo salen anunciadas y bloqueadas**:
-en el panel, Más → "Próximamente", cada una con un candado y sin poder abrirse (`COMING_SOON` en
-`panel/More.tsx`). Cuando estén hechas, pasan a `TOOLS` (`lib/onboarding.ts`) y se quitan de ahí.
+La **tienda de temas** sencilla está hecha en la 1.7.0 (`lib/themes.ts`, `panel/Themes.tsx`): diez
+diseños gratis que solo cambian colores, letra, botones y fondo de lo que guarda Apariencia. Las
+**tarjetas de fidelidad** siguen anunciadas y bloqueadas («Pronto»).
 
-- **Tienda de temas:** diseños listos para la página de reservas del negocio, que se aplican con un
-  toque (sobre lo que ya guarda Apariencia).
 - **Tarjetas de fidelidad:** tarjetas de sellos para los clientes, que premian a quien vuelve.
   Ojo: ya existe una versión sencilla, "Tarjeta de cliente fiel" en Reglas de reserva (cada N
   visitas, un premio; `loyalty_enabled`, `loyalty_every`, `loyalty_reward`). **No se toca ni se
@@ -340,7 +338,7 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
 - Cada sección con varias opciones abre su **menú propio** al lado:
   - Dinero: Caja del día, Estadísticas, Gastos, Ingresos extra, Inversiones.
   - Mi página: Enlace y compartir, Servicios y precios, Horario, Apariencia, Galería, Opiniones,
-    Tienda de temas (bloqueada, «Pronto»).
+    Tienda de temas.
   - Atraer: Recordatorios, Lista de espera, Cupones, Bonos, Tarjetas de fidelidad (bloqueada).
   - Equipo: Equipo, Reglas de reserva.
   - Cuenta: Mensualidad, Ajustes y avisos, Respaldo, Invita y gana meses, Instalar el panel.
@@ -377,7 +375,7 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
   de la base de datos ni lo que guarda cada opción, solo la navegación y las pantallas.
 - Todas las rutas actuales del panel deben seguir abriendo (redirigir las viejas a su sitio nuevo)
   para que no se rompan enlaces ni el tutorial.
-- Tienda de temas y Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
+- Las Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
 - El tutorial paso a paso tendrá que señalar los sitios nuevos.
 
 ## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — publicado
@@ -450,3 +448,13 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
 5. Dividir en Solo / Equipo y lanzar.
 6. Después, por este orden: resto de la sección 3, comisiones, precio por profesional, cuentas de
    trabajadores, productos y sucursales.
+
+## 9. Versión 1.7.0 — hecha el 23 de diciembre de 2026, pendiente de probar en `staging` y publicar
+
+- Texto propio del recordatorio de WhatsApp, citas fijas (semanales o cada 15 días), limpieza entre
+  citas, cumpleaños de clientes, estadísticas y comisión por profesional, precio por profesional y
+  tienda de temas.
+- **Cambia la base de datos:** hay que aplicar `supabase/schema.sql` (primero en staging).
+- **Quedó fuera:** ausencias por profesional, tarjetas de fidelidad, cuentas para trabajadores,
+  productos, sucursales y citas con varios profesionales.
+- **Por comprobar en un móvil de verdad:** los avisos push en iPhone.

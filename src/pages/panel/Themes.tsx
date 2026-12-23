@@ -113,7 +113,7 @@ export default function Themes() {
 function Swatch({ theme }: { theme: Theme }) {
   const { appearance, color_primary } = applyTheme(theme, {}, null)
   return (
-    <span className="block" style={lookStyle(appearance, color_primary)} aria-hidden>
+    <span className="lpx-keep block" style={lookStyle(appearance, color_primary)} aria-hidden>
       <span
         className="flex h-20 items-center justify-center px-2 text-center text-lg font-extrabold leading-tight text-[#fff]"
         style={{ background: theme.color2 ? `linear-gradient(${theme.angle || 135}deg, ${theme.color}, ${theme.color2})` : theme.color, fontFamily: FONTS[theme.font].family }}

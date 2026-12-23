@@ -248,7 +248,7 @@ function Toolbar({ day, today, onDay, team, who, onWho, onNew, onPublish, weekLi
         </button>
       </div>
       <div className="flex rounded-[10px] border border-slate-200 p-[3px]" role="group" aria-label={tx('Vista')}>
-        <span className="rounded-[7px] bg-brand px-3 py-1 text-[13.5px] font-semibold text-[#140a04]" aria-current="true">{tx('Día')}</span>
+        <span className="rounded-[7px] bg-brand px-3 py-1 text-[13.5px] font-semibold text-white" aria-current="true">{tx('Día')}</span>
         <Link to={weekLink} className="rounded-[7px] px-3 py-1 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900">{tx('Semana')}</Link>
       </div>
       {team.length > 1 && (

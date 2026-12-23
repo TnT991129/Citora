@@ -11,6 +11,10 @@ describe('texto propio del recordatorio', () => {
     expect(fillReminder('Hola {nombre}\n📍 {direccion}\n\nNos vemos', d)).toBe('Hola Ana\n\nNos vemos')
     expect(fillReminder('Estamos en {direccion}', d)).toBe('Estamos en')
   })
+  it('no deja dos puntos seguidos tras la hora', () => {
+    expect(fillReminder('A las {hora}. Ven', d)).toBe('A las 4:00 p. m. Ven')
+    expect(fillReminder('A las {hora}...', d)).toBe('A las 4:00 p. m....')
+  })
   it('lo que no conoce lo deja y lo señala', () => {
     expect(fillReminder('Hola {nombe}', d)).toBe('Hola {nombe}')
     expect(unknownFields('Hola {nombe} {hora} {nombe}')).toEqual(['{nombe}'])

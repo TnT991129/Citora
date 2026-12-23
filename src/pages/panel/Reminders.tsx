@@ -187,7 +187,7 @@ function MessageEditor({ onClose }: { onClose: () => void }) {
         {wrong.length > 0 && <Alert kind="warning">{t('No conocemos {list}: saldría tal cual. Usa los botones de arriba.', { list: wrong.join(', ') })}</Alert>}
         <div>
           <p className="mb-2 text-sm font-semibold">{t('Así le llegará')}</p>
-          <p className="whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-emerald-50 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200">{preview}</p>
+          <p className="whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-emerald-50 p-3.5 text-sm text-emerald-900 ring-1 ring-emerald-200">{preview}</p>
         </div>
         <button type="button" onClick={() => setText(defaultReminder())} className="text-sm font-semibold text-slate-600 underline">{t('Volver al texto de Citora')}</button>
         <p className="text-xs text-slate-500">{t('Vale para los recordatorios que mandas por WhatsApp. Los avisos automáticos (notificaciones y correos) siguen con su texto.')}</p>

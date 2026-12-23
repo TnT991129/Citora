@@ -683,10 +683,12 @@ function StaffCard({ name, hint, icon, photo, price, selected, onClick }: { name
     <button type="button" onClick={onClick} className={`card flex w-full items-center gap-3 text-left transition hover:ring-2 hover:ring-brand ${selected ? 'ring-2 ring-brand' : ''}`}>
       {photo ? <img src={photo} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <Initial name={name} any={icon === 'any'} />}
       <span className="min-w-0 flex-1">
-        <span className="block font-bold">{name}</span>
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 font-bold">{name}</span>
+          {price && <span className="shrink-0 font-bold tabular-nums text-slate-900">{price}</span>}
+        </span>
         <span className="block text-sm text-slate-500">{hint}</span>
       </span>
-      {price && <span className="shrink-0 font-bold tabular-nums text-slate-900">{price}</span>}
       <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
     </button>
   )
