@@ -1,7 +1,7 @@
 // Versión de Citora y lo nuevo en ella. Al publicar una versión nueva: cambiar APP_VERSION (y la de
 // package.json) y escribir sus novedades aquí. A cada dueño se le muestran una sola vez al entrar a
 // su panel (ver components/WhatsNew.tsx).
-export const APP_VERSION: string = '1.8.1'
+export const APP_VERSION: string = '1.8.0'
 
 export interface ReleaseSection {
   icon: string

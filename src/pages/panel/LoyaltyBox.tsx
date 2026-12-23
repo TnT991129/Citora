@@ -9,7 +9,7 @@ import type { Appointment, LoyaltyEntry } from '../../lib/types'
 import { usePanel } from './context'
 import { t } from '../../lib/i18n'
 
-/** active falta si la base es anterior a la 1.8.1: entonces todos tienen tarjeta */
+/** active falta si la base es anterior: entonces todos tienen tarjeta */
 interface CardData { stamps: number; active?: boolean; entries: LoyaltyEntry[] }
 
 /** La tarjeta de fidelidad de un cliente. Con una cita, el premio se usa en ella; sin cita (su ficha),

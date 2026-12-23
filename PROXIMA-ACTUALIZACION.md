@@ -463,8 +463,5 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
 
 - Tarjetas de fidelidad (sección 6). `supabase/schema.sql` ya aplicado en la base oficial antes
   de publicar la web.
-
-## 11. Versión 1.8.1 — hecha, pendiente de publicar
-
-- Tarjetas de fidelidad para todos o solo para los clientes que elija el dueño (`loyalty_selected`,
-  tabla `loyalty_members`). **Cambia la base de datos:** aplicarla antes de publicar la web.
+- Añadido después, dentro de la misma 1.8.0: la tarjeta puede ser para todos o solo para los clientes
+  que elija el dueño (`loyalty_selected`, tabla `loyalty_members`).

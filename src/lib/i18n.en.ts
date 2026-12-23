@@ -2714,7 +2714,6 @@ export const EN: Record<string, string> = {
   "Aún no ha llenado su tarjeta.": "They haven't filled their card yet.",
   "En esta cita ya se usó un premio.": "A reward was already used on this appointment.",
   "Esta cita ya está cobrada, así que su precio no se puede cambiar.": "This appointment is already paid, so its price can't be changed.",
-  // 1.8.1
   "Sin tarjeta de fidelidad": "No loyalty card",
   "Darle la tarjeta": "Give them the card",
   "Tarjeta dada": "Card given",
