@@ -459,7 +459,7 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
   productos, sucursales y citas con varios profesionales.
 - **Por comprobar en un móvil de verdad:** los avisos push en iPhone.
 
-## 10. Versión 1.8.0 — hecha el 23 de diciembre de 2026, pendiente de publicar
+## 10. Versión 1.8.0 — ✅ publicada el 23 de diciembre de 2026
 
-- Tarjetas de fidelidad (sección 6). **Cambia la base de datos:** aplicar `supabase/schema.sql` antes
+- Tarjetas de fidelidad (sección 6). `supabase/schema.sql` ya aplicado en la base oficial antes
   de publicar la web.
