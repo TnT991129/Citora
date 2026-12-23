@@ -62,6 +62,8 @@ export interface Business {
   onboarding?: Onboarding
   /** Meta de ingresos del mes (Estadísticas). Vacía: sin meta */
   monthly_goal?: number | null
+  /** Texto propio del recordatorio de WhatsApp (ver lib/reminderText.ts). Vacío: el de Citora */
+  reminder_text?: string | null
   plan: PlanKey | null
   trial_ends_at: string
   paid_until: string | null
@@ -86,6 +88,8 @@ export interface Service {
   options: ServiceOption[]
   /** El cliente puede elegir varias opciones a la vez (se suman los precios) */
   multi_options: boolean
+  /** Minutos para limpiar o preparar después: no se pueden reservar. Falta si la base es anterior a la 1.7 */
+  cleanup_min?: number
 }
 
 /** Opción de precio dentro de un servicio. Todas duran lo mismo. */
@@ -158,6 +162,10 @@ export interface Appointment {
   tip?: number
   pay_method?: PayMethod | null
   paid_at?: string | null
+  /** Minutos de limpieza después de la cita */
+  cleanup_min?: number
+  /** Cita fija a la que pertenece (se repite sola) */
+  series_id?: string | null
   appointment_services?: AppointmentService[]
 }
 
@@ -171,6 +179,8 @@ export interface Staff {
   /** true = solo hace sus propios servicios (los crea con su enlace); false = sin ninguno marcado, hace todos */
   own_services?: boolean
   specialty?: string | null
+  /** % de comisión sobre lo que factura (Estadísticas). Vacío: sin comisión */
+  commission_pct?: number | null
   active: boolean
   position: number
   created_at: string
@@ -198,6 +208,41 @@ export interface PublicStaff {
   all_services?: boolean
   /** Ej. "Uñas": sus servicios salen agrupados con este título */
   specialty?: string | null
+  /** Sus precios propios: {"<servicio>": 25, "<servicio>:<opción>": 30} (ver lib/staffPrices.ts) */
+  prices?: Record<string, number>
+}
+
+/** Precio propio de un profesional en un servicio (o en una de sus opciones; '' = sin opciones) */
+export interface StaffServicePrice {
+  staff_id: string
+  service_id: string
+  option_id: string
+  price: number
+}
+
+/** Cita fija: se repite sola cada semana o cada 15 días */
+export interface AppointmentSeries {
+  id: string
+  every_days: 7 | 14
+  start_day: string
+  local_time: string
+  active: boolean
+}
+
+/** owner_staff_stats: lo de cada profesional en un periodo (id null = la agenda del dueño) */
+export interface StaffStats {
+  id: string | null
+  name: string
+  photo_url: string | null
+  active: boolean
+  bookings: number
+  done: number
+  customers: number
+  no_shows: number
+  revenue: number
+  tips: number
+  commission_pct: number | null
+  commission: number
 }
 
 export interface Discount {
@@ -433,6 +478,8 @@ export interface CustomerSummary {
   next_at: string | null
   note: string | null
   tags: string[]
+  /** Cumpleaños "MM-DD", sin el año */
+  birthday?: string | null
 }
 
 export interface OwnerStats {

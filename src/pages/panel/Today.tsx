@@ -15,6 +15,7 @@ import { DayTimeline, PublishFreeSlots, useDaySlots } from './DayTimeline'
 import { FirstSteps, useFirstStepsVisible } from './FirstSteps'
 import { Icon } from './Panel'
 import { NewAppointment } from './NewAppointment'
+import { BirthdayCard } from './Birthdays'
 import { RateCard } from './RateCard'
 import { demoDay, demoSlots } from './tutorial'
 import { serverNow } from '../../lib/clockSkew'
@@ -167,6 +168,7 @@ export default function Today() {
       {!demo && <FirstSteps />}
 
       <RateCard />
+      {!demo && <BirthdayCard />}
 
       {error && <Alert>{error}</Alert>}
 

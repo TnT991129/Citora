@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { HelpTip } from '../../components/HelpTip'
-import { Alert, Button, Field, LinkButton, Modal, StatusBadge, WhatsAppIcon } from '../../components/ui'
+import { Alert, Button, Field, LinkButton, Modal, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { buildMessage, isUnmarked, MESSAGE_LABELS, type MessageKind } from '../../lib/appointments'
+import { serverNow } from '../../lib/clockSkew'
 import { errorMessage } from '../../lib/errors'
 import { dateKey, duration, money, price, timeOf, dayTitle } from '../../lib/format'
 import { hasPayment, owed, parseAmount, PAY_METHODS, payMethodLabel } from '../../lib/payment'
 import { hasModule } from '../../lib/plans'
 import { supabase } from '../../lib/supabase'
-import type { Appointment, AppointmentStatus, PayMethod } from '../../lib/types'
+import type { Appointment, AppointmentSeries, AppointmentStatus, PayMethod } from '../../lib/types'
 import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
-import { t } from '../../lib/i18n'
+import { t, tn } from '../../lib/i18n'
 
 export function AppointmentModal({ appointment, onClose, onChanged, complete, move: startMoving }: {
   appointment: Appointment
@@ -81,6 +82,7 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
             {a.staff_id && staff.find((s) => s.id === a.staff_id) && (
               <p className="text-sm text-slate-600">{t('Con')}{' '}<b>{staff.find((s) => s.id === a.staff_id)!.name}</b></p>
             )}
+            {Number(a.cleanup_min) > 0 && <p className="text-sm text-slate-500">{t('Después, {d} de limpieza', { d: duration(Number(a.cleanup_min)) })}</p>}
           </div>
           <span className="flex items-center gap-1.5">
             <StatusBadge status={unmarked ? 'sin_marcar' : a.status} />
@@ -90,6 +92,8 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
             />
           </span>
         </div>
+
+        {a.series_id && <SeriesBox a={a} onStopped={onChanged} />}
 
         <div className="rounded-xl bg-slate-50 p-3">
           {(a.appointment_services || []).map((s, i) => (
@@ -187,6 +191,54 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
         {note !== (a.internal_note || '') && <Button size="sm" variant="secondary" onClick={saveNote} loading={busy === 'note'}>{t('Guardar nota')}</Button>}
       </div>
     </Modal>
+  )
+}
+
+/** Cita fija: cada cuánto se repite y el botón para pararla desde esta cita */
+function SeriesBox({ a, onStopped }: { a: Appointment; onStopped: () => void }) {
+  const [series, setSeries] = useState<AppointmentSeries | null>(null)
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    supabase.from('appointment_series').select('id, every_days, start_day, local_time, active').eq('id', a.series_id!).maybeSingle()
+      .then(({ data }) => setSeries(data as AppointmentSeries | null))
+  }, [a.series_id])
+
+  if (!series) return null
+  const upcoming = new Date(a.starts_at).getTime() > serverNow() && (a.status === 'pendiente' || a.status === 'confirmada')
+  const stop = async () => {
+    setBusy(true)
+    setError(null)
+    const { data, error } = await supabase.rpc('owner_stop_series', { p_id: series.id, p_from: a.starts_at })
+    setBusy(false)
+    if (error) return setError(errorMessage(error))
+    flash(tn(Number(data) || 0, 'Cita fija parada: {n} cita cancelada', 'Cita fija parada: {n} citas canceladas'))
+    onStopped()
+  }
+  return (
+    <div className="space-y-2 rounded-xl bg-brand/5 p-3 text-sm ring-1 ring-brand/15">
+      <div className="flex items-center justify-between gap-3">
+        <span>
+          <b>{series.every_days === 7 ? t('Cita fija · cada semana') : t('Cita fija · cada 15 días')}</b>
+          {!series.active && <span className="block text-slate-500">{t('Parada: ya no se crean más.')}</span>}
+        </span>
+        {series.active && !sure && <Button size="sm" variant="secondary" onClick={() => setSure(true)}>{t('Parar')}</Button>}
+      </div>
+      {sure && (
+        <div className="space-y-2">
+          <p className="text-slate-600">{upcoming
+            ? t('Se cancelan esta cita y todas las siguientes de esta cita fija. Las anteriores se quedan. Avisa tú al cliente.')
+            : t('Se cancelan todas las que quedan de esta cita fija. Las pasadas se quedan. Avisa tú al cliente.')}</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="danger" onClick={stop} loading={busy}>{t('Sí, parar')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSure(false)}>{t('No')}</Button>
+          </div>
+        </div>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
   )
 }
 

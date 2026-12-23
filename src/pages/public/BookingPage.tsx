@@ -22,6 +22,7 @@ import { hasMainService, ServicePicker } from './ServicePicker'
 import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../../lib/serviceOptions'
 import { Centered, PoweredBy, PublicHeader, Stars } from './shared'
 import { DepositPayPal } from './DepositPayPal'
+import { hasOwnPrice, pricesFor, totalRange } from '../../lib/staffPrices'
 import { t } from '../../lib/i18n'
 
 export default function BookingPage() {
@@ -265,16 +266,27 @@ function EditBooking({ booking, onClose, onDone }: {
     supabase.rpc('get_public_business', { p_slug: booking.business.slug }).then(({ data }) => setBiz(data as PublicBusiness))
   }, [booking.business.slug])
 
-  const services = biz?.services || []
+  const base = biz?.services || []
   const same = selected.length === original.length && selected.every((id) => original.includes(id))
     && Object.entries(originalChoice).every(([id, o]) => [...(choice[id] || [])].sort().join(',') === [...o].sort().join(','))
-  const chosen = applyOptions(services.filter((s) => selected.includes(s.id)), choice)
+  const chosen = applyOptions(base.filter((s) => selected.includes(s.id)), choice)
   const minutes = same ? booking.services.reduce((a, s) => a + s.duration_min, 0) : chosen.reduce((a, s) => a + s.duration_min, 0)
-  const total = same ? Number(booking.total) : chosen.reduce((a, s) => a + Number(s.price), 0)
   const rate = same ? booking.usd_rate : biz ? cupRate(biz) : null
   const team = biz && hasModule(biz.plan, 'empleados') ? biz.staff || [] : []
-  const eligibleTeam = team.filter((s) => staffDoes(s, requiredIds(selected, services, team)))
-  const who = whoAttends(selected, services, team)
+  const eligibleTeam = team.filter((s) => staffDoes(s, requiredIds(selected, base, team)))
+  const who = whoAttends(selected, base, team)
+  // Precio según quién atienda. Como edit_booking: se recalcula si cambian los servicios, o si cambia la
+  // persona (o la hora, con «Cualquiera») y alguna tiene precio propio
+  const person = who === 'dueno' ? null : eligibleTeam.length === 1 ? eligibleTeam[0] : team.find((s) => s.id === staffId) || null
+  const services = pricesFor(base, team, person)
+  const before = team.find((s) => s.id === booking.staff_id)
+  const people = person ? [person] : who === 'dueno' ? [] : eligibleTeam
+  const newPerson = same && (person?.id || null) !== (booking.staff_id || null) && who !== 'dueno'
+    && [before, ...people].some((p) => hasOwnPrice(p, selected))
+  const range = totalRange(base, selected, choice, people)
+  const full = same && !newPerson
+  const total = full ? Number(booking.total) : range.min
+  const varies = !full && range.min !== range.max
   const openDays = new Set((biz?.schedule || []).filter((d) => d.is_open).map((d) => d.weekday))
   const closed = new Set(biz?.closed_days || [])
 
@@ -310,7 +322,7 @@ function EditBooking({ booking, onClose, onDone }: {
       open
       onClose={onClose}
       title={t('Editar mi cita')}
-      footer={<Button block onClick={save} loading={busy} disabled={!biz?.accepting}>{t('Guardar cambios ·')}{' '}{price(total, booking.business.currency, rate)}</Button>}
+      footer={<Button block onClick={save} loading={busy} disabled={!biz?.accepting}>{t('Guardar cambios ·')}{' '}{varies ? `${t('desde')} ` : ''}{price(total, booking.business.currency, rate)}</Button>}
     >
       {!biz ? (
         <PageLoader />

@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ColorPicker } from '../../components/ColorPicker'
 import { Alert, Button, Field, Toggle, flash } from '../../components/ui'
 import { GRADIENT_PRESETS } from '../../lib/brand'
-import { BUTTON_SHAPES, FONTS, GRADIENT_ANGLES, PAGE_BACKGROUNDS, gradientCss, loadFont, pageBackground, shows, type Appearance as Look, type ButtonShape, type FontKey } from '../../lib/appearance'
+import { BUTTON_SHAPES, FONTS, GRADIENT_ANGLES, PAGE_BACKGROUNDS, loadFont, shows, type Appearance as Look, type ButtonShape, type FontKey } from '../../lib/appearance'
 import { errorMessage } from '../../lib/errors'
-import { cupRate, price } from '../../lib/format'
 import { imageExt, shrinkImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import { publicUrl } from '../../lib/url'
-import { Announcement, BusinessHero } from '../public/shared'
 import { usePanel } from './context'
+import { LookPreview } from './LookPreview'
 import { t } from '../../lib/i18n'
 
 /** Personalización de la web del negocio, con vista previa en vivo */
@@ -82,13 +81,6 @@ export default function Appearance() {
     reloadBusiness()
   }
 
-  const previewStyle = {
-    fontFamily: FONTS[font].family,
-    '--btn-radius': BUTTON_SHAPES[buttons].radius,
-    '--brand-rgb': hexToRgb(color),
-    '--btn-gradient': (look.gradient_buttons && gradientCss(look)) || 'none',
-    background: pageBackground(look) || '#f8fafc',
-  } as CSSProperties
   const changed = color !== business.color_primary || JSON.stringify(look) !== JSON.stringify(business.appearance || {})
   const coverValue = business.cover_url && (look.cover_style === 'image' || !look.cover_style)
     ? 'image' : look.cover_style === 'gradient' && look.color2 ? 'gradient' : 'color'
@@ -106,6 +98,14 @@ export default function Appearance() {
           {t('Cómo se ve tu web para tus clientes. El color, el logo y la descripción están en')}{' '}<Link to={link('ajustes')} className="font-semibold text-brand">{t('Ajustes')}</Link>.
         </p>
       </div>
+
+      <Link to={link('temas')} className="card flex items-center justify-between gap-3">
+        <span>
+          <span className="block font-bold">{t('¿Prefieres uno ya hecho?')}</span>
+          <span className="block text-sm text-slate-500">{t('En la Tienda de temas hay diseños listos: se ponen con un toque.')}</span>
+        </span>
+        <span className="shrink-0 text-sm font-semibold text-brand">{t('Ver temas')}</span>
+      </Link>
 
       <div className="grid gap-5 md:grid-cols-[1fr_320px] md:items-start">
         <div className="space-y-5">
@@ -277,23 +277,7 @@ export default function Appearance() {
         {/* Vista previa */}
         <div className="md:sticky md:top-20">
           <p className="mb-2 text-sm font-semibold text-slate-500">{t('Vista previa')}</p>
-          <div className="overflow-hidden rounded-3xl shadow-lg ring-1 ring-slate-200" style={previewStyle}>
-            <BusinessHero preview business={{ ...business, appearance: look }} />
-            <div className="space-y-3 p-3">
-              <Announcement text={look.announcement} />
-              <div className="rounded-xl bg-white p-3 text-sm shadow-sm ring-1 ring-slate-200">
-                <p className="font-bold">{t('Servicios')}</p>
-                <div className="mt-1 flex justify-between">
-                  <span>
-                    {t('Servicio de ejemplo')}
-                    {shows(look, 'show_durations') && <span className="block text-xs text-slate-500">{t('45 min')}</span>}
-                  </span>
-                  {shows(look, 'show_prices') && <span className="font-semibold">{business.currency === 'CUP' ? price(500, 'CUP') : price(business.currency === 'USD' ? 5 : 20, business.currency, cupRate(business))}</span>}
-                </div>
-              </div>
-              <div className="rounded-btn bg-brand bg-btn-grad py-3 text-center font-bold text-white">{look.book_label || t('Reservar cita')}</div>
-            </div>
-          </div>
+          <LookPreview business={business} look={look} color={color} />
           <a href={publicUrl(business.slug)} target="_blank" rel="noreferrer" className="mt-3 block text-center text-sm font-semibold text-brand">
             {t('Ver mi web de verdad →')}
           </a>
@@ -371,10 +355,4 @@ function ToggleRow({ checked, onChange, label }: { checked: boolean; onChange: (
       <Toggle checked={checked} onChange={onChange} label={label} />
     </div>
   )
-}
-
-/** "#f0532e" → "240 83 46" (formato de la variable --brand-rgb) */
-function hexToRgb(hex: string): string {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  return m ? `${parseInt(m[1], 16)} ${parseInt(m[2], 16)} ${parseInt(m[3], 16)}` : '240 83 46'
 }

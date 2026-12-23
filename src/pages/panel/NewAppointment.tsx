@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Alert, Button, Modal, Spinner } from '../../components/ui'
+import { Alert, Button, Modal, Spinner, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { addDays, cupRate, dayTitle, duration, price, shortDate, time12, todayKey } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
-import type { CustomerSummary } from '../../lib/types'
+import type { CustomerSummary, StaffServicePrice } from '../../lib/types'
+import { priceKey, withPrices, type PersonPrices } from '../../lib/staffPrices'
 import { ServicePicker } from '../public/ServicePicker'
 import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../../lib/serviceOptions'
 import { usePanel } from './context'
-import { t as tx } from '../../lib/i18n'
+import { t as tx, tn } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
 /** Cita añadida por el dueño (por ejemplo, alguien que llamó). Puede ser a cualquier hora. */
@@ -30,10 +31,26 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
   const [staffId, setStaffId] = useState<string>(team.length === 1 ? team[0].id : team.some((s) => s.id === defaultStaff) ? defaultStaff! : '')
+  // Cita fija: se repite cada 7 o 14 días (0 = una sola vez)
+  const [every, setEvery] = useState<0 | 7 | 14>(0)
+  const [result, setResult] = useState<SeriesResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const chosen = applyOptions(active.filter((s) => selected.includes(s.id)), choice)
+  // Precios propios de cada profesional (si la base es anterior a la 1.7, falla y valen los normales)
+  const [prices, setPrices] = useState<Record<string, PersonPrices>>({})
+  const hasTeam = team.length > 0
+  useEffect(() => {
+    if (!hasTeam) return
+    supabase.from('staff_service_prices').select('staff_id, service_id, option_id, price').then(({ data }) => {
+      const map: Record<string, PersonPrices> = {}
+      for (const r of (data as StaffServicePrice[] | null) || []) (map[r.staff_id] ||= {})[priceKey(r.service_id, r.option_id)] = Number(r.price)
+      setPrices(map)
+    })
+  }, [hasTeam])
+  const priced = useMemo(() => withPrices(active, prices[staffId]), [active, prices, staffId])
+
+  const chosen = applyOptions(priced.filter((s) => selected.includes(s.id)), choice)
   const total = chosen.reduce((a, s) => a + Number(s.price), 0)
   const minutes = chosen.reduce((a, s) => a + s.duration_min, 0) || 60
   const rate = cupRate(business)
@@ -47,7 +64,8 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
     if (!/^\d{2}:\d{2}$/.test(time)) return setError(tx('Elige la hora.'))
     setBusy(true)
     setError(null)
-    const { error } = await supabase.rpc('owner_create_appointment', {
+    const { data, error } = await supabase.rpc(every ? 'owner_create_series' : 'owner_create_appointment', {
+      ...(every ? { p_every: every } : {}),
       p_service_ids: selected,
       p_date: date,
       p_time: time,
@@ -58,8 +76,32 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
       p_options: optionsFor(selected, choice),
     })
     setBusy(false)
-    if (error) setError(errorMessage(error))
-    else onCreated()
+    if (error) return setError(errorMessage(error))
+    if (!every) return onCreated()
+    const r = data as SeriesResult
+    // Si alguna fecha no se pudo, se enseña cuál antes de cerrar
+    if (r.skipped?.length) return setResult(r)
+    flash(tn(r.created, 'Cita fija creada: {n} cita apuntada', 'Cita fija creada: {n} citas apuntadas'))
+    onCreated()
+  }
+
+  if (result) {
+    return (
+      <Modal open onClose={onCreated} title={tx('Cita fija creada')} footer={<Button block onClick={onCreated}>{tx('Entendido')}</Button>}>
+        <div className="space-y-3">
+          <p>{tn(result.created, '{n} cita apuntada. Las siguientes se irán creando solas.', '{n} citas apuntadas. Las siguientes se irán creando solas.')}</p>
+          <Alert kind="warning">{tx('Estos días no se pudo. Si quieres, apúntalos tú a otra hora:')}</Alert>
+          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+            {result.skipped.map((s) => (
+              <li key={s.day} className="flex justify-between gap-3 px-3 py-2 text-sm">
+                <span className="font-semibold">{dayTitle(s.day)}</span>
+                <span className="text-slate-500">{s.reason === 'cerrado' ? tx('Cerrado') : s.reason === 'ocupado' ? tx('Ocupado') : tx('No se pudo')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Modal>
+    )
   }
 
   let n = 0
@@ -86,7 +128,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
         <Section n={++n} title={tx('Servicios')} aside={chosen.length > 0 ? duration(minutes) : undefined}>
           {active.length === 0
             ? <p className="text-sm text-slate-500">{tx('Todavía no tienes servicios. La cita durará 1 hora.')}</p>
-            : <ServicePicker services={active} selected={selected} onChange={setSelected} choice={choice} onChoice={setChoice} currency={business.currency} rate={rate} kind={business.business_type} />}
+            : <ServicePicker services={priced} selected={selected} onChange={setSelected} choice={choice} onChoice={setChoice} currency={business.currency} rate={rate} kind={business.business_type} />}
           {active.length > 0 && chosen.length === 0 && <p className="text-xs text-slate-500">{tx('Si no eliges ninguno, la cita durará 1 hora.')}</p>}
         </Section>
 
@@ -126,6 +168,19 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
           </label>
         </Section>
 
+        <Section n={++n} title={tx('¿Se repite?')}>
+          <div className="flex flex-wrap gap-2">
+            {([[0, tx('Solo esta vez')], [7, tx('Cada semana')], [14, tx('Cada 15 días')]] as const).map(([v, label]) => (
+              <Chip key={v} on={every === v} onClick={() => setEvery(v)}>{label}</Chip>
+            ))}
+          </div>
+          {every > 0 && (
+            <p className="text-sm text-slate-500">
+              {tx('Se apunta el mismo día y a la misma hora, y sigue sola hasta que la pares desde cualquiera de sus citas. Los días cerrados u ocupados se saltan.')}
+            </p>
+          )}
+        </Section>
+
         <Section n={++n} title={tx('Nota')} aside="opcional">
           <textarea className="input min-h-[72px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder={tx('Ej. Viene con su hija, prefiere corte bajo…')} maxLength={500} />
         </Section>
@@ -133,6 +188,8 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
     </Modal>
   )
 }
+
+interface SeriesResult { created: number; skipped: { day: string; reason: 'cerrado' | 'ocupado' | 'error' }[] }
 
 function Section({ n, title, aside, children }: { n: number; title: string; aside?: string; children: ReactNode }) {
   return (

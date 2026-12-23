@@ -61,7 +61,7 @@ export const SECTIONS: NavSection[] = [
       { id: 'apariencia', sub: 'apariencia', label: t('Apariencia'), icon: 'palette', keywords: t('colores logo portada') },
       { id: 'galeria', sub: 'galeria', label: t('Galería'), icon: 'image', keywords: t('fotos') },
       { id: 'opiniones', sub: 'opiniones', label: t('Opiniones'), icon: 'star', keywords: t('reseñas') },
-      { id: 'temas', label: t('Tienda de temas'), icon: 'palette', locked: true },
+      { id: 'temas', sub: 'temas', label: t('Tienda de temas'), icon: 'sparkles', keywords: t('diseños plantillas') },
     ],
   },
   {

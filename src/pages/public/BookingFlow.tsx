@@ -6,6 +6,7 @@ import { errorMessage } from '../../lib/errors'
 import { addDays, cupRate, displayPhone, policyText, duration, money, price, shortDate, time12, weekdayOf, weekStartFor, zonedToIso, dayTitle } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
+import { discountOn, pricesFor, rangePrices, totalRange, totalWith, withPrices } from '../../lib/staffPrices'
 import { track } from '../../lib/analytics'
 import { load, rememberBooking, save } from '../../lib/storage'
 import { supabase } from '../../lib/supabase'
@@ -89,9 +90,12 @@ export default function BookingFlow() {
   const [error, setError] = useState<string | null>(null)
 
   const services = useMemo(() => business?.services || [], [business])
-  const chosen = useMemo(() => applyOptions(services.filter((s) => selected.includes(s.id)), choice), [services, selected, choice])
-  const total = chosen.reduce((a, s) => a + Number(s.price), 0)
-  const minutes = chosen.reduce((a, s) => a + s.duration_min, 0)
+  // Lo elegido con su precio normal; el de la persona que atiende se calcula más abajo (ver chosen)
+  const picked = useMemo(() => applyOptions(services.filter((s) => selected.includes(s.id)), choice), [services, selected, choice])
+  // Con "Cualquiera disponible" y precios distintos: quién atendería y cuánto cuesta con esa persona
+  const [quote, setQuote] = useState<{ staffId: string | null; total: number } | null>(null)
+  const [quoting, setQuoting] = useState(false)
+  const minutes = picked.reduce((a, s) => a + s.duration_min, 0)
 
   // Lo elegido se guarda en esta pestaña mientras dura la reserva
   useEffect(() => {
@@ -112,6 +116,8 @@ export default function BookingFlow() {
 
   // Si cambian los servicios, el descuento se vuelve a calcular
   useEffect(() => setCoupon(null), [selected, choice])
+  // Y quién atendería, si cambia algo de la cita
+  useEffect(() => setQuote(null), [selected, choice, date, time, staffId])
 
   if (business === undefined) return <PageLoader />
   if (business === null) return <NotFound />
@@ -121,7 +127,7 @@ export default function BookingFlow() {
   const cover = gradientCss(business.appearance)
   const rate = cupRate(business)
   const team = hasModule(business.plan, 'empleados') ? business.staff || [] : []
-  const chosenIds = chosen.map((s) => s.id)
+  const chosenIds = picked.map((s) => s.id)
   // Quién puede atender: alguien del equipo, el dueño (sus servicios) o nadie (son de personas distintas)
   const who = whoAttends(chosenIds, services, team)
   // Solo se puede elegir a quien haga todos los servicios escogidos (si no marcó ninguno, hace todos)
@@ -140,14 +146,28 @@ export default function BookingFlow() {
   const last = steps.length - 1
   // Con servicios del dueño la cita es con él: no se manda ningún profesional
   const person = onlyOne || (withTeam ? team.find((s) => s.id === staffId) || null : null)
+  // Los precios: los de la persona elegida o, con "Cualquiera disponible", los de quien tocaría a esa hora
+  const booker = person || (quote && team.find((s) => s.id === quote.staffId)) || null
+  const shownServices = pricesFor(services, withTeam || !chosenIds.length ? team : [], booker)
+  const chosen = applyOptions(withTeam && !booker ? rangePrices(services, eligibleTeam).filter((s) => selected.includes(s.id)) : withPrices(services.filter((s) => selected.includes(s.id)), booker?.prices), choice)
+  const range = totalRange(services, selected, choice, booker ? [booker] : withTeam ? eligibleTeam : [])
+  // No todos cobran lo mismo y aún no se sabe quién atiende: "desde"
+  const varies = !quote && range.min !== range.max
+  const total = quote ? quote.total : range.min
+  const discount = coupon ? (coupon.percent != null || coupon.amount != null ? discountOn(total, coupon) : coupon.discount) : 0
+  const toPay = total - discount
+  const totalText = `${varies ? `${t('desde')} ` : ''}${price(toPay, currency, rate)}`
   // Lo que falta para seguir, en el propio botón ("Elige un servicio"): se ve antes de tocarlo
-  const missing = cur === 'servicio' && chosen.length === 0 ? t('Elige un servicio')
+  const missing = cur === 'servicio' && picked.length === 0 ? t('Elige un servicio')
     : cur === 'fecha' && !date ? t('Elige un día')
       : cur === 'fecha' && !time ? t('Elige una hora')
         : null
   // Para el resumen: a qué hora termina, con quién y dónde
   const endTime = time ? addMinutes(time, minutes) : null
-  const withWhom = team.length > 0 ? (withTeam ? person?.name || t('Cualquiera disponible') : ownerName) : null
+  // En "¿Con quién?", el precio de cada uno si no todos cobran lo mismo
+  const anyRange = totalRange(services, selected, choice, eligibleTeam)
+  const pricesDiffer = anyRange.min !== anyRange.max
+  const withWhom = team.length > 0 ? (withTeam ? booker?.name || t('Cualquiera disponible') : ownerName) : null
   const mapsUrl = business.appearance?.maps_url
     || (business.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}` : null)
 
@@ -199,6 +219,28 @@ export default function BookingFlow() {
       }
     }
     go(step + 1)
+    // Antes de confirmar tiene que ver el precio exacto
+    if (steps[step + 1] === 'confirmar' && varies) void askQuote()
+  }
+
+  /** Con "Cualquiera disponible" y precios distintos: pregunta quién atendería a esa hora y su precio */
+  const askQuote = async () => {
+    setQuoting(true)
+    setError(null)
+    const { data, error } = await supabase.rpc('quote_booking', {
+      p_slug: business.slug, p_service_ids: chosenIds, p_date: date, p_time: time, p_options: optionsFor(selected, choice), p_staff: null,
+    })
+    setQuoting(false)
+    if (error) {
+      setError(errorMessage(error))
+      if (/TURNO_/.test(error.message)) {
+        setTime(null)
+        setStep(steps.indexOf('fecha'))
+      }
+      return
+    }
+    const q = data as { staff_id: string | null; total: number }
+    setQuote({ staffId: q.staff_id, total: Number(q.total) })
   }
 
   /** Crea la cita y devuelve su token; si falla, pone el aviso (y vuelve al paso que toque) y lanza el error */
@@ -213,7 +255,7 @@ export default function BookingFlow() {
       p_phone: phone.trim(),
       p_note: note.trim() || null,
       p_code: coupon?.code || null,
-      p_staff: person?.id ?? null,
+      p_staff: booker?.id ?? null,
       p_options: optionsFor(selected, choice),
       ...(askEmail && email.trim() ? { p_email: email.trim() } : {}),
     })
@@ -239,6 +281,7 @@ export default function BookingFlow() {
   }
 
   const confirm = async () => {
+    if (varies) return askQuote()
     setBusy(true)
     setError(null)
     try {
@@ -283,7 +326,7 @@ export default function BookingFlow() {
 
         {cur === 'servicio' && (
           <div className="mt-4 space-y-4">
-            <ServicePicker services={services} selected={selected} onChange={changeServices} choice={choice} onChoice={setChoice} currency={currency} rate={rate} team={team} owner={ownerInfo(business)} kind={business.business_type} />
+            <ServicePicker services={shownServices} selected={selected} onChange={changeServices} choice={choice} onChoice={setChoice} currency={currency} rate={rate} team={team} owner={ownerInfo(business)} kind={business.business_type} />
             {hasModule(business.plan, 'descuentos') && chosen.length > 0 && (
               <CouponBox slug={business.slug} serviceIds={selected} options={optionsFor(selected, choice)} applied={coupon} onApplied={setCoupon} />
             )}
@@ -297,11 +340,12 @@ export default function BookingFlow() {
               name={t('Cualquiera disponible')}
               hint={t('Te atiende quien esté libre a la hora que elijas. Así verás más horas.')}
               icon="any"
+              price={pricesDiffer ? `${t('desde')} ${price(anyRange.min, currency, rate)}` : undefined}
               selected={staffId === null}
               onClick={() => pickStaff(null)}
             />
             {eligibleTeam.map((s) => (
-              <StaffCard key={s.id} name={s.name} photo={s.photo_url} hint={t('Ver sus horas libres')} selected={staffId === s.id} onClick={() => pickStaff(s.id)} />
+              <StaffCard key={s.id} name={s.name} photo={s.photo_url} hint={t('Ver sus horas libres')} price={pricesDiffer ? price(totalWith(services, selected, choice, s), currency, rate) : undefined} selected={staffId === s.id} onClick={() => pickStaff(s.id)} />
             ))}
             {eligibleTeam.length < team.length && (
               <p className="text-xs text-slate-400">{t('Algunas personas del equipo no hacen los servicios que elegiste.')}</p>
@@ -433,16 +477,22 @@ export default function BookingFlow() {
                     {coupon && (
                       <li className="flex justify-between gap-3 font-medium text-emerald-700">
                         <span className="min-w-0 break-words">{t('Descuento')} ({coupon.code})</span>
-                        <span className="shrink-0 text-right tabular-nums">-{money(coupon.discount, currency)}</span>
+                        <span className="shrink-0 text-right tabular-nums">-{money(discount, currency)}</span>
                       </li>
                     )}
                 </ul>
                 <div className="mt-3 flex justify-between gap-3 border-t border-slate-100 pt-3 text-lg font-bold">
                   <span className="shrink-0">{t('Total')}</span>
-                  <span className="min-w-0 text-right tabular-nums">{price(coupon ? coupon.total : total, currency, rate)}</span>
+                  <span className="min-w-0 text-right tabular-nums">{totalText}</span>
                 </div>
+                {quote && booker && (
+                  <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{t('A esa hora te atiende {name}. Este es su precio.', { name: booker.name })}</p>
+                )}
+                {varies && (
+                  <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{quoting ? t('Buscando quién te atiende y su precio…') : t('El precio depende de quién te atienda.')}</p>
+                )}
                 <p className="mt-1 text-sm text-slate-600">
-                  {(coupon ? coupon.total : total) <= 0
+                  {toPay <= 0 && !varies
                     ? t('Sin coste. Duración aproximada: {d}.', { d: duration(minutes) })
                     : payFirst
                       ? t('El resto se paga en el negocio. Duración aproximada: {d}.', { d: duration(minutes) })
@@ -529,7 +579,7 @@ export default function BookingFlow() {
                 <p className="whitespace-pre-line border-t border-slate-100 px-4 py-3 text-sm text-slate-700">{policyText(business.policies)}</p>
               </details>
             )}
-            {payFirst && (
+            {payFirst && !varies && (
               <DepositPayPal
                 getToken={holdToken}
                 clientId={business.paypal_client_id!}
@@ -567,7 +617,7 @@ export default function BookingFlow() {
             {date && <p className="font-semibold text-slate-900">{dayTitle(date)}{time ? ` · ${time12(time)}` : ''}</p>}
             <div className="flex justify-between gap-3 border-t border-slate-100 pt-3 font-bold text-slate-900">
               <span>{t('Total')}</span>
-              <span className="tabular-nums">{price(coupon ? coupon.total : total, currency, rate)}</span>
+              <span className="tabular-nums">{totalText}</span>
             </div>
           </div>
         </aside>
@@ -599,13 +649,13 @@ export default function BookingFlow() {
           {step > 0 && <Button variant="secondary" onClick={() => go(step - 1)} disabled={busy}>{t('Atrás')}</Button>}
           {step < last ? (
             <Button block size="lg" onClick={next} variant={missing ? 'secondary' : 'primary'}>
-              {missing || (cur === 'servicio' ? `${t('Continuar')} · ${price(coupon ? coupon.total : total, currency, rate)}`
+              {missing || (cur === 'servicio' ? `${t('Continuar')} · ${totalText}`
                 : cur === 'fecha' && date && time ? `${t('Continuar')} · ${shortDate(date)}, ${time12(time)}` : t('Continuar'))}
             </Button>
-          ) : payFirst ? (
+          ) : payFirst && !varies ? (
             <p className="flex-1 text-center text-sm font-semibold text-slate-600">{t('Paga el depósito arriba para confirmar tu reserva.')}</p>
           ) : (
-            <Button block size="lg" onClick={confirm} loading={busy}>{t('Confirmar reserva')}</Button>
+            <Button block size="lg" onClick={confirm} loading={busy || quoting}>{varies ? t('Ver el precio exacto') : t('Confirmar reserva')}</Button>
           )}
         </div>
       </div>
@@ -628,7 +678,7 @@ function Initial({ name, any }: { name: string; any?: boolean }) {
   )
 }
 
-function StaffCard({ name, hint, icon, photo, selected, onClick }: { name: string; hint: string; icon?: 'any'; photo?: string | null; selected: boolean; onClick: () => void }) {
+function StaffCard({ name, hint, icon, photo, price, selected, onClick }: { name: string; hint: string; /** Solo si no todos cobran lo mismo */ price?: string; icon?: 'any'; photo?: string | null; selected: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`card flex w-full items-center gap-3 text-left transition hover:ring-2 hover:ring-brand ${selected ? 'ring-2 ring-brand' : ''}`}>
       {photo ? <img src={photo} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <Initial name={name} any={icon === 'any'} />}
@@ -636,12 +686,13 @@ function StaffCard({ name, hint, icon, photo, selected, onClick }: { name: strin
         <span className="block font-bold">{name}</span>
         <span className="block text-sm text-slate-500">{hint}</span>
       </span>
+      {price && <span className="shrink-0 font-bold tabular-nums text-slate-900">{price}</span>}
       <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
     </button>
   )
 }
 
-type Coupon ={ code: string; percent: number | null; discount: number; total: number }
+type Coupon = { code: string; percent: number | null; amount?: number | null; discount: number }
 
 /** Lo elegido en la reserva, guardado en la pestaña (sessionStorage) por si recarga o cambia de app */
 interface Draft {
@@ -822,8 +873,8 @@ function CouponBox({ slug, serviceIds, options, applied, onApplied }: {
     const { data, error } = await supabase.rpc('check_discount', { p_slug: slug, p_code: code.trim(), p_service_ids: serviceIds, p_options: options })
     setBusy(false)
     if (error) return setError(errorMessage(error))
-    const d = data as { code: string; percent: number | null; discount: number; total: number }
-    onApplied({ code: d.code, percent: d.percent, discount: Number(d.discount), total: Number(d.total) })
+    const d = data as Coupon
+    onApplied({ code: d.code, percent: d.percent, amount: d.amount, discount: Number(d.discount) })
   }
 
   return (

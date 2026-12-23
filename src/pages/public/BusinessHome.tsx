@@ -9,14 +9,15 @@ import { savedBookings, type SavedBooking } from '../../lib/storage'
 import { waLink } from '../../lib/whatsapp'
 import { supabase } from '../../lib/supabase'
 import { clientPath } from '../../lib/url'
-import type { GalleryPhoto, PublicBooking, PublicBusiness, PublicReview, PublicService } from '../../lib/types'
+import type { GalleryPhoto, PublicBooking, PublicBusiness, PublicReview, PublicService, PublicStaff } from '../../lib/types'
 import NotFound from '../NotFound'
 import { shows } from '../../lib/appearance'
 import { track } from '../../lib/analytics'
 import { hasModule } from '../../lib/plans'
 import { Announcement, BusinessHero, Centered, Closed, PoweredBy, Stars, usePublicBusiness } from './shared'
 import { serverNow } from '../../lib/clockSkew'
-import { groupServices, ownerInfo } from '../../lib/staff'
+import { groupServices, ownerInfo, staffDoes } from '../../lib/staff'
+import { rangePrices, withPrices, type WithFrom } from '../../lib/staffPrices'
 import { GroupJump, GroupTitle } from './ServicePicker'
 import { IS_EN, t, tn } from '../../lib/i18n'
 
@@ -28,7 +29,7 @@ export default function BusinessHome() {
   // La guía no se abre sola: quien llega desde Instagram tiene que ver el negocio, no un tutorial
   const tour = useTour('client', { auto: false })
   // Servicio abierto en el panel de detalle (fotos y descripción)
-  const [shown, setShown] = useState<PublicService | null>(null)
+  const [shown, setShown] = useState<WithFrom<PublicService> | null>(null)
   // La barra de "Reservar" de abajo solo aparece cuando el botón de la portada ya no se ve (así no hay
   // dos botones iguales a la vez)
   const heroBook = useRef<HTMLAnchorElement>(null)
@@ -52,13 +53,14 @@ export default function BusinessHome() {
 
   const tz = business.timezone!
   const currency = business.currency!
-  const services = business.services || []
+  const team = hasModule(business.plan, 'empleados') ? business.staff || [] : []
+  // Si alguien del equipo cobra distinto, se enseña el precio más barato con «desde»
+  const services = rangePrices(business.services || [], team)
   const main = services.filter((s) => !s.is_extra)
   const extras = services.filter((s) => s.is_extra)
   const openDays = (business.schedule || []).filter((d) => d.is_open).map((d) => d.weekday)
   const minPrice = main.length ? Math.min(...main.map((s) => Number(s.price))) : 0
   const rate = cupRate(business)
-  const team = hasModule(business.plan, 'empleados') ? business.staff || [] : []
   // Con equipo, los servicios de cada profesional salen bajo su especialidad
   const groups = groupServices(main, team, ownerInfo(business))
   const look = business.appearance || {}
@@ -128,7 +130,7 @@ export default function BusinessHome() {
                   {g.title && <GroupTitle group={g} />}
                   <div className="card divide-y divide-slate-100 overflow-hidden p-0 sm:p-0">
                     {g.services.map((s) => (
-                      <ServiceCard key={s.id} s={s} onOpen={() => setShown(s)} price={showPrices ? `${hasOptions(s) ? t('desde') + ' ' : ''}${price(s.price, currency, rate)}` : null} showDuration={showDurations} />
+                      <ServiceCard key={s.id} s={s} onOpen={() => setShown(s)} price={showPrices ? `${hasOptions(s) || s.price_from ? t('desde') + ' ' : ''}${price(s.price, currency, rate)}` : null} showDuration={showDurations} />
                     ))}
                   </div>
                 </div>
@@ -143,7 +145,7 @@ export default function BusinessHome() {
                 {extras.map((s) => (
                   <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1.5 text-sm font-semibold text-brand">
                     + {s.name}
-                    {showPrices && <span className="font-normal opacity-80">· {hasOptions(s) ? t('desde') + ' ' : ''}{price(s.price, currency, rate)}</span>}
+                    {showPrices && <span className="font-normal opacity-80">· {hasOptions(s) || s.price_from ? t('desde') + ' ' : ''}{price(s.price, currency, rate)}</span>}
                   </span>
                 ))}
               </div>
@@ -335,6 +337,8 @@ export default function BusinessHome() {
       {shown && (
         <ServiceSheet
           s={shown}
+          original={business.services?.find((x) => x.id === shown.id) || shown}
+          people={shown.price_from || shown.options?.some((o) => (o as { price_from?: boolean }).price_from) ? team.filter((p) => staffDoes(p, [shown.id])) : []}
           onClose={() => setShown(null)}
           to={book(shown.id)}
           bookLabel={bookLabel}
@@ -430,8 +434,12 @@ function ServiceCard({ s, onOpen, price, showDuration }: { s: PublicService; onO
 }
 
 /** Panel que se abre al tocar un servicio: sus fotos, la descripción entera, precios y el botón para reservarlo */
-function ServiceSheet({ s, onClose, to, bookLabel, price, showDuration }: {
-  s: PublicService
+function ServiceSheet({ s, original, people, onClose, to, bookLabel, price, showDuration }: {
+  s: WithFrom<PublicService>
+  /** El servicio con su precio normal */
+  original: PublicService
+  /** Quienes lo hacen con precios distintos: sale el de cada uno */
+  people: PublicStaff[]
   onClose: () => void
   to: string
   bookLabel: string
@@ -514,7 +522,7 @@ function ServiceSheet({ s, onClose, to, bookLabel, price, showDuration }: {
 
         {(price || showDuration) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {price && <span className="text-xl font-extrabold">{options.length ? `${t('desde')} ` : ''}{price(s.price)}</span>}
+            {price && <span className="text-xl font-extrabold">{options.length || s.price_from ? `${t('desde')} ` : ''}{price(s.price)}</span>}
             {showDuration && s.duration_min > 0 && (
               <span className="inline-flex items-center gap-1 text-slate-500">
                 <Ico name="clock" className="h-4 w-4" /> {duration(s.duration_min)}
@@ -536,9 +544,30 @@ function ServiceSheet({ s, onClose, to, bookLabel, price, showDuration }: {
               {options.map((o) => (
                 <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <span>{o.name}</span>
-                  {price && <span className="shrink-0 font-bold">{price(o.price)}</span>}
+                  {price && <span className="shrink-0 font-bold">{(o as { price_from?: boolean }).price_from ? `${t('desde')} ` : ''}{price(o.price)}</span>}
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {price && people.length > 1 && (
+          <div>
+            <p className="mb-2 text-sm font-bold">{t('Precio según quién te atienda')}</p>
+            <div className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
+              {people.map((p) => {
+                const own = withPrices([original], p.prices)[0]
+                return (
+                  <div key={p.id} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                    <span>{p.name}</span>
+                    <span className="shrink-0 text-right font-bold">
+                      {own.options?.length
+                        ? own.options.map((o) => <span key={o.id} className="block"><span className="text-sm font-normal text-slate-500">{o.name}</span> {price(o.price)}</span>)
+                        : price(own.price)}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}

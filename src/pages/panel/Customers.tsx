@@ -4,12 +4,14 @@ import { HelpTip } from '../../components/HelpTip'
 import { Alert, Button, Field, LinkButton, LoadError, Modal, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { servicesText } from '../../lib/appointments'
 import { serverNow } from '../../lib/clockSkew'
-import { dateKey, fullDateFromIso, money, shortDate, timeOf } from '../../lib/format'
+import { birthdayText, daysInMonth, daysToBirthday, toBirthday } from '../../lib/birthday'
+import { dateKey, fullDateFromIso, money, MONTHS, shortDate, timeOf, todayKey } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import type { Appointment, Business, CustomerPackage, CustomerSummary, Package } from '../../lib/types'
 import { publicUrl } from '../../lib/url'
 import { waLink } from '../../lib/whatsapp'
+import { Congratulate } from './Birthdays'
 import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
 import { useWide } from './Shell'
@@ -25,12 +27,15 @@ function isLapsed(c: CustomerSummary): boolean {
   return Math.floor((serverNow() - new Date(c.last_visit).getTime()) / 86400000) >= INACTIVE_DAYS
 }
 
-type Filter = 'todos' | 'fieles' | 'lejos' | 'nuevos'
-const FILTERS: Record<Filter, { label: string; test: (c: CustomerSummary) => boolean }> = {
+type Filter = 'todos' | 'fieles' | 'lejos' | 'nuevos' | 'cumple'
+/** Cumpleaños: los de los próximos 30 días */
+const BIRTHDAY_DAYS = 30
+const FILTERS: Record<Filter, { label: string; test: (c: CustomerSummary, today: string) => boolean }> = {
   todos: { label: tx('Todos'), test: () => true },
   fieles: { label: tx('Fieles'), test: (c) => c.visits >= 5 },
   lejos: { label: tx('No vuelven'), test: isLapsed },
   nuevos: { label: tx('Nuevos'), test: (c) => c.visits <= 1 && serverNow() - new Date(c.first_at).getTime() < 30 * 86400000 },
+  cumple: { label: tx('Cumpleaños'), test: (c, today) => Boolean(c.birthday) && daysToBirthday(c.birthday!, today) <= BIRTHDAY_DAYS },
 }
 
 /** "Te echamos de menos": para escribir a quien hace tiempo que no viene */
@@ -71,12 +76,13 @@ export default function Customers() {
   }, [allowed, load])
 
   const [filter, setFilter] = useState<Filter>('todos')
+  const today = todayKey(business.timezone)
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase()
     const digits = term.replace(/\D/g, '')
     const out = (list || []).filter((c) =>
-      FILTERS[filter].test(c) && (
+      FILTERS[filter].test(c, today) && (
         !term ||
         c.name.toLowerCase().includes(term) ||
         (digits.length >= 3 && c.phone.includes(digits)) ||
@@ -91,8 +97,9 @@ export default function Customers() {
       // Primero quien tiene más tiempo sin venir (sin ninguna visita, al final)
       inactivos: (a, b) => (a.last_visit || '9999').localeCompare(b.last_visit || '9999'),
     }
+    if (filter === 'cumple' && sort === 'recientes') return [...out].sort((a, b) => daysToBirthday(a.birthday!, today) - daysToBirthday(b.birthday!, today))
     return [...out].sort(by[filter === 'lejos' && sort === 'recientes' ? 'inactivos' : sort])
-  }, [list, q, sort, filter])
+  }, [list, q, sort, filter, today])
 
   if (!allowed) return <Locked module="clientes" />
   if (error && !list) return <LoadError what={tx('tus clientes')} detail={error} onRetry={() => { setError(null); load() }} />
@@ -132,13 +139,19 @@ export default function Customers() {
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
           >
             {FILTERS[k].label}
-            {k !== 'todos' && <span className="ml-1 opacity-60">{list.filter(FILTERS[k].test).length}</span>}
+            {k !== 'todos' && <span className="ml-1 opacity-60">{list.filter((c) => FILTERS[k].test(c, today)).length}</span>}
           </button>
         ))}
       </div>
       {filter === 'lejos' && (
         <p className="rounded-xl bg-brand/5 p-3 text-sm text-slate-600 ring-1 ring-brand/15">
           {tx('Escríbeles para que vuelvan. El mensaje ya va escrito y puedes cambiarlo antes de enviarlo.')}
+        </p>
+      )}
+
+      {filter === 'cumple' && (
+        <p className="rounded-xl bg-brand/5 p-3 text-sm text-slate-600 ring-1 ring-brand/15">
+          {tx('Los de los próximos 30 días. Apunta la fecha en la ficha de cada cliente y ese día te avisamos para que le felicites.')}
         </p>
       )}
 
@@ -170,6 +183,9 @@ export default function Customers() {
                   {c.no_shows > 0 && <span className="text-red-600"> · {c.no_shows} {tx('sin venir')}</span>}
                 </p>
                 {c.next_at && <p className="text-sm font-medium text-brand">{tx('Próxima:')}{' '}{shortDate(dateKey(c.next_at, business.timezone))} · {timeOf(c.next_at, business.timezone, true)}</p>}
+                {c.birthday && daysToBirthday(c.birthday, today) <= BIRTHDAY_DAYS && (
+                  <p className="text-sm font-medium text-slate-600"><span aria-hidden>🎂</span> {daysToBirthday(c.birthday, today) === 0 ? tx('Hoy es su cumpleaños') : birthdayText(c.birthday)}</p>
+                )}
                 {inactive && <p className="text-sm font-medium text-amber-700">⏰ {daysSince} {tx('días sin venir')}</p>}
               </div>
               <span className="shrink-0 font-semibold">{money(c.spent, business.currency)}</span>
@@ -249,6 +265,10 @@ function CustomerDetail({ customer: c, business, onSaved, onClose }: {
   const [history, setHistory] = useState<Appointment[] | null>(null)
   const [note, setNote] = useState(c.note || '')
   const [tags, setTags] = useState<string[]>(c.tags)
+  const [bMonth, setBMonth] = useState(Number(c.birthday?.slice(0, 2) || 0))
+  const [bDay, setBDay] = useState(Number(c.birthday?.slice(3) || 0))
+  const [greeting, setGreeting] = useState(false)
+  const isToday = Boolean(c.birthday) && daysToBirthday(c.birthday!, todayKey(business.timezone)) === 0
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -263,6 +283,8 @@ function CustomerDetail({ customer: c, business, onSaved, onClose }: {
   }, [c.phone])
 
   const save = async () => {
+    const birthday = toBirthday(bMonth, bDay)
+    if (!birthday && (bMonth || bDay)) return setError(tx('Elige el día y el mes del cumpleaños, o déjalos vacíos.'))
     setBusy(true)
     setError(null)
     const { error } = await supabase.from('customer_notes').upsert({
@@ -270,6 +292,8 @@ function CustomerDetail({ customer: c, business, onSaved, onClose }: {
       phone: c.phone,
       note: note.trim() || null,
       tags,
+      // Solo si cambió: así guardar la ficha vale también con una base anterior
+      ...(birthday !== (c.birthday || null) ? { birthday } : {}),
       updated_at: new Date().toISOString(),
     })
     setBusy(false)
@@ -336,6 +360,36 @@ function CustomerDetail({ customer: c, business, onSaved, onClose }: {
         <Field label={tx('Notas privadas')} hint={tx('Solo las ves tú. Ej. preferencias, alergias, cómo le gusta el corte.')}>
           <textarea className="input min-h-[80px]" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
+
+        <div role="group" aria-labelledby="cli-cumple">
+          <span id="cli-cumple" className="label">{tx('Cumpleaños')}</span>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
+            <select className="input" value={bDay} onChange={(e) => setBDay(Number(e.target.value))} aria-label={tx('Día')}>
+              <option value={0}>{tx('Día')}</option>
+              {Array.from({ length: daysInMonth(bMonth) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+            </select>
+            <select
+              className="input"
+              value={bMonth}
+              onChange={(e) => {
+                const m = Number(e.target.value)
+                setBMonth(m)
+                if (bDay > daysInMonth(m)) setBDay(0)
+              }}
+              aria-label={tx('Mes')}
+            >
+              <option value={0}>{tx('Mes')}</option>
+              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+            </select>
+          </div>
+          {isToday && c.phone.length >= 8 ? (
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-brand/5 p-3 ring-1 ring-brand/15">
+              <span className="text-sm font-semibold"><span aria-hidden>🎂</span> {tx('Hoy es su cumpleaños')}</span>
+              <Button size="sm" onClick={() => setGreeting(true)}>{tx('Felicitar')}</Button>
+            </div>
+          ) : <p className="mt-1 text-xs text-slate-500">{tx('Ese día te avisamos para que le felicites, con un descuento si quieres.')}</p>}
+        </div>
+        {greeting && <Congratulate person={c} onClose={() => setGreeting(false)} />}
 
         <BonosSection phone={c.phone} business={business} />
 

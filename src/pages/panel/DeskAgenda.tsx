@@ -24,6 +24,7 @@ import { PublishFreeSlots, useDaySlots } from './DayTimeline'
 import { FirstSteps, useFirstStepsVisible } from './FirstSteps'
 import { NewAppointment } from './NewAppointment'
 import { Icon } from './Panel'
+import { BirthdayCard } from './Birthdays'
 import { RateCard } from './RateCard'
 import { DemoNewSheet, greeting, TomorrowReminders } from './Today'
 import { demoDay, demoSlots } from './tutorial'
@@ -145,6 +146,7 @@ export default function DeskAgenda() {
         {!stepsVisible && !demo && <InstallReminder appName={business.name} pushLink={link('ajustes')} />}
         {!demo && <FirstSteps />}
         <RateCard />
+        {!demo && <BirthdayCard />}
         {error && <Alert>{error}</Alert>}
 
         <Toolbar

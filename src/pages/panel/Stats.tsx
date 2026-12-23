@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart, RankBars } from '../../components/BarChart'
-import { Alert, Button, Field, LoadError, Modal, PageLoader } from '../../components/ui'
+import { Alert, BusinessAvatar, Button, Field, LoadError, Modal, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { addDays, dateKey, dayTitle, money, shortDate, time12, todayKey, WEEKDAYS, WEEKDAYS_SHORT } from '../../lib/format'
+import { hasModule } from '../../lib/plans'
 import { owed, parseAmount, pctChange, previousRange } from '../../lib/payment'
 import { supabase } from '../../lib/supabase'
-import type { Appointment, OwnerStats } from '../../lib/types'
+import type { Appointment, OwnerStats, StaffStats } from '../../lib/types'
 import { AppointmentModal } from './AppointmentModal'
 import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
@@ -76,8 +77,63 @@ export default function Stats() {
       {s && <MonthGoal cur={cur} reload={reload} />}
       {s && <Debts cur={cur} reload={reload} onChanged={() => setReload((n) => n + 1)} />}
       {s && <StatsBody s={s} cur={cur} long={range === '365' || range === '90'} expensesLink={link('gastos')} incomesLink={link('ingresos')} />}
+      {s && <ByStaff cur={cur} from={from} to={to} reload={reload} />}
       {s && prev && <Compare s={s} p={prev} cur={cur} label={`${shortDate(prevFrom)} – ${shortDate(prevTo)}`} />}
     </div>
+  )
+}
+
+/** Lo de cada profesional en el periodo: facturado, clientes, faltas y su comisión */
+function ByStaff({ cur, from, to, reload }: { cur: (n: number) => string; from: string; to: string; reload: number }) {
+  const { status, staff, link } = usePanel()
+  const allowed = hasModule(status.effective_plan, 'empleados') && staff.length > 0
+  const [list, setList] = useState<StaffStats[]>([])
+
+  useEffect(() => {
+    if (!allowed) return
+    let alive = true
+    // Una base anterior a la 1.7 no tiene esta función: no sale la sección
+    supabase.rpc('owner_staff_stats', { p_from: from, p_to: to }).then(({ data }) => alive && setList((data as StaffStats[] | null) || []))
+    return () => {
+      alive = false
+    }
+  }, [allowed, from, to, reload])
+
+  if (!allowed || list.length === 0) return null
+  const toPay = list.reduce((a, x) => a + Number(x.commission), 0)
+  const withPct = list.some((x) => x.commission_pct != null)
+  return (
+    <section className="card">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-bold">{tx('Por profesional')}</h2>
+        {toPay > 0 && <span className="text-sm">{tx('Comisiones:')} <b className="tabular-nums">{cur(toPay)}</b></span>}
+      </div>
+      <ul className="mt-2 divide-y divide-slate-100">
+        {list.map((x) => (
+          <li key={x.id || 'dueno'} className="py-3">
+            <div className="flex items-center gap-3">
+              <BusinessAvatar name={x.name || tx('Tú')} logo={x.photo_url} size={36} />
+              <span className="min-w-0 flex-1 truncate font-semibold">{x.name || tx('Tú')}</span>
+              <span className="shrink-0 font-extrabold tabular-nums">{cur(Number(x.revenue))}</span>
+            </div>
+            <p className="mt-1 pl-12 text-sm text-slate-500">
+              {tn(x.done, '{n} cita atendida', '{n} citas atendidas')} · {tn(x.customers, '{n} cliente', '{n} clientes')}
+              {x.no_shows > 0 && <> · <span className="text-red-600">{tn(x.no_shows, '{n} no vino', '{n} no vinieron')}</span></>}
+              {Number(x.tips) > 0 && <> · {tx('{amount} de propinas', { amount: cur(Number(x.tips)) })}</>}
+            </p>
+            {x.commission_pct != null && (
+              <p className="mt-1 flex justify-between gap-3 pl-12 text-sm">
+                <span className="text-slate-600">{tx('Comisión del {pct}%', { pct: Number(x.commission_pct) })}</span>
+                <b className="tabular-nums text-emerald-700">{cur(Number(x.commission))}</b>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-slate-500">
+        {withPct ? tx('La comisión se calcula sobre lo facturado, sin las propinas.') : <>{tx('¿Pagas por comisión? Pon el % de cada uno en su ficha y aquí verás cuánto pagarle.')} <Link to={link('equipo')} className="font-semibold text-brand">{tx('Ir a Equipo')}</Link></>}
+      </p>
+    </section>
   )
 }
 

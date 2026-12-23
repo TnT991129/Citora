@@ -79,6 +79,8 @@ export default function Services() {
       ...(options.length || services.find((s) => s.id === editing.id)?.options?.length
         ? { options, multi_options: options.length > 0 && editing.multi_options }
         : {}),
+      // Igual: solo si se usa, para que valga también con una base anterior
+      ...(editing.cleanup_min || services.find((s) => s.id === editing.id)?.cleanup_min ? { cleanup_min: editing.cleanup_min || 0 } : {}),
     }
     const { error } = editing.id
       ? await supabase.from('services').update(payload).eq('id', editing.id)
@@ -182,7 +184,7 @@ export default function Services() {
         <p className="text-sm text-slate-500">
           {s.options?.length
             ? t('{length} opciones{v} · desde {price}', { length: s.options.length, v: s.multi_options ? t(' (puede elegir varias)') : '', price: price(s.price, business.currency, rate) })
-            : price(s.price, business.currency, rate)}{s.duration_min > 0 && <> · {duration(s.duration_min)}</>}
+            : price(s.price, business.currency, rate)}{s.duration_min > 0 && <> · {duration(s.duration_min)}</>}{Number(s.cleanup_min) > 0 && <> · {t('+{d} de limpieza', { d: duration(Number(s.cleanup_min)) })}</>}
         </p>
       </button>
       <Toggle checked={s.active} onChange={(v) => toggle(s, v)} label={s.active ? t('Visible') : t('Oculto')} />
@@ -304,6 +306,16 @@ export default function Services() {
                 </select>
               </Field>
             </div>
+            <Field
+              label={t('Limpieza después')}
+              hint={business.allow_overrun
+                ? t('Tienes activado que las citas se pasen de tiempo, así que la limpieza no bloquea el turno siguiente.')
+                : t('Tiempo para limpiar o preparar. No se puede reservar y el cliente no lo ve.')}
+            >
+              <select className="input" value={editing.cleanup_min || 0} onChange={(e) => setEditing({ ...editing, cleanup_min: Number(e.target.value) })}>
+                {[...new Set([0, 5, 10, 15, 20, 30, 45, 60, editing.cleanup_min || 0])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m === 0 ? t('Sin limpieza') : duration(m)}</option>)}
+              </select>
+            </Field>
             <PriceOptions editing={editing} setEditing={setEditing} currency={business.currency} />
             <Toggle
               checked={editing.is_extra}

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { TimeChips } from '../../components/TimeChips'
 import { Alert, BusinessAvatar, Button, Field, Modal, Toggle, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { WEEKDAYS, normalizeSlot } from '../../lib/format'
+import { WEEKDAYS, money, normalizeSlot } from '../../lib/format'
 import { imageExt, resizeImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
-import type { Staff, StaffScheduleDay } from '../../lib/types'
+import { priceKey } from '../../lib/staffPrices'
+import type { Service, Staff, StaffScheduleDay, StaffServicePrice } from '../../lib/types'
 import { staffUrl } from '../../lib/url'
 import { shareLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
@@ -324,6 +325,7 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
         </div>
 
         <SpecialtyField staff={staff} onSaved={reloadStaff} />
+        <CommissionField staff={staff} onSaved={reloadStaff} />
 
         <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
           {(['horario', 'servicios', 'enlace'] as const).map((t) => (
@@ -410,6 +412,7 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
             </div>
             )}
             <Button block onClick={saveServices} loading={busy}>{tx('Guardar')}</Button>
+            <PersonPricesEditor staff={staff} services={services.filter((sv) => !own || serviceIds.includes(sv.id))} />
           </div>
         )}
 
@@ -493,6 +496,121 @@ function SpecialtyField({ staff, onSaved }: { staff: Staff; onSaved: () => Promi
         onBlur={save}
       />
       <p className="mt-1 text-xs text-slate-500">{tx('En tu página, sus servicios salen agrupados con este título.')}</p>
+      {error && <div className="mt-2"><Alert>{error}</Alert></div>}
+    </div>
+  )
+}
+
+/** % que se lleva de lo que factura: con él, Estadísticas dice cuánto pagarle */
+function CommissionField({ staff, onSaved }: { staff: Staff; onSaved: () => Promise<void> }) {
+  const [saved, setSaved] = useState(staff.commission_pct ?? null)
+  const [value, setValue] = useState(saved == null ? '' : String(Number(saved)))
+  const [error, setError] = useState<string | null>(null)
+  const save = async () => {
+    const raw = value.trim().replace(',', '.')
+    const v = raw === '' ? null : Number(raw)
+    if (v !== null && !(v >= 0 && v <= 100)) return setError(tx('La comisión va de 0 a 100.'))
+    setError(null)
+    if (v === (saved == null ? null : Number(saved))) return
+    const { error } = await supabase.from('staff').update({ commission_pct: v }).eq('id', staff.id)
+    if (error) return setError(errorMessage(error))
+    setSaved(v)
+    flash(tx('Comisión guardada'))
+    await onSaved()
+  }
+  return (
+    <div>
+      <label className="label" htmlFor="comision">{tx('Comisión (%)')}</label>
+      <input
+        id="comision"
+        className="input"
+        inputMode="decimal"
+        value={value}
+        maxLength={6}
+        placeholder={tx('Ej. 40')}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+      />
+      <p className="mt-1 text-xs text-slate-500">{tx('La parte de lo que factura que es para esta persona. En Estadísticas verás cuánto pagarle. Solo lo ves tú.')}</p>
+      {error && <div className="mt-2"><Alert>{error}</Alert></div>}
+    </div>
+  )
+}
+
+/** Precio distinto según el profesional: lo que se deja vacío usa el precio normal del servicio */
+function PersonPricesEditor({ staff, services }: { staff: Staff; services: Service[] }) {
+  const { business } = usePanel()
+  const [prices, setPrices] = useState<Record<string, string> | null>(null)
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const saved = useRef<Record<string, string>>({})
+
+  useEffect(() => {
+    supabase.from('staff_service_prices').select('service_id, option_id, price').eq('staff_id', staff.id).then(({ data, error }) => {
+      // Una base anterior a la 1.7 no tiene esta tabla: no se enseña
+      if (error) return
+      const map = Object.fromEntries(((data as Omit<StaffServicePrice, 'staff_id'>[] | null) || []).map((r) => [priceKey(r.service_id, r.option_id), String(Number(r.price))]))
+      saved.current = { ...map }
+      setPrices(map)
+      setOpen(Object.keys(map).length > 0)
+    })
+  }, [staff.id])
+
+  if (!prices || services.length === 0) return null
+
+  const save = async (serviceId: string, optionId: string) => {
+    const k = priceKey(serviceId, optionId)
+    const raw = (prices[k] || '').trim().replace(',', '.')
+    if (raw === (saved.current[k] || '')) return
+    const n = Number(raw)
+    if (raw && !(n >= 0)) return setError(tx('El precio tiene que ser un número.'))
+    setError(null)
+    const { error } = raw
+      ? await supabase.from('staff_service_prices').upsert({ staff_id: staff.id, service_id: serviceId, option_id: optionId, price: n })
+      : await supabase.from('staff_service_prices').delete().eq('staff_id', staff.id).eq('service_id', serviceId).eq('option_id', optionId)
+    if (error) return setError(errorMessage(error))
+    if (raw) saved.current[k] = raw
+    else delete saved.current[k]
+    flash(raw ? tx('Precio guardado') : tx('Vuelve al precio normal'))
+  }
+
+  const row = (serviceId: string, optionId: string, name: string, normal: number) => {
+    const k = priceKey(serviceId, optionId)
+    return (
+      <label key={k} className="flex items-center justify-between gap-3 py-2">
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{name}</span>
+          <span className="block text-xs text-slate-500">{tx('Normal: {price}', { price: money(normal, business.currency) })}</span>
+        </span>
+        <input
+          className="input w-28 shrink-0"
+          inputMode="decimal"
+          value={prices[k] || ''}
+          placeholder={String(Number(normal))}
+          onChange={(e) => setPrices((p) => ({ ...p!, [k]: e.target.value }))}
+          onBlur={() => save(serviceId, optionId)}
+          aria-label={tx('Precio de {name} con {person} ({currency})', { name, person: staff.name, currency: business.currency })}
+        />
+      </label>
+    )
+  }
+
+  return (
+    <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm">
+          <b>{tx('Cobra distinto')}</b>
+          <span className="block text-slate-500">{tx('Si {name} tiene otro precio en algún servicio, escríbelo aquí. Vacío: el precio normal.', { name: staff.name.split(' ')[0] })}</span>
+        </span>
+        {!open && <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{tx('Poner precios')}</Button>}
+      </div>
+      {open && (
+        <div className="mt-2 divide-y divide-slate-200">
+          {services.flatMap((s) => s.options?.length
+            ? s.options.map((o) => row(s.id, o.id, `${s.name} · ${o.name}`, o.price))
+            : [row(s.id, '', s.name, s.price)])}
+        </div>
+      )}
       {error && <div className="mt-2"><Alert>{error}</Alert></div>}
     </div>
   )

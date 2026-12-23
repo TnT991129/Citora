@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import type { Appointment, Business } from './types'
 import { bookingUrl, publicUrl } from './url'
 import { t } from './i18n'
+import { fillReminder } from './reminderText'
 import { cachePut, cacheUse, isNetworkError } from './offline'
 import { serverNow } from './clockSkew'
 export { isUnmarked } from './unmarked'
@@ -66,6 +67,10 @@ export function buildMessage(kind: MessageKind, a: Appointment, b: Business): st
     case 'confirmar':
       return t('Hola {first}, te confirmo tu cita en {name} el {day} a las {time} ({servicesText}). Total: {price}.\n\nDetalles o cambios aquí: {link}', { first: first, name: b.name, day: day, time: time, servicesText: servicesText(a), price: price(a.total, b.currency, a.usd_rate), link: link })
     case 'recordatorio':
+      // El dueño puede escribir el suyo (Recordatorios → Tu mensaje)
+      if (b.reminder_text?.trim()) {
+        return fillReminder(b.reminder_text, { nombre: first, negocio: b.name, dia: day, hora: time, servicios: servicesText(a), direccion: b.address || '', enlace: link })
+      }
       return t('Hola {first}, te recuerdo tu cita en {name} el {day} a las {time}.{v}\n\nSi no puedes venir, avísame o cámbiala aquí: {link}', { first: first, name: b.name, day: day, time: time, v: b.address ? `\n📍 ${b.address}` : '', link: link })
     case 'retraso':
       return t('Hola {first}, voy con unos minutos de retraso para tu cita de las {time}. Disculpa las molestias.', { first: first, time: time })

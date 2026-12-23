@@ -4,11 +4,13 @@ import { duration, price } from '../../lib/format'
 import { hasOptions, pickedOptions, toggleOption, type OptionChoice } from '../../lib/serviceOptions'
 import { groupServices, type OwnerInfo, type ServiceGroup } from '../../lib/staff'
 import type { PublicService, PublicStaff } from '../../lib/types'
+import type { WithFrom } from '../../lib/staffPrices'
 import { t } from '../../lib/i18n'
 
 /** Servicios principales (al menos uno) y, debajo, los complementos opcionales */
 export function ServicePicker({ services, selected, onChange, choice, onChoice, currency, rate, team = [], owner, kind }: {
-  services: PublicService[]
+  /** Con price_from en los que cambian de precio según quién los haga */
+  services: WithFrom<PublicService>[]
   selected: string[]
   onChange: (ids: string[]) => void
   /** Opciones de precio elegidas en los servicios que las tienen */
@@ -26,7 +28,8 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
   const main = services.filter((s) => !s.is_extra)
   const groups = groupServices(main, team, owner)
   const extras = services.filter((s) => s.is_extra)
-  const item = (s: PublicService) => {
+  const from = <span className="text-xs font-medium text-slate-500">{t('desde')} </span>
+  const item = (s: WithFrom<PublicService>) => {
     const on = selected.includes(s.id)
     const opts = hasOptions(s) ? s.options! : null
     const picked = pickedOptions(s, choice)
@@ -59,7 +62,8 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
             {s.duration_min > 0 && <span className="block text-sm text-slate-600">{s.is_extra ? `+${duration(s.duration_min)}` : duration(s.duration_min)}</span>}
           </span>
           <span className="shrink-0 text-right font-bold tabular-nums text-slate-900">
-            {picked.length ? price(pickedTotal, currency, rate) : opts ? <><span className="text-xs font-medium text-slate-500">{t('desde')} </span>{price(s.price, currency, rate)}</> : price(s.price, currency, rate)}
+            {(picked.length ? picked.some((o) => (o as { price_from?: boolean }).price_from) : opts || s.price_from) && from}
+            {price(picked.length ? pickedTotal : s.price, currency, rate)}
           </span>
         </button>
         {on && opts && (
@@ -78,7 +82,7 @@ export function ServicePicker({ services, selected, onChange, choice, onChoice, 
                     aria-pressed={active}
                     className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${active ? 'bg-brand text-white ring-brand' : 'bg-white text-slate-700 ring-slate-300 hover:ring-brand'}`}
                   >
-                    {s.multi_options && active ? '✓ ' : ''}{o.name} · {price(o.price, currency, rate)}
+                    {s.multi_options && active ? '✓ ' : ''}{o.name} · {(o as { price_from?: boolean }).price_from && `${t('desde')} `}{price(o.price, currency, rate)}
                   </button>
                 )
               })}
