@@ -9,12 +9,15 @@ import type { Appointment, LoyaltyEntry } from '../../lib/types'
 import { usePanel } from './context'
 import { t } from '../../lib/i18n'
 
+/** active falta si la base es anterior a la 1.8.1: entonces todos tienen tarjeta */
+interface CardData { stamps: number; active?: boolean; entries: LoyaltyEntry[] }
+
 /** La tarjeta de fidelidad de un cliente. Con una cita, el premio se usa en ella; sin cita (su ficha),
  *  además se ponen y quitan sellos y se ven los movimientos. */
 export function LoyaltyBox({ phone, appointment, onChanged }: { phone: string; appointment?: Appointment; onChanged?: () => void }) {
   const { business } = usePanel()
   const every = business.loyalty_enabled ? business.loyalty_every : null
-  const [data, setData] = useState<{ stamps: number; entries: LoyaltyEntry[] } | null>(null)
+  const [data, setData] = useState<CardData | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,7 +25,7 @@ export function LoyaltyBox({ phone, appointment, onChanged }: { phone: string; a
     if (!every || !phone) return
     // Si falla (base sin actualizar), la tarjeta no sale y lo demás sigue igual
     const { data, error } = await supabase.rpc('owner_loyalty_card', { p_phone: phone })
-    if (!error && data) setData(data as { stamps: number; entries: LoyaltyEntry[] })
+    if (!error && data) setData(data as CardData)
   }, [every, phone])
 
   useEffect(() => { void load() }, [load])
@@ -44,7 +47,20 @@ export function LoyaltyBox({ phone, appointment, onChanged }: { phone: string; a
   }
   const redeem = () => run('premio', 'owner_loyalty_redeem', { p_phone: phone, p_appointment: appointment?.id ?? null }, t('Premio entregado'))
   const adjust = (n: number) => run(n > 0 ? 'mas' : 'menos', 'owner_loyalty_adjust', { p_phone: phone, p_stamps: n }, n > 0 ? t('Sello puesto') : t('Sello quitado'))
+  const member = (on: boolean) => run('tarjeta', 'owner_loyalty_member', { p_phone: phone, p_on: on }, on ? t('Tarjeta dada') : t('Tarjeta quitada'))
   const undo = (e: LoyaltyEntry) => run(e.id, 'owner_loyalty_undo', { p_id: e.id }, t('Deshecho'))
+
+  if (data.active === false && !used) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm ring-1 ring-slate-200">
+          <span className="text-slate-600">{t('Sin tarjeta de fidelidad')}</span>
+          <Button size="sm" variant="secondary" loading={busy === 'tarjeta'} onClick={() => member(true)}>{t('Darle la tarjeta')}</Button>
+        </div>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-2">
@@ -82,6 +98,12 @@ export function LoyaltyBox({ phone, appointment, onChanged }: { phone: string; a
             </ul>
           )}
         </>
+      )}
+      {!appointment && business.loyalty_selected && (
+        <div>
+          <Button size="sm" variant="ghost" loading={busy === 'tarjeta'} onClick={() => member(false)}>{t('Quitarle la tarjeta')}</Button>
+          <p className="text-xs text-slate-500">{t('Deja de verla. Si se la das otra vez, vuelve con sus sellos.')}</p>
+        </div>
       )}
       {error && <Alert>{error}</Alert>}
     </div>

@@ -2502,6 +2502,43 @@ do $$ declare f uuid; k text := (select c.v from ctx c where c.k = 'ft'); begin
   perform edit_booking(k, array[(select c.v from ctx c where c.k = 'ftinte')::uuid], current_date + 3, '10:00', 'Ana');
   assert (select total = 100 and loyalty_discount = 100 from appointments where id = f), (select total || ' ' || loyalty_discount from appointments where id = f);
 end $$;
+-- Solo para los que elija el dueño: nadie la tiene hasta que se la da
+select expect_error($$select owner_loyalty_member('55550001', true)$$, 'FIDELIDAD_APAGADA');
+update businesses set loyalty_selected = true where slug = 'salon-fiel';
+do $$ declare k text := (select c.v from ctx c where c.k = 'ft'); begin
+  assert owner_loyalty()->'cards' = '[]'::jsonb, 'nadie todavía';
+  assert owner_loyalty_card('55550001')->>'active' = 'false';
+  assert get_public_business('salon-fiel')->'loyalty' = 'null'::jsonb, 'no se anuncia';
+  assert get_booking(k)->'business'->>'loyalty_enabled' = 'false' and get_booking(k)->'customer'->'stamps' = 'null'::jsonb, 'quien no la tiene no la ve';
+  assert owner_loyalty_member('55550001', true);
+  assert owner_loyalty_card('55550001')->>'active' = 'true' and (owner_loyalty_card('55550001')->>'stamps')::int = 3, 'conserva sus sellos';
+  assert get_booking(k)->'business'->>'loyalty_enabled' = 'true' and (get_booking(k)->'customer'->>'stamps')::int = 3;
+end $$;
+select expect_error($$select owner_loyalty_member('55559999', true)$$, 'CLIENTE_NO_EXISTE');
+select expect_error($$insert into loyalty_members (business_id, phone) select id, 'x' from businesses where slug = 'salon-fiel'$$, 'row-level security');
+-- Quien la recibe más tarde no cuenta las visitas que hizo sin tarjeta, y sí las siguientes
+reset role;
+select t_visita(30, 'completada', 100, '55550002'), t_visita(5, 'completada', 100, '55550002'), t_visita(2, 'completada', 100, '55550002');
+alter table businesses disable trigger user;
+update businesses set loyalty_selected_since = now() - interval '20 hours' where slug = 'salon-fiel';
+alter table businesses enable trigger user;
+set role authenticated;
+select expect_error($$select owner_loyalty_adjust('55550002', 1)$$, 'SIN_TARJETA');
+select owner_loyalty_member('55550002', true);
+do $$ begin
+  assert (owner_loyalty_card('55550002')->>'stamps')::int = 1, 'solo la de cuando era para todos';
+  assert jsonb_array_length(owner_loyalty()->'cards') = 2;
+end $$;
+reset role;
+update loyalty_members set since = now() - interval '3 hours' where phone = '55550002';
+set role authenticated;
+do $$ begin
+  assert (owner_loyalty_card('55550002')->>'stamps')::int = 2, 'y la que hizo ya con tarjeta';
+  assert not owner_loyalty_member('55550002', false);
+  assert jsonb_array_length(owner_loyalty()->'cards') = 1;
+  assert owner_loyalty_member('55550002', true);
+  assert (owner_loyalty_card('55550002')->>'stamps')::int = 2, 'al devolvérsela sigue donde iba';
+end $$;
 reset role;
 drop function public.t_visita(int, text, numeric, text);
 delete from businesses where slug = 'salon-fiel';

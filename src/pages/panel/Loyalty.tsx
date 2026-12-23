@@ -22,6 +22,8 @@ export default function Loyalty() {
   const [on, setOn] = useState(business.loyalty_enabled)
   const [every, setEvery] = useState(business.loyalty_every || LOYALTY_DEFAULT)
   const [reward, setReward] = useState(business.loyalty_reward || '')
+  const [selected, setSelected] = useState(Boolean(business.loyalty_selected))
+  const [picking, setPicking] = useState(false)
   const [auto, setAuto] = useState(Boolean(business.loyalty_percent))
   const [percent, setPercent] = useState(String(business.loyalty_percent || 100))
   const [busy, setBusy] = useState(false)
@@ -54,6 +56,8 @@ export default function Loyalty() {
       loyalty_every: every,
       loyalty_reward: reward.trim() || null,
       loyalty_percent: auto ? pct : null,
+      // Si la base aún no está actualizada, la columna no existe
+      ...(business.loyalty_selected === undefined ? {} : { loyalty_selected: selected }),
     }).eq('id', business.id)
     setBusy(false)
     if (error) return setError(errorMessage(error))
@@ -62,8 +66,7 @@ export default function Loyalty() {
     if (on) void load()
   }
 
-  const needle = q.trim().toLowerCase()
-  const cards = (data?.cards || []).filter((c) => !needle || c.name.toLowerCase().includes(needle) || c.phone.includes(needle.replace(/\D/g, '') || needle))
+  const cards = (data?.cards || []).filter((c) => matches(c, q))
   const ready = live ? (data?.cards || []).filter((c) => c.stamps >= live).length : 0
   const canWhatsApp = hasModule(status.effective_plan, 'whatsapp')
 
@@ -92,6 +95,21 @@ export default function Loyalty() {
             <Field label={t('Premio')}>
               <input className="input" maxLength={160} value={reward} onChange={(e) => setReward(e.target.value)} placeholder={t('Ej. Un servicio gratis')} />
             </Field>
+            {business.loyalty_selected !== undefined && (
+              <div role="group" aria-labelledby="fid-quien">
+                <span id="fid-quien" className="label">{t('¿Para quién?')}</span>
+                <div className="flex flex-wrap gap-2">
+                  {([[false, t('Todos mis clientes')], [true, t('Solo los que yo elija')]] as const).map(([v, label]) => (
+                    <button key={String(v)} type="button" aria-pressed={selected === v} onClick={() => setSelected(v)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${selected === v ? 'bg-brand text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300'}`}>{label}</button>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">{selected
+                  ? t('Nadie la tiene hasta que se la des. Solo la ven ellos y no se anuncia en tu página.')
+                  : business.loyalty_selected
+                    ? t('Todos la tendrán, y a cada uno le contarán también las visitas que hizo sin tarjeta.')
+                    : t('Cada cliente la tiene desde su primera visita.')}</p>
+              </div>
+            )}
             <div role="group" aria-labelledby="fid-como">
               <span id="fid-como" className="label">{t('¿Cómo se da?')}</span>
               <div className="flex flex-wrap gap-2">
@@ -111,7 +129,7 @@ export default function Loyalty() {
             <div>
               <span className="label">{t('Así la ven tus clientes')}</span>
               <StampCard balance={Math.min(3, every - 1)} every={every} reward={reward.trim() || null} />
-              <p className="mt-1 text-xs text-slate-500">{t('Sale en la página de su cita, y el premio se anuncia en la tuya.')}</p>
+              <p className="mt-1 text-xs text-slate-500">{selected ? t('Sale en la página de su cita.') : t('Sale en la página de su cita, y el premio se anuncia en la tuya.')}</p>
             </div>
           </>
         )}
@@ -127,8 +145,9 @@ export default function Loyalty() {
             <h2 className="text-lg font-bold">{t('Tus clientes')}</h2>
             {data && <p className="text-sm text-slate-500">{tn(ready, '{n} con premio listo', '{n} con premio listo')} · {tn(data.redeemed, '{n} premio entregado', '{n} premios entregados')}</p>}
           </div>
+          {business.loyalty_selected && <Button block variant="secondary" onClick={() => setPicking(true)}>{t('+ Dar la tarjeta a un cliente')}</Button>}
           {!data ? !error && <PageLoader /> : data.cards.length === 0 ? (
-            <div className="card text-center text-slate-600">{t('Aún no hay sellos. Aparecerán solos cuando atiendas la próxima cita.')}</div>
+            <div className="card text-center text-slate-600">{business.loyalty_selected ? t('Todavía no le has dado la tarjeta a nadie.') : t('Aún no hay sellos. Aparecerán solos cuando atiendas la próxima cita.')}</div>
           ) : (
             <>
               {data.cards.length > 8 && <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Buscar por nombre o teléfono')} aria-label={t('Buscar por nombre o teléfono')} />}
@@ -160,13 +179,14 @@ export default function Loyalty() {
                   )
                 })}
               </ul>
-              {cards.length === 0 && <p className="text-center text-slate-500">{t('Nadie con ese nombre o teléfono tiene sellos.')}</p>}
+              {cards.length === 0 && <p className="text-center text-slate-500">{business.loyalty_selected ? t('Nadie con ese nombre o teléfono tiene tarjeta.') : t('Nadie con ese nombre o teléfono tiene sellos.')}</p>}
               {cards.length > 100 && <p className="text-center text-sm text-slate-500">{t('Se ven los 100 primeros. Busca por nombre para ver a los demás.')}</p>}
             </>
           )}
         </section>
       )}
 
+      {picking && <PickCustomer have={(data?.cards || []).map((c) => c.phone)} onClose={() => setPicking(false)} onGiven={load} />}
       {open && (
         <Modal open onClose={() => setOpen(null)} title={open.name}>
           <LoyaltyBox phone={open.phone} onChanged={load} />
@@ -174,4 +194,64 @@ export default function Loyalty() {
       )}
     </div>
   )
+}
+
+/** Elegir a quién se le da la tarjeta, entre los clientes que ya tienen alguna cita */
+function PickCustomer({ have, onClose, onGiven }: { have: string[]; onClose: () => void; onGiven: () => Promise<void> }) {
+  const [list, setList] = useState<{ phone: string; name: string }[] | null>(null)
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void supabase.rpc('owner_customers').then(({ data, error }) => {
+      if (error) setError(errorMessage(error))
+      else setList(data as { phone: string; name: string }[])
+    })
+  }, [])
+
+  const give = async (phone: string) => {
+    setBusy(phone)
+    setError(null)
+    const { error } = await supabase.rpc('owner_loyalty_member', { p_phone: phone, p_on: true })
+    if (error) setError(errorMessage(error))
+    else {
+      flash(t('Tarjeta dada'))
+      await onGiven()
+    }
+    setBusy(null)
+  }
+
+  const found = (list || []).filter((c) => !have.includes(c.phone) && matches(c, q))
+  return (
+    <Modal open onClose={onClose} title={t('Dar la tarjeta')}>
+      <div className="space-y-3">
+        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Buscar por nombre o teléfono')} aria-label={t('Buscar por nombre o teléfono')} />
+        {error && <Alert>{error}</Alert>}
+        {!list ? !error && <PageLoader /> : found.length === 0 ? (
+          <p className="text-center text-slate-500">{q.trim() ? t('No hay clientes sin tarjeta con ese nombre o teléfono.') : t('No te quedan clientes sin tarjeta. Aquí salen los que ya tienen alguna cita.')}</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {found.slice(0, 50).map((c) => (
+              <li key={c.phone} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{c.name}</span>
+                  <span className="block text-sm text-slate-500">{c.phone}</span>
+                </span>
+                <Button size="sm" variant="secondary" loading={busy === c.phone} disabled={busy !== null} onClick={() => give(c.phone)}>{t('Dar tarjeta')}</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {found.length > 50 && <p className="text-center text-sm text-slate-500">{t('Se ven los 50 primeros. Busca por nombre para ver a los demás.')}</p>}
+        <p className="text-xs text-slate-500">{t('Sus visitas cuentan desde ahora. Si quieres reconocerle las anteriores, ponle sellos en su ficha.')}</p>
+      </div>
+    </Modal>
+  )
+}
+
+function matches(c: { name: string; phone: string }, q: string): boolean {
+  const needle = q.trim().toLowerCase()
+  const digits = needle.replace(/\D/g, '')
+  return !needle || c.name.toLowerCase().includes(needle) || (digits !== '' && c.phone.includes(digits))
 }

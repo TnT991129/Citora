@@ -48,6 +48,7 @@ const MESSAGES: Record<string, string> = {
   RANGO_INVALIDO: 'Rango de fechas no válido.',
   CUPON_INVALIDO: 'Ese código de descuento no existe o ya no está activo.',
   FIDELIDAD_APAGADA: 'Enciende antes las tarjetas de fidelidad.',
+  SIN_TARJETA: 'Este cliente no tiene tarjeta. Dásela primero.',
   CLIENTE_NO_EXISTE: 'Ese cliente todavía no tiene ninguna cita.',
   SIN_SELLOS: 'No le quedan sellos suficientes para quitar.',
   SIN_PREMIO: 'Aún no ha llenado su tarjeta.',

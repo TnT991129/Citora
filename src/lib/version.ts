@@ -1,7 +1,7 @@
 // Versión de Citora y lo nuevo en ella. Al publicar una versión nueva: cambiar APP_VERSION (y la de
 // package.json) y escribir sus novedades aquí. A cada dueño se le muestran una sola vez al entrar a
 // su panel (ver components/WhatsNew.tsx).
-export const APP_VERSION: string = '1.8.0'
+export const APP_VERSION: string = '1.8.1'
 
 export interface ReleaseSection {
   icon: string
@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseSection[] = [
     title: 'Tarjetas de fidelidad',
     points: [
       'Cada visita es un sello, y se ponen solos. Al llenar la tarjeta, tu cliente gana el premio que tú elijas.',
+      'Tú decides para quién: todos tus clientes o solo los que elijas.',
       'Úsalo desde la ficha de su cita: si el premio es un descuento, el precio baja solo.',
       'Tus clientes ven su tarjeta en la página de su cita. Está en Atraer → Tarjetas de fidelidad.',
     ],

@@ -53,6 +53,8 @@ export interface Business {
   loyalty_reward: string | null
   /** Descuento que se aplica al canjear en una cita; null = lo entrega el dueño (desde la 1.8) */
   loyalty_percent?: number | null
+  /** La tarjeta es solo para los clientes que elija el dueño (desde la 1.8.1; falta si la base es anterior) */
+  loyalty_selected?: boolean
   slot_capacity: number
   /** Los turnos se pueden pasar de tiempo: una cita no ocupa el turno siguiente (ver _block_end) */
   allow_overrun?: boolean
