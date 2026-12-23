@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { TimeChips } from '../../components/TimeChips'
 import { Alert, BusinessAvatar, Button, Field, Modal, Toggle, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { WEEKDAYS, money, normalizeSlot } from '../../lib/format'
+import { WEEKDAYS, duration, money, normalizeSlot } from '../../lib/format'
 import { imageExt, resizeImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import { priceKey } from '../../lib/staffPrices'
@@ -207,7 +207,7 @@ function ArrowBtn({ label, d, disabled, onClick }: { label: string; d: string; d
 }
 
 function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staff: Staff; justAdded?: boolean; onClose: () => void; onPhotoChanged: () => Promise<void> | void }) {
-  const { business, services, reloadStaff } = usePanel()
+  const { business, services, reloadStaff, reloadServices } = usePanel()
   const [tab, setTab] = useState<'horario' | 'servicios' | 'enlace'>(justAdded ? 'enlace' : 'horario')
   // true = solo hace sus propios servicios (los crea con su enlace); false = hace todos si no se marca ninguno
   const [own, setOwn] = useState(Boolean(staff.own_services))
@@ -379,7 +379,7 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
           <div className="space-y-3">
             <div className="grid gap-2">
               {([
-                [true, tx('Sus propios servicios'), tx('Los crea {v} con su enlace (pestaña "Su enlace"). Si quieres, márcale también alguno de los tuyos.', { v: staff.name.split(' ')[0] })],
+                [true, tx('Sus propios servicios'), tx('Créalos tú aquí abajo o que los cree {v} con su enlace. También puedes marcarle los que ya tienes.', { v: staff.name.split(' ')[0] })],
                 [false, tx('Todos los servicios del negocio'), tx('Hace todo lo que ofreces: los clientes pueden reservar cualquier servicio con esta persona.')],
               ] as const).map(([v, t, d]) => (
                 <button
@@ -410,6 +410,15 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
               ))}
               {services.length === 0 && <p className="text-sm text-slate-400">{tx('Todavía no tienes servicios creados.')}</p>}
             </div>
+            )}
+            {own && (
+              <NewOwnService
+                staff={staff}
+                onCreated={async (id) => {
+                  setServiceIds((ids) => [...(ids || []), id])
+                  await Promise.all([reloadServices(), reloadStaff()])
+                }}
+              />
             )}
             <Button block onClick={saveServices} loading={busy}>{tx('Guardar')}</Button>
             <PersonPricesEditor staff={staff} services={services.filter((sv) => !own || serviceIds.includes(sv.id))} />
@@ -537,6 +546,81 @@ function CommissionField({ staff, onSaved }: { staff: Staff; onSaved: () => Prom
   )
 }
 
+/** Crear desde su ficha un servicio que solo hace esta persona, sin pasar por Servicios y precios */
+function NewOwnService({ staff, onCreated }: { staff: Staff; onCreated: (id: string) => Promise<void> }) {
+  const { business, services, staff: team } = usePanel()
+  const first = staff.name.split(' ')[0]
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [price, setPrice] = useState('')
+  const [minutes, setMinutes] = useState(30)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // Quien hace «todos los servicios» también hará este
+  const shared = team.some((x) => x.id !== staff.id && x.active && !x.own_services)
+
+  const create = async () => {
+    const amount = Number(price.trim().replace(',', '.'))
+    if (!name.trim()) return setError(tx('Escribe el nombre del servicio.'))
+    if (!price.trim() || !(amount >= 0)) return setError(tx('El precio tiene que ser un número.'))
+    setBusy(true)
+    setError(null)
+    // Se crea oculto y se muestra cuando ya es suyo: un servicio sin nadie saldría como del dueño
+    const { data, error: e0 } = await supabase
+      .from('services')
+      .insert({ business_id: business.id, name: name.trim(), price: amount, duration_min: minutes, position: services.length, active: false })
+      .select('id')
+      .single()
+    const id = (data as { id: string } | null)?.id
+    let failed: unknown = e0
+    if (id && !failed) failed = (await supabase.from('staff_services').insert({ staff_id: staff.id, service_id: id })).error
+    if (id && !failed && !staff.own_services) failed = (await supabase.from('staff').update({ own_services: true }).eq('id', staff.id)).error
+    if (id && !failed) failed = (await supabase.from('services').update({ active: true }).eq('id', id)).error
+    if (failed || !id) {
+      if (id) await supabase.from('services').delete().eq('id', id)
+      setBusy(false)
+      return setError(errorMessage(failed))
+    }
+    await onCreated(id)
+    setBusy(false)
+    setName('')
+    setPrice('')
+    setOpen(false)
+    flash(tx('Servicio creado para {name}', { name: first }))
+  }
+
+  if (!open) return <Button block variant="secondary" onClick={() => setOpen(true)}>{tx('+ Crear un servicio para {name}', { name: first })}</Button>
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+      <p className="font-bold">{tx('Nuevo servicio de {name}', { name: first })}</p>
+      <Field label={tx('Nombre del servicio')}>
+        <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoFocus />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={tx('Precio ({currency})', { currency: business.currency })}>
+          <input className="input" inputMode="decimal" value={price} maxLength={11} onChange={(e) => setPrice(e.target.value)} />
+        </Field>
+        <Field label={tx('Duración')}>
+          <select className="input" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            {[5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map((m) => <option key={m} value={m}>{duration(m)}</option>)}
+          </select>
+        </Field>
+      </div>
+      <p className="text-xs text-slate-500">
+        {shared
+          ? tx('También lo hará quien tenga puesto «Todos los servicios del negocio».')
+          : tx('Solo lo hará esta persona.')}{' '}
+        {tx('La foto, la descripción y lo demás se ponen en Servicios y precios.')}
+      </p>
+      {error && <Alert>{error}</Alert>}
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={() => { setOpen(false); setError(null) }}>{tx('Cancelar')}</Button>
+        <Button onClick={create} loading={busy}>{tx('Crear servicio')}</Button>
+      </div>
+    </div>
+  )
+}
+
 /** Precio distinto según el profesional: lo que se deja vacío usa el precio normal del servicio */
 function PersonPricesEditor({ staff, services }: { staff: Staff; services: Service[] }) {
   const { business } = usePanel()
@@ -660,7 +744,7 @@ function StaffLink({ staff, canEditServices, autoCreate }: { staff: Staff; canEd
       </p>
       {autoCreate && (
         <Alert kind="success">
-          <b>{first}</b> {tx('ya está en tu equipo. Mándale su enlace: con él crea sus servicios con sus precios y pone su horario. Hasta que cree alguno, no se puede reservar con ella.')}
+          <b>{first}</b> {tx('ya está en tu equipo. Ponle tú sus servicios en la pestaña «Servicios», o mándale su enlace para que los cree y ponga su horario. Hasta que tenga alguno, no se puede reservar con esta persona.')}
         </Alert>
       )}
       {!canEditServices && (
