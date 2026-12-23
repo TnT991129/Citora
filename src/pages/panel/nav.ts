@@ -71,7 +71,7 @@ export const SECTIONS: NavSection[] = [
       { id: 'espera', sub: 'espera', label: t('Lista de espera'), icon: 'hourglass' },
       { id: 'cupones', sub: 'cupones', label: t('Cupones'), icon: 'gift', keywords: t('descuentos') },
       { id: 'bonos', sub: 'bonos', label: t('Bonos'), icon: 'ticket', keywords: t('paquetes sesiones') },
-      { id: 'fidelidad', label: t('Tarjetas de fidelidad'), icon: 'ticket', locked: true },
+      { id: 'fidelidad', sub: 'fidelidad', label: t('Tarjetas de fidelidad'), icon: 'star', keywords: t('sellos premios puntos cliente fiel') },
     ],
   },
   {

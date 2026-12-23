@@ -286,6 +286,7 @@ export default function Today() {
             onNoShow={() => setStatus(sel, 'no_asistio')}
             onCancel={async () => { await setStatus(sel, 'cancelada'); setSelected(null) }}
             onFull={() => setModal({ a: sel })}
+            onChanged={changed}
           />
         </Modal>
       )}

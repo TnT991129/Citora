@@ -13,6 +13,7 @@ import { publicUrl } from '../../lib/url'
 import { waLink } from '../../lib/whatsapp'
 import { Congratulate } from './Birthdays'
 import { usePanel } from './context'
+import { LoyaltyBox } from './LoyaltyBox'
 import { Locked, useModule } from './Locked'
 import { useWide } from './Shell'
 import { t as tx } from '../../lib/i18n'
@@ -390,6 +391,8 @@ function CustomerDetail({ customer: c, business, onSaved, onClose }: {
           ) : <p className="mt-1 text-xs text-slate-500">{tx('Ese día te avisamos para que le felicites, con un descuento si quieres.')}</p>}
         </div>
         {greeting && <Congratulate person={c} onClose={() => setGreeting(false)} />}
+
+        <LoyaltyBox phone={c.phone} />
 
         <BonosSection phone={c.phone} business={business} />
 

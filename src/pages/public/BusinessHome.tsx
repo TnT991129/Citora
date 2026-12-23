@@ -237,6 +237,16 @@ export default function BusinessHome() {
           </section>
         )}
 
+        {business.loyalty && (
+          <section className="card flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand/10 text-2xl" aria-hidden>🎁</span>
+            <span>
+              <span className="block font-bold">{t('Tarjeta de fidelidad')}</span>
+              <span className="block text-sm text-slate-600">{t('Cada {n} visitas, un premio: {reward}. Los sellos se suman solos.', { n: business.loyalty.every, reward: business.loyalty.reward || t('pregúntanos') })}</span>
+            </span>
+          </section>
+        )}
+
         {business.policies && (
           <section className="card">
             <SectionTitle title={t('Antes de tu cita')} inCard />

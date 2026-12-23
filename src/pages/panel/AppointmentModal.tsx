@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import type { Appointment, AppointmentSeries, AppointmentStatus, PayMethod } from '../../lib/types'
 import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
+import { LoyaltyBox } from './LoyaltyBox'
 import { t, tn } from '../../lib/i18n'
 
 export function AppointmentModal({ appointment, onClose, onChanged, complete, move: startMoving }: {
@@ -102,6 +103,12 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
               <span>{price(s.price, business.currency, a.usd_rate)}</span>
             </div>
           ))}
+          {Number(a.loyalty_discount) > 0 && (
+            <div className="flex justify-between py-0.5 text-sm text-emerald-800">
+              <span>{t('Premio de fidelidad')}</span>
+              <span>−{price(Number(a.loyalty_discount), business.currency, a.usd_rate)}</span>
+            </div>
+          )}
           <div className="mt-1 flex justify-between border-t border-slate-200 pt-1.5 font-bold">
             <span>{t('Total')}</span>
             <span>{price(a.total, business.currency, a.usd_rate)}</span>
@@ -116,6 +123,8 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
         </div>
 
         {error && <Alert>{error}</Alert>}
+
+        {!charging && <LoyaltyBox phone={a.customer_phone} appointment={a} onChanged={onChanged} />}
 
         {/* Cobro: al completar, o lo ya cobrado de una cita completada */}
         {charging ? (

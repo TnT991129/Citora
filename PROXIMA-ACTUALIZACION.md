@@ -289,17 +289,17 @@ Está en la rama `claude/dias-prueba-por-version` (sale de `main`, sin el redise
 4. Cuando se publique el rediseño de noche (portada, asistente y páginas de temas), usar en él
    `trialDaysOf(prices)` en lugar de `prices.trial_days`.
 
-## 6. Tienda de temas (✅ hecha, versión 1.7.0) y tarjetas de fidelidad (pendiente)
+## 6. Tienda de temas (✅ 1.7.0) y tarjetas de fidelidad (✅ hechas, 1.8.0)
 
-La **tienda de temas** sencilla está hecha en la 1.7.0 (`lib/themes.ts`, `panel/Themes.tsx`): diez
-diseños gratis que solo cambian colores, letra, botones y fondo de lo que guarda Apariencia. Las
-**tarjetas de fidelidad** siguen anunciadas y bloqueadas («Pronto»).
-
-- **Tarjetas de fidelidad:** tarjetas de sellos para los clientes, que premian a quien vuelve.
-  Ojo: ya existe una versión sencilla, "Tarjeta de cliente fiel" en Reglas de reserva (cada N
-  visitas, un premio; `loyalty_enabled`, `loyalty_every`, `loyalty_reward`). **No se toca ni se
-  bloquea**: hay negocios que pueden estar usándola. La nueva debe partir de ella y conservar lo
-  que cada negocio tenga configurado.
+- **Tienda de temas:** `lib/themes.ts`, `panel/Themes.tsx`. Diez diseños gratis que solo cambian
+  colores, letra, botones y fondo de lo que guarda Apariencia.
+- **Tarjetas de fidelidad:** `panel/Loyalty.tsx`, `panel/LoyaltyBox.tsx`, `components/StampCard.tsx`.
+  Parten de la «Tarjeta de cliente fiel» de Reglas de reserva y conservan lo configurado.
+  - Los sellos no se guardan: son las citas hechas desde `businesses.loyalty_since` más los
+    movimientos de `loyalty_entries` (inicio, ajuste, canje). Corregir una cita corrige la tarjeta.
+  - Al canjear en una cita, el premio puede bajar su total (`loyalty_percent`, `loyalty_discount`). Si
+    la cita se cancela o el cliente no viene, el premio vuelve solo.
+  - Quien ya usaba la sencilla conserva la tarjeta en curso de cada cliente (se pasa una sola vez).
 
 ## 7. Panel del dueño nuevo: «la agenda manda» (modelo elegido) — ✅ publicado el 11 de diciembre de 2026
 
@@ -339,7 +339,7 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
   - Dinero: Caja del día, Estadísticas, Gastos, Ingresos extra, Inversiones.
   - Mi página: Enlace y compartir, Servicios y precios, Horario, Apariencia, Galería, Opiniones,
     Tienda de temas.
-  - Atraer: Recordatorios, Lista de espera, Cupones, Bonos, Tarjetas de fidelidad (bloqueada).
+  - Atraer: Recordatorios, Lista de espera, Cupones, Bonos, Tarjetas de fidelidad.
   - Equipo: Equipo, Reglas de reserva.
   - Cuenta: Mensualidad, Ajustes y avisos, Respaldo, Invita y gana meses, Instalar el panel.
   - Ayuda: Tutorial, Hablar con una persona, Grupo de Citora, Novedades.
@@ -358,7 +358,7 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
   (confirmar citas, ¿vinieron?, avisar a los de mañana) y el enlace para compartir.
 - **Al tocar una cita**, ese panel pasa a ser su ficha: hora, profesional, servicio y precio;
   botón principal según el estado (Confirmar / Cobrar / Cobrada); WhatsApp, Mover, No vino,
-  Cancelar; nota del cliente; «Ver ficha completa»; tarjeta de fidelidad bloqueada.
+  Cancelar; nota del cliente; «Ver ficha completa»; tarjeta de fidelidad.
 - **Clientes:** lista a la izquierda (buscador y filtros Todos / Fieles / No vuelven / Nuevos) y
   ficha a la derecha (visitas, gastado, última visita, gasto medio, próxima cita, notas, historial).
 
@@ -375,7 +375,6 @@ los clientes no cambia y no hace falta tocar la base de datos para la estructura
   de la base de datos ni lo que guarda cada opción, solo la navegación y las pantallas.
 - Todas las rutas actuales del panel deben seguir abriendo (redirigir las viejas a su sitio nuevo)
   para que no se rompan enlaces ni el tutorial.
-- Las Tarjetas de fidelidad siguen bloqueadas (ver sección 6).
 - El tutorial paso a paso tendrá que señalar los sitios nuevos.
 
 ## 8. Panel de administrador nuevo: «barra de iconos» (modelo C elegido) — publicado
@@ -459,3 +458,8 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
 - **Quedó fuera:** ausencias por profesional, tarjetas de fidelidad, cuentas para trabajadores,
   productos, sucursales y citas con varios profesionales.
 - **Por comprobar en un móvil de verdad:** los avisos push en iPhone.
+
+## 10. Versión 1.8.0 — hecha el 23 de diciembre de 2026, pendiente de publicar
+
+- Tarjetas de fidelidad (sección 6). **Cambia la base de datos:** aplicar `supabase/schema.sql` antes
+  de publicar la web.

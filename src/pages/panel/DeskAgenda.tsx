@@ -20,6 +20,7 @@ import { publicUrl } from '../../lib/url'
 import { shareLink, waLink } from '../../lib/whatsapp'
 import { AppointmentModal } from './AppointmentModal'
 import { usePanel } from './context'
+import { LoyaltyBox } from './LoyaltyBox'
 import { PublishFreeSlots, useDaySlots } from './DayTimeline'
 import { FirstSteps, useFirstStepsVisible } from './FirstSteps'
 import { NewAppointment } from './NewAppointment'
@@ -194,6 +195,7 @@ export default function DeskAgenda() {
             onNoShow={() => setStatus(sel, 'no_asistio')}
             onCancel={() => setStatus(sel, 'cancelada')}
             onFull={() => setModal({ a: sel })}
+            onChanged={changed}
           />
         ) : (
           <YourDay
@@ -595,7 +597,7 @@ export function YourDay({ list, unmarked, canWhatsApp, onOpen, onConfirm, onCame
 // ---------------------------------------------------------------------------------------------------
 // La ficha de la cita, en el sitio de «Tu día»
 
-export function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCancel, onFull, bare = false }: {
+export function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCancel, onFull, onChanged, bare = false }: {
   a: Appointment
   /** Dentro de una ventana (móvil): sin tarjeta, sin nombre repetido ni botón de cerrar propio */
   bare?: boolean
@@ -606,6 +608,8 @@ export function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCan
   onNoShow: () => void
   onCancel: () => void
   onFull: () => void
+  /** Cambió algo de la cita (se usó su premio de fidelidad) */
+  onChanged: () => void
 }) {
   const { business, staff, status } = usePanel()
   const tz = business.timezone
@@ -639,6 +643,12 @@ export function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCan
         {(a.appointment_services || []).map((s, i) => (
           <div key={i} className="flex justify-between py-0.5"><span>{s.name}</span><span className="tabular-nums">{price(s.price, business.currency, a.usd_rate)}</span></div>
         ))}
+          {Number(a.loyalty_discount) > 0 && (
+            <div className="flex justify-between py-0.5 text-sm text-emerald-800">
+              <span>{tx('Premio de fidelidad')}</span>
+              <span>−{price(Number(a.loyalty_discount), business.currency, a.usd_rate)}</span>
+            </div>
+          )}
         <div className="mt-1 flex justify-between border-t border-slate-200 pt-1.5 font-bold"><span>{tx('Total')}</span><span className="tabular-nums">{price(a.total, business.currency, a.usd_rate)}</span></div>
       </div>
 
@@ -680,10 +690,7 @@ export function Ficha({ a, onClose, onConfirm, onCharge, onMove, onNoShow, onCan
       <button type="button" onClick={onFull} className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold hover:bg-slate-50">
         {tx('Ver ficha completa')} <Icon name="chevron" className="h-4 w-4 text-slate-400" />
       </button>
-      <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 px-3 py-2.5 text-sm text-slate-500" aria-disabled="true">
-        <Icon name="ticket" className="h-4 w-4" /> <span className="flex-1">{tx('Tarjeta de fidelidad')}</span>
-        <span className="inline-flex items-center gap-1 text-xs font-semibold"><Icon name="lock" className="h-3 w-3" />{tx('Pronto')}</span>
-      </div>
+      <LoyaltyBox phone={a.customer_phone} appointment={a} onChanged={onChanged} />
     </section>
   )
 }

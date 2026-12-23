@@ -1,7 +1,7 @@
 // Versión de Citora y lo nuevo en ella. Al publicar una versión nueva: cambiar APP_VERSION (y la de
 // package.json) y escribir sus novedades aquí. A cada dueño se le muestran una sola vez al entrar a
 // su panel (ver components/WhatsNew.tsx).
-export const APP_VERSION: string = '1.7.0'
+export const APP_VERSION: string = '1.8.0'
 
 export interface ReleaseSection {
   icon: string
@@ -10,6 +10,15 @@ export interface ReleaseSection {
 }
 
 export const RELEASE_NOTES: ReleaseSection[] = [
+  {
+    icon: 'star',
+    title: 'Tarjetas de fidelidad',
+    points: [
+      'Cada visita es un sello, y se ponen solos. Al llenar la tarjeta, tu cliente gana el premio que tú elijas.',
+      'Úsalo desde la ficha de su cita: si el premio es un descuento, el precio baja solo.',
+      'Tus clientes ven su tarjeta en la página de su cita. Está en Atraer → Tarjetas de fidelidad.',
+    ],
+  },
   {
     icon: 'home',
     title: 'Tu panel, más ordenado',
@@ -47,6 +56,7 @@ export const RELEASE_NOTES: ReleaseSection[] = [
     icon: 'users',
     title: 'Precio y comisión de cada profesional',
     points: [
+      'Crea los servicios de cada persona desde su ficha, en Equipo.',
       'Si alguien de tu equipo cobra distinto, ponle su precio: el cliente lo ve al reservar.',
       'Pon su % de comisión y en Estadísticas verás lo que facturó, a cuántos atendió, quién no vino y cuánto pagarle.',
     ],
@@ -67,4 +77,4 @@ export const RELEASE_NOTES: ReleaseSection[] = [
   },
 ]
 
-export const RELEASE_TIP = 'Empieza por lo más fácil: abre Mi página → Tienda de temas y prueba uno. Después, si tienes clientes de siempre, ponles su cita fija.'
+export const RELEASE_TIP = 'Empieza por la tarjeta de fidelidad: decide cuántas visitas y qué premio, y enciéndela. Los sellos se ponen solos con cada cita.'

@@ -51,6 +51,8 @@ export interface Business {
   loyalty_enabled: boolean
   loyalty_every: number | null
   loyalty_reward: string | null
+  /** Descuento que se aplica al canjear en una cita; null = lo entrega el dueño (desde la 1.8) */
+  loyalty_percent?: number | null
   slot_capacity: number
   /** Los turnos se pueden pasar de tiempo: una cita no ocupa el turno siguiente (ver _block_end) */
   allow_overrun?: boolean
@@ -130,6 +132,8 @@ export interface AppointmentService {
 }
 
 export interface Appointment {
+  /** Descuento por el premio de la tarjeta de fidelidad, ya restado del total */
+  loyalty_discount?: number
   id: string
   business_id: string
   token: string
@@ -382,6 +386,8 @@ export interface PublicService {
 }
 
 export interface PublicBusiness {
+  /** Tarjeta de fidelidad, si el negocio la tiene encendida */
+  loyalty?: { every: number; reward: string | null } | null
   id?: string
   name: string
   slug: string
@@ -545,7 +551,10 @@ export interface PublicBooking {
   services: AppointmentService[]
   can_review: boolean
   review: { rating: number; comment: string | null; reply: string | null } | null
-  customer: { visits: number; bookings: number; since: string | null } | null
+  /** Descuento por el premio de la tarjeta de fidelidad, ya restado del total */
+  loyalty_discount?: number
+  /** stamps: sellos de su tarjeta de fidelidad (falta si la base aún no está actualizada) */
+  customer: { visits: number; bookings: number; since: string | null; stamps?: number | null } | null
   business: {
     id?: string
     name: string
@@ -603,4 +612,27 @@ export interface Prices {
   discount_6m?: number
   /** Versión internacional: tipos de cambio del día (unidades por 1 USD), para el precio aproximado */
   fx?: Record<string, number>
+}
+
+/** Un movimiento de la tarjeta de fidelidad de un cliente (owner_loyalty_card) */
+export interface LoyaltyEntry {
+  id: string
+  kind: 'inicio' | 'ajuste' | 'canje'
+  stamps: number
+  reward: string | null
+  percent: number | null
+  note: string | null
+  created_at: string
+  appointment_id: string | null
+  /** El premio volvió porque su cita se canceló o el cliente no vino */
+  returned: boolean
+}
+
+/** Un cliente con sellos (owner_loyalty) */
+export interface LoyaltyCustomer {
+  phone: string
+  name: string
+  stamps: number
+  last_visit: string | null
+  next_at: string | null
 }

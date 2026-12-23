@@ -870,6 +870,43 @@ create index if not exists appointment_series_business_idx on public.appointment
 alter table public.appointments add column if not exists series_id uuid references public.appointment_series(id) on delete set null;
 create index if not exists appointments_series_idx on public.appointments (series_id) where series_id is not null;
 
+-- Tarjetas de fidelidad. Los sellos NO se guardan: son las citas hechas desde que se encendió la
+-- tarjeta (businesses.loyalty_since) más estos movimientos. Así corregir una cita corrige la tarjeta.
+--   inicio  sellos que ya llevaba el cliente al pasar de la tarjeta sencilla a esta
+--   ajuste  sellos que pone o quita el dueño a mano
+--   canje   premio entregado (en negativo: lo que costó). Si su cita se cancela o el cliente no
+--           viene, el canje deja de contar y el premio vuelve solo
+alter table public.businesses add column if not exists loyalty_since timestamptz;
+-- Descuento que se aplica a la cita al canjear (100 = gratis). null = el premio se entrega y ya está
+alter table public.businesses add column if not exists loyalty_percent int check (loyalty_percent between 1 and 100);
+alter table public.appointments add column if not exists loyalty_discount numeric(10, 2) not null default 0;
+create table if not exists public.loyalty_entries (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  phone text not null,
+  kind text not null check (kind in ('inicio', 'ajuste', 'canje')),
+  stamps int not null,
+  reward text,
+  percent int,
+  note text check (char_length(note) <= 160),
+  appointment_id uuid references public.appointments(id) on delete cascade,
+  created_at timestamptz not null default clock_timestamp()
+);
+create index if not exists loyalty_entries_idx on public.loyalty_entries (business_id, phone);
+create unique index if not exists loyalty_entries_appointment_key on public.loyalty_entries (appointment_id) where kind = 'canje';
+
+-- Una sola vez: quien ya tenía la tarjeta sencilla conserva por dónde iba cada cliente. Antes no se
+-- apuntaban los premios dados, así que solo se guarda la tarjeta en curso (llena si acababa de llegar).
+insert into public.loyalty_entries (business_id, phone, kind, stamps)
+select b.id, a.customer_phone, 'inicio',
+       case when count(*) % b.loyalty_every = 0 then b.loyalty_every else count(*) % b.loyalty_every end
+  from public.businesses b join public.appointments a on a.business_id = b.id
+ where b.loyalty_enabled and b.loyalty_every is not null and b.loyalty_since is null
+   and a.customer_phone <> '' and a.ends_at <= now()
+   and a.status in ('completada', 'pendiente', 'confirmada')
+ group by b.id, b.loyalty_every, a.customer_phone;
+update public.businesses set loyalty_since = now() where loyalty_enabled and loyalty_since is null;
+
 -- Suscripciones a notificaciones push (Web Push): una fila por dispositivo/navegador.
 -- kind = 'owner' (dueño del negocio, para citas nuevas/canceladas/cambiadas por el cliente) o
 -- 'customer' (cliente de una cita concreta, para avisos de esa cita y recordatorios).
@@ -1557,6 +1594,8 @@ begin
     new.currency := 'USD';
   end if;
   new.reminder_text := nullif(btrim(coalesce(new.reminder_text, '')), '');
+  -- La tarjeta de fidelidad cuenta desde que se enciende por primera vez
+  if new.loyalty_enabled and new.loyalty_since is null then new.loyalty_since := now(); end if;
   if new.cover_url is not null and new.cover_url !~ '^https://' then
     new.cover_url := null;
   end if;
@@ -1956,6 +1995,12 @@ drop policy if exists discounts_owner_delete on public.discounts;
 create policy discounts_owner_delete on public.discounts for delete to authenticated
   using (business_id = my_business_id());
 
+-- loyalty_entries: el dueño los lee; se escriben solo con owner_loyalty_* (comprueban el saldo)
+alter table public.loyalty_entries enable row level security;
+drop policy if exists loyalty_entries_owner_select on public.loyalty_entries;
+create policy loyalty_entries_owner_select on public.loyalty_entries for select to authenticated
+  using (business_id = public.my_business_id());
+
 -- packages / customer_packages: el dueño los gestiona (igual que las notas de clientes)
 alter table public.packages enable row level security;
 drop policy if exists packages_owner_all on public.packages;
@@ -2040,7 +2085,10 @@ begin
     new.business_id := old.business_id;
     new.created_at := old.created_at;
     -- De qué cita fija salió lo pone solo la base de datos (_extend_series)
-    if current_user in ('authenticated', 'anon') then new.series_id := old.series_id; end if;
+    if current_user in ('authenticated', 'anon') then
+      new.series_id := old.series_id;
+      new.loyalty_discount := old.loyalty_discount; -- lo ponen owner_loyalty_redeem / undo
+    end if;
     if new.staff_id is distinct from old.staff_id and new.staff_id is not null
        and not exists (select 1 from staff where id = new.staff_id and business_id = new.business_id) then
       raise exception 'PROFESIONAL_INVALIDO';
@@ -2075,6 +2123,7 @@ declare
   b businesses;
   v_when text;
   v_wait int;
+  v_stamps int;
 begin
   select * into b from businesses where id = new.business_id;
   if not found then return new; end if;
@@ -2119,6 +2168,15 @@ begin
     else
       perform _notify_push(new.business_id, 'customer', new.id, _l(b.lang, 'Tu cita cambió de horario', 'Your appointment time changed'),
         _l(b.lang, b.name || ' movió tu cita al ' || v_when, b.name || ' moved your appointment to ' || v_when));
+    end if;
+  end if;
+  -- Con esta visita llenó la tarjeta de fidelidad
+  if new.status = 'completada' and old.status <> 'completada' and b.loyalty_enabled and b.loyalty_every is not null
+     and new.customer_phone <> '' then
+    v_stamps := _loyalty_balance(b.id, new.customer_phone);
+    if v_stamps > 0 and v_stamps % b.loyalty_every = 0 then
+      perform _notify_push(new.business_id, 'customer', new.id, _l(b.lang, '¡Tarjeta completa! 🎁', 'Card complete! 🎁'),
+        _l(b.lang, 'Tienes un premio en ' || b.name, 'You have a reward at ' || b.name) || coalesce(': ' || b.loyalty_reward, ''));
     end if;
   end if;
   return new;
@@ -2280,6 +2338,29 @@ end;
 $$;
 
 -- Datos públicos del negocio para su web
+-- Sellos que tiene un cliente (con los de los premios sin canjear). Puede ser negativo si se deshace
+-- una visita después de canjear: tendrá que volver a ganarlos.
+create or replace function public._loyalty_cards(p_business uuid, p_phone text default null)
+returns table (phone text, stamps int) language sql stable security definer set search_path = public as $$
+  select x.phone, sum(x.n)::int from (
+    select a.customer_phone as phone, count(*) as n
+      from appointments a join businesses b on b.id = a.business_id
+     where a.business_id = p_business and a.customer_phone <> '' and (p_phone is null or a.customer_phone = p_phone)
+       and a.deposit_hold_until is null and _appt_done(a.status, a.ends_at) and a.ends_at > b.loyalty_since
+     group by a.customer_phone
+    union all
+    select e.phone, sum(e.stamps)
+      from loyalty_entries e left join appointments a on a.id = e.appointment_id
+     where e.business_id = p_business and (p_phone is null or e.phone = p_phone)
+       and not (e.kind = 'canje' and coalesce(a.status, '') in ('cancelada', 'no_asistio'))
+     group by e.phone
+  ) x group by x.phone;
+$$;
+create or replace function public._loyalty_balance(p_business uuid, p_phone text)
+returns int language sql stable security definer set search_path = public as $$
+  select coalesce((select c.stamps from _loyalty_cards(p_business, p_phone) c), 0);
+$$;
+
 create or replace function public.get_public_business(p_slug text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
@@ -2316,6 +2397,8 @@ begin
     'usd_prices', b.usd_prices,
     'usd_rate', case when b.usd_prices then b.usd_rate end,
     'policies', b.policies,
+    'loyalty', case when b.loyalty_enabled and b.loyalty_every is not null then
+      jsonb_build_object('every', b.loyalty_every, 'reward', b.loyalty_reward) end,
     'min_notice_hours', b.min_notice_hours,
     'max_days_ahead', b.max_days_ahead,
     'cancel_notice_hours', b.cancel_notice_hours,
@@ -3197,6 +3280,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     'usd_rate', a.usd_rate,
     'discount', a.discount,
     'discount_code', a.discount_code,
+    'loyalty_discount', a.loyalty_discount,
     'staff_id', (select st.id from staff st where st.id = a.staff_id and st.active),
     'staff_name', (select st.name from staff st where st.id = a.staff_id),
     'status', a.status,
@@ -3229,7 +3313,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'customer', (select jsonb_build_object(
                    'visits', count(*) filter (where _appt_done(x.status, x.ends_at)),
                    'bookings', count(*) filter (where x.status <> 'cancelada'),
-                   'since', min(x.starts_at) filter (where x.status <> 'cancelada'))
+                   'since', min(x.starts_at) filter (where x.status <> 'cancelada'),
+                   'stamps', case when b.loyalty_enabled and a.customer_phone <> '' then _loyalty_balance(b.id, a.customer_phone) end)
                  from appointments x
                  where x.business_id = a.business_id and x.customer_phone = a.customer_phone),
     'business', jsonb_build_object(
@@ -3331,6 +3416,7 @@ declare
   v_dur int;
   v_total numeric;
   v_disc numeric := 0;
+  v_loyal numeric := 0;
   v_start timestamptz;
   v_check text;
 begin
@@ -3402,6 +3488,9 @@ begin
       v_disc := case when found then least(v_total, coalesce(d.amount, round(v_total * d.percent / 100.0, 2)))
                      else least(v_total, a.discount) end;
     end if;
+    -- Y el premio de la tarjeta de fidelidad, si ya lo canjeó en esta cita
+    v_loyal := coalesce((select round((v_total - v_disc) * e.percent / 100.0, 2) from loyalty_entries e
+                          where e.appointment_id = a.id and e.kind = 'canje'), 0);
   end if;
 
   begin
@@ -3413,7 +3502,8 @@ begin
            staff_id = case when v_changed then v_staff else staff_id end,
            lane = case when v_changed then v_lane else lane end,
            cleanup_min = case when v_changed then _cleanup_for(p_service_ids) else cleanup_min end,
-           total = case when v_reprice then v_total - v_disc else total end,
+           total = case when v_reprice then v_total - v_disc - v_loyal else total end,
+           loyalty_discount = case when v_reprice then v_loyal else loyalty_discount end,
            discount = case when v_reprice then v_disc else discount end,
            usd_rate = case when not v_reprice then usd_rate when b.usd_prices then b.usd_rate end,
            reschedule_count = reschedule_count + case when v_start <> a.starts_at then 1 else 0 end,
@@ -4248,6 +4338,129 @@ begin
       where a.business_id = b.id and a.customer_phone <> '' and a.deposit_hold_until is null
       group by a.customer_phone, n.note, n.tags, n.birthday
     ) c), '[]'::jsonb);
+end;
+$$;
+
+-- Tarjetas de fidelidad: todos los clientes con sellos, y cuántos premios se han dado
+create or replace function public.owner_loyalty()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('clientes');
+begin
+  return jsonb_build_object(
+    'cards', coalesce((
+      select jsonb_agg(jsonb_build_object('phone', c.phone, 'stamps', c.stamps, 'name', p.name,
+                                          'last_visit', p.last_visit, 'next_at', p.next_at)
+                       order by c.stamps desc, p.last_visit desc nulls last)
+        from _loyalty_cards(b.id) c
+        cross join lateral (
+          select (array_agg(a.customer_name order by a.created_at desc))[1] as name,
+                 max(a.starts_at) filter (where _appt_done(a.status, a.ends_at)) as last_visit,
+                 min(a.starts_at) filter (where a.status in ('pendiente', 'confirmada') and a.starts_at > now()) as next_at
+            from appointments a where a.business_id = b.id and a.customer_phone = c.phone) p
+       where c.stamps > 0 and p.name is not null), '[]'::jsonb),
+    'redeemed', (select count(*) from loyalty_entries e left join appointments a on a.id = e.appointment_id
+                  where e.business_id = b.id and e.kind = 'canje' and coalesce(a.status, '') not in ('cancelada', 'no_asistio')));
+end;
+$$;
+
+-- La tarjeta de un cliente, con sus últimos movimientos
+create or replace function public.owner_loyalty_card(p_phone text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('clientes');
+begin
+  return jsonb_build_object(
+    'stamps', _loyalty_balance(b.id, p_phone),
+    'entries', coalesce((
+      select jsonb_agg(x.j order by x.created_at desc) from (
+        select e.created_at, jsonb_build_object('id', e.id, 'kind', e.kind, 'stamps', e.stamps, 'reward', e.reward,
+                 'percent', e.percent, 'note', e.note, 'created_at', e.created_at, 'appointment_id', e.appointment_id,
+                 'returned', e.kind = 'canje' and coalesce(a.status, '') in ('cancelada', 'no_asistio')) as j
+          from loyalty_entries e left join appointments a on a.id = e.appointment_id
+         where e.business_id = b.id and e.phone = p_phone
+         order by e.created_at desc limit 20) x), '[]'::jsonb));
+end;
+$$;
+
+-- El negocio con la tarjeta encendida, y bloqueada la de este cliente: dos toques seguidos (o dos
+-- dispositivos) no canjean dos veces el mismo premio
+create or replace function public._loyalty_lock(p_phone text)
+returns businesses language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('clientes');
+begin
+  if not b.loyalty_enabled or b.loyalty_every is null then raise exception 'FIDELIDAD_APAGADA'; end if;
+  if coalesce(p_phone, '') = '' or not exists (select 1 from appointments where business_id = b.id and customer_phone = p_phone) then
+    raise exception 'CLIENTE_NO_EXISTE';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(b.id::text || p_phone, 0));
+  return b;
+end;
+$$;
+
+create or replace function public.owner_loyalty_adjust(p_phone text, p_stamps int, p_note text default null)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _loyalty_lock(p_phone);
+begin
+  if p_stamps is null or p_stamps = 0 or abs(p_stamps) > 50 then raise exception 'DATOS_INVALIDOS'; end if;
+  if p_stamps < 0 and _loyalty_balance(b.id, p_phone) + p_stamps < 0 then raise exception 'SIN_SELLOS'; end if;
+  insert into loyalty_entries (business_id, phone, kind, stamps, note)
+  values (b.id, p_phone, 'ajuste', p_stamps, nullif(left(btrim(coalesce(p_note, '')), 160), ''));
+  return _loyalty_balance(b.id, p_phone);
+end;
+$$;
+
+-- Entregar un premio. Con cita, queda unido a ella y, si el premio es un descuento, baja su total.
+create or replace function public.owner_loyalty_redeem(p_phone text, p_appointment uuid default null)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _loyalty_lock(p_phone);
+  a appointments;
+  v_off numeric := 0;
+begin
+  if _loyalty_balance(b.id, p_phone) < b.loyalty_every then raise exception 'SIN_PREMIO'; end if;
+  if p_appointment is not null then
+    select * into a from appointments where id = p_appointment and business_id = b.id and customer_phone = p_phone for update;
+    if not found or a.status in ('cancelada', 'no_asistio') then raise exception 'CITA_NO_EXISTE'; end if;
+    if exists (select 1 from loyalty_entries where appointment_id = a.id and kind = 'canje') then
+      raise exception 'PREMIO_YA_USADO';
+    end if;
+    if b.loyalty_percent is not null then
+      if a.paid_amount is not null then raise exception 'CITA_YA_COBRADA'; end if;
+      v_off := round(a.total * b.loyalty_percent / 100.0, 2);
+      update appointments set total = total - v_off, loyalty_discount = v_off where id = a.id;
+    end if;
+  end if;
+  insert into loyalty_entries (business_id, phone, kind, stamps, reward, percent, appointment_id)
+  values (b.id, p_phone, 'canje', -b.loyalty_every, b.loyalty_reward,
+          case when p_appointment is not null then b.loyalty_percent end, p_appointment);
+  return _loyalty_balance(b.id, p_phone);
+end;
+$$;
+
+-- Deshacer un premio o un ajuste puesto por error (devuelve también el descuento a la cita)
+create or replace function public.owner_loyalty_undo(p_id uuid)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('clientes');
+  e loyalty_entries;
+  a appointments;
+begin
+  select * into e from loyalty_entries where id = p_id and business_id = b.id and kind in ('ajuste', 'canje');
+  if not found then raise exception 'DATOS_INVALIDOS'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(b.id::text || e.phone, 0));
+  if e.kind = 'ajuste' and e.stamps > 0 and _loyalty_balance(b.id, e.phone) < e.stamps then raise exception 'SIN_SELLOS'; end if;
+  if e.appointment_id is not null then
+    select * into a from appointments where id = e.appointment_id for update;
+    if a.loyalty_discount > 0 then
+      if a.paid_amount is not null then raise exception 'CITA_YA_COBRADA'; end if;
+      update appointments set total = total + loyalty_discount, loyalty_discount = 0 where id = a.id;
+    end if;
+  end if;
+  delete from loyalty_entries where id = e.id;
+  return _loyalty_balance(b.id, e.phone);
 end;
 $$;
 
@@ -5633,6 +5846,11 @@ grant execute on function public.staff_services_guard() to authenticated;
 grant execute on function public.services_guard() to authenticated;
 grant execute on function public.appointments_block_end() to authenticated;
 grant execute on function public._businesses_overrun_changed() to authenticated;
+grant execute on function public.owner_loyalty() to authenticated;
+grant execute on function public.owner_loyalty_card(text) to authenticated;
+grant execute on function public.owner_loyalty_adjust(text, int, text) to authenticated;
+grant execute on function public.owner_loyalty_redeem(text, uuid) to authenticated;
+grant execute on function public.owner_loyalty_undo(uuid) to authenticated;
 
 -- Funciones internas: nadie las llama desde fuera
 revoke execute on function public._is_range_free(uuid, timestamptz, timestamptz, uuid) from anon, authenticated;
@@ -5709,6 +5927,14 @@ revoke execute on function public._manual_appointment(businesses, uuid[], date, 
 revoke execute on function public._required_services(uuid[]) from anon, authenticated;
 revoke execute on function public._owner_does(uuid[]) from anon, authenticated;
 revoke execute on function public._staff_hide_services() from anon;
+revoke execute on function public.owner_loyalty() from anon;
+revoke execute on function public.owner_loyalty_card(text) from anon;
+revoke execute on function public.owner_loyalty_adjust(text, int, text) from anon;
+revoke execute on function public.owner_loyalty_redeem(text, uuid) from anon;
+revoke execute on function public.owner_loyalty_undo(uuid) from anon;
+revoke execute on function public._loyalty_cards(uuid, text) from anon, authenticated;
+revoke execute on function public._loyalty_balance(uuid, text) from anon, authenticated;
+revoke execute on function public._loyalty_lock(text) from anon, authenticated;
 -- Supabase da permiso a los visitantes en las funciones nuevas: esta es solo para el dueño
 revoke execute on function public.owner_staff_link(uuid, text) from anon;
 revoke execute on function public.owner_set_team_services(jsonb) from anon;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, SlotPicker } from '../../components/Calendar'
+import { StampCard } from '../../components/StampCard'
 import { Alert, Button, Field, flash, LinkButton, Modal, PageLoader, StatusBadge, WhatsAppIcon } from '../../components/ui'
 import { applyAppearance } from '../../lib/appearance'
 import { setBrandColor } from '../../lib/brand'
@@ -141,6 +142,12 @@ export default function BookingPage() {
                 <span className="shrink-0 text-right">{price(s.price, b.currency, booking.usd_rate)}</span>
               </div>
             ))}
+            {Number(booking.loyalty_discount || 0) > 0 && (
+              <div className="flex justify-between gap-3 text-emerald-800">
+                <span className="min-w-0 break-words">{t('Premio de fidelidad')}</span>
+                <span className="shrink-0 text-right">-{money(Number(booking.loyalty_discount), b.currency)}</span>
+              </div>
+            )}
             {Number(booking.discount || 0) > 0 && (
               <div className="flex justify-between gap-3 py-1 font-medium text-emerald-700">
                 <span className="min-w-0 break-words">{t('Descuento')}{booking.discount_code ? ` (${booking.discount_code})` : ''}</span>
@@ -171,7 +178,9 @@ export default function BookingPage() {
         )}
 
         {booking.customer && b.loyalty_enabled && b.loyalty_every && (
-          <LoyaltyNote visits={booking.customer.visits} every={b.loyalty_every} reward={b.loyalty_reward} />
+          booking.customer.stamps != null
+            ? <StampCard balance={booking.customer.stamps} every={b.loyalty_every} reward={b.loyalty_reward} />
+            : <LoyaltyNote visits={booking.customer.visits} every={b.loyalty_every} reward={b.loyalty_reward} />
         )}
 
         {active && <PushReminderBox token={booking.token} />}

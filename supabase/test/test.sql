@@ -2413,6 +2413,101 @@ delete from businesses where slug = 'salon-v17';
 delete from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000017';
 set role authenticated;
 
+-- ===== Tarjetas de fidelidad =====
+reset role;
+insert into auth.users (id, email) values ('eeeeeeee-0000-0000-0000-000000000018', 'fiel@test.com');
+set role authenticated;
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000018';
+select create_business('Salón Fiel', 'salon-fiel', 'peluqueria', '+53 5 555 7777', '', '#0ea5e9',
+  '[{"name":"Corte","price":100,"duration_min":30},{"name":"Tinte","price":200,"duration_min":30}]',
+  (select jsonb_agg(jsonb_build_object('weekday', d, 'is_open', true, 'slots', jsonb_build_array('10:00', '11:00'))) from generate_series(0,6) d));
+reset role;
+insert into ctx select 'fb', id::text from businesses where slug = 'salon-fiel';
+-- Una visita de Ana (55550001) hace N horas; devuelve el id
+create or replace function public.t_visita(p_h int, p_status text, p_total numeric default 100, p_phone text default '55550001') returns uuid language sql as $$
+  insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, total, status)
+  values ((select id from businesses where slug = 'salon-fiel'), gen_random_uuid()::text, now() - make_interval(hours => p_h),
+          now() - make_interval(hours => p_h) + interval '30 min', 'Ana', p_phone, p_total, p_status) returning id;
+$$;
+select t_visita(500, 'completada'); -- antes de encender la tarjeta: no cuenta
+set role authenticated;
+select expect_error($$select owner_loyalty_adjust('55550001', 1)$$, 'FIDELIDAD_APAGADA');
+update businesses set loyalty_enabled = true, loyalty_every = 3, loyalty_reward = 'Corte gratis' where slug = 'salon-fiel';
+do $$ begin assert (select loyalty_since from businesses where slug = 'salon-fiel') is not null, 'cuenta desde que se enciende'; end $$;
+reset role;
+update businesses set loyalty_since = now() - interval '10 days', max_daily_bookings = null, max_pending_bookings = null where slug = 'salon-fiel';
+select t_visita(48, 'completada'), t_visita(40, 'confirmada'), t_visita(39, 'cancelada'), t_visita(38, 'no_asistio'), t_visita(-24, 'confirmada');
+set role authenticated;
+do $$ declare r jsonb := owner_loyalty(); begin
+  assert (r->'cards'->0->>'stamps')::int = 2, 'solo las citas hechas: ' || r::text;
+  assert r->'cards'->0->>'name' = 'Ana' and r->'cards'->0->>'next_at' is not null, r::text;
+end $$;
+select expect_error($$select owner_loyalty_redeem('55550001')$$, 'SIN_PREMIO');
+select expect_error($$select owner_loyalty_adjust('55559999', 1)$$, 'CLIENTE_NO_EXISTE');
+select expect_error($$select owner_loyalty_adjust('55550001', -3)$$, 'SIN_SELLOS');
+select expect_error($$select owner_loyalty_adjust('55550001', 0)$$, 'DATOS_INVALIDOS');
+do $$ declare v uuid; f uuid; begin
+  assert owner_loyalty_adjust('55550001', 1, ' de regalo ') = 3, 'sello a mano';
+  -- Premio que solo se entrega: no toca el dinero, y deshacerlo lo devuelve
+  assert owner_loyalty_redeem('55550001') = 0;
+  v := (owner_loyalty_card('55550001')->'entries'->0->>'id')::uuid;
+  assert owner_loyalty_card('55550001')->'entries'->0->>'reward' = 'Corte gratis';
+  assert (owner_loyalty()->>'redeemed')::int = 1;
+  assert owner_loyalty_undo(v) = 3, 'el premio vuelve';
+  -- Premio con descuento en la próxima cita
+  update businesses set loyalty_percent = 50 where slug = 'salon-fiel';
+  select id into f from appointments where starts_at > now() and business_id = (select c.v from ctx c where c.k = 'fb')::uuid;
+  assert owner_loyalty_redeem('55550001', f) = 0;
+  assert (select total = 50 and loyalty_discount = 50 from appointments where id = f), 'mitad de precio';
+  perform owner_loyalty_adjust('55550001', 3);
+  perform expect_error(format('select owner_loyalty_redeem(%L, %L)', '55550001', f), 'PREMIO_YA_USADO');
+  -- El dueño no puede cambiar el descuento a mano
+  update appointments set loyalty_discount = 0 where id = f;
+  assert (select loyalty_discount from appointments where id = f) = 50;
+  -- Si se cancela o no viene, el premio vuelve solo; si se recupera la cita, se vuelve a gastar
+  update appointments set status = 'cancelada' where id = f;
+  assert (owner_loyalty_card('55550001')->>'stamps')::int = 6 and (owner_loyalty_card('55550001')->'entries') @> '[{"returned": true}]';
+  update appointments set status = 'confirmada' where id = f;
+  assert (owner_loyalty_card('55550001')->>'stamps')::int = 3;
+  -- Ya cobrada: ni se deshace ni se canjea en ella
+  update appointments set paid_amount = 50, pay_method = 'efectivo' where id = f;
+  select (x->>'id')::uuid into v from jsonb_array_elements(owner_loyalty_card('55550001')->'entries') x where x->>'kind' = 'canje';
+  perform expect_error(format('select owner_loyalty_undo(%L)', v), 'CITA_YA_COBRADA');
+  update appointments set paid_amount = null, pay_method = null where id = f;
+  assert owner_loyalty_undo(v) = 6;
+  assert (select total = 100 and loyalty_discount = 0 from appointments where id = f), 'vuelve su precio';
+end $$;
+select expect_error($$insert into loyalty_entries (business_id, phone, kind, stamps) select id, '55550001', 'ajuste', 9 from businesses where slug = 'salon-fiel'$$, 'row-level security');
+-- Otro dueño no ve ni toca nada
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select expect_error($$select owner_loyalty_redeem('55550001')$$, 'NEGOCIO_INACTIVO');
+do $$ begin assert not exists (select 1 from loyalty_entries), 'los movimientos de otro negocio no se ven'; end $$;
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000018';
+-- El cliente reserva, ve sus sellos, y al cambiar de servicio el premio se recalcula
+reset role;
+insert into ctx select 'fcorte', id::text from services where business_id = (select v from ctx where k = 'fb')::uuid and name = 'Corte';
+insert into ctx select 'ftinte', id::text from services where business_id = (select v from ctx where k = 'fb')::uuid and name = 'Tinte';
+set role anon;
+insert into ctx select 'ft', create_booking('salon-fiel', array[(select v from ctx where k = 'fcorte')::uuid], current_date + 3, '10:00', 'Ana', '55550001');
+do $$ begin
+  assert (get_booking((select v from ctx where k = 'ft'))->'customer'->>'stamps')::int = 6, get_booking((select v from ctx where k = 'ft'))->>'customer';
+  assert get_public_business('salon-fiel')->'loyalty' = '{"every": 3, "reward": "Corte gratis"}'::jsonb;
+end $$;
+select expect_error($$select _loyalty_balance('00000000-0000-0000-0000-000000000000', 'x')$$, 'permission denied');
+select expect_error($$select owner_loyalty()$$, 'permission denied');
+set role authenticated;
+do $$ declare f uuid; k text := (select c.v from ctx c where c.k = 'ft'); begin
+  select id into f from appointments where token = k;
+  assert owner_loyalty_redeem('55550001', f) = 3;
+  perform edit_booking(k, array[(select c.v from ctx c where c.k = 'ftinte')::uuid], current_date + 3, '10:00', 'Ana');
+  assert (select total = 100 and loyalty_discount = 100 from appointments where id = f), (select total || ' ' || loyalty_discount from appointments where id = f);
+end $$;
+reset role;
+drop function public.t_visita(int, text, numeric, text);
+delete from businesses where slug = 'salon-fiel';
+delete from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000018';
+set role authenticated;
+
 -- ===== Borrar dueños =====
 reset role;
 set role authenticated;

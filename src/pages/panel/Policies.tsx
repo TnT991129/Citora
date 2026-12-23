@@ -30,9 +30,6 @@ export default function Policies() {
     deposit_instructions: business.deposit_instructions || '',
     deposit_hours: business.deposit_hours ?? null,
     deposit_paypal: business.deposit_paypal || '',
-    loyalty_enabled: business.loyalty_enabled,
-    loyalty_every: business.loyalty_every || 5,
-    loyalty_reward: business.loyalty_reward || '',
     policies: business.policies || '',
   })
   const [busy, setBusy] = useState(false)
@@ -61,9 +58,6 @@ export default function Policies() {
       deposit_instructions: form.deposit_enabled ? (form.deposit_instructions.trim() || null) : null,
       deposit_hours: form.deposit_enabled ? form.deposit_hours : null,
       ...(canPayPal ? { deposit_paypal: form.deposit_paypal.trim() || null } : {}),
-      loyalty_enabled: form.loyalty_enabled,
-      loyalty_every: form.loyalty_enabled ? form.loyalty_every : null,
-      loyalty_reward: form.loyalty_enabled ? (form.loyalty_reward.trim() || null) : null,
       policies: form.policies.trim() || null,
     }).eq('id', business.id)
     setBusy(false)
@@ -236,28 +230,13 @@ export default function Policies() {
         )}
       </section>
 
-      <section className="card space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="font-bold">{t('Tarjeta de cliente fiel')}</h2>
-            <p className="text-sm text-slate-500">
-              {t('Un aviso para tus clientas cada cierto número de visitas. Tú entregas el premio cuando te lo mencionen (no se aplica solo).')}
-            </p>
-          </div>
-          <Toggle checked={form.loyalty_enabled} onChange={(v) => set({ loyalty_enabled: v })} label={t('Tarjeta de cliente fiel')} />
-        </div>
-        {form.loyalty_enabled && (
-          <>
-            <div>
-              <span className="label">{t('Cada')}</span>
-              <CapacityStepper size="sm" min={2} max={50} value={form.loyalty_every} onChange={(n) => set({ loyalty_every: n })} unit={(n) => (n === 1 ? 'visita' : 'visitas')} />
-            </div>
-            <Field label={t('Premio')}>
-              <input className="input" maxLength={160} value={form.loyalty_reward} onChange={(e) => set({ loyalty_reward: e.target.value })} placeholder={t('Ej. Un servicio gratis')} />
-            </Field>
-          </>
-        )}
-      </section>
+      <Link to={link('fidelidad')} className="card flex items-center justify-between gap-3">
+        <span>
+          <span className="block font-bold">{t('Tarjetas de fidelidad')}</span>
+          <span className="block text-sm text-slate-500">{t('El premio por visitas ahora está en su propia sección, en Atraer.')}</span>
+        </span>
+        <span className="shrink-0 text-sm font-semibold text-brand">{t('Abrir')}</span>
+      </Link>
 
       <section className="card space-y-3">
         <h2 className="font-bold">{t('Políticas')}</h2>

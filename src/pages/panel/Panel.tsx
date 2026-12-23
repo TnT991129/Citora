@@ -34,6 +34,7 @@ import PlanPage from './PlanPage'
 import Policies from './Policies'
 import Reminders from './Reminders'
 import Reviews from './Reviews'
+import Loyalty from './Loyalty'
 import Themes from './Themes'
 import Schedule from './Schedule'
 import Services from './Services'
@@ -323,6 +324,7 @@ export default function Panel() {
               <Route path="horario" element={<Schedule />} />
               <Route path="ajustes" element={<Settings />} />
               <Route path="apariencia" element={<Appearance />} />
+              <Route path="fidelidad" element={<Loyalty />} />
               <Route path="temas" element={<Themes />} />
               <Route path="clientes" element={<Customers />} />
               <Route path="estadisticas" element={<Stats />} />
