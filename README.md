@@ -69,6 +69,7 @@ del negocio. Gratis, también en Cuba. Hasta el último paso nadie ve nada.
 2. **Guardar la clave:** Supabase → Edge Functions → Secrets → `TELEGRAM_BOT_TOKEN`.
 3. **Subir la función:** Supabase → Edge Functions → Deploy a new function → Via Editor. Nombre: `telegram`. Pega
    `supabase/functions/telegram/index.ts` y desactiva **Verify JWT** (Telegram llama sin sesión, con su propia clave).
+   Si Supabase le pone otra dirección (ej. `/functions/v1/swift-worker`), vale igual: se escribe en el paso 5.
 4. **Base de datos:** haz un respaldo (Actions → Respaldo) y después Actions → *Aplicar cambios a la base de datos* con
    archivo `telegram.sql`. Solo añade dos tablas y sus funciones; al principio del archivo está cómo quitarlo.
 5. **Conectar:** `/admin` → Ajustes → Técnico → Recordatorios por Telegram → **Conectar el bot**. Ahí mismo se pausa.

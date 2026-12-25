@@ -12,14 +12,16 @@
 -- Para quitarlo del todo, sin afectar a nada más:
 --   select cron.unschedule('citora-telegram');
 --   drop function if exists public.telegram_booking(text, text[]), public._telegram_due(timestamptz), public._telegram_claim(uuid),
---     public._send_telegram_reminders(), public._telegram_call(jsonb), public.admin_telegram_status(),
---     public.admin_telegram_connect(), public.admin_telegram_pause(boolean);
+--     public._send_telegram_reminders(), public._telegram_call(jsonb, text), public.admin_telegram_status(),
+--     public.admin_telegram_connect(text), public.admin_telegram_pause(boolean);
 --   drop table if exists public.telegram_links, public.telegram_settings;
 
 -- El bot conectado (una sola fila). La clave del bot NO se guarda aquí: es un secreto de la función
 create table if not exists public.telegram_settings (
   id int primary key default 1 check (id = 1),
   bot_username text not null,
+  -- Cómo termina la dirección de la función en Supabase (a veces le pone una al azar, ej. swift-worker)
+  function_name text not null default 'telegram' check (function_name ~ '^[A-Za-z0-9_-]{1,60}$'),
   enabled boolean not null default true,
   connected_at timestamptz not null default now()
 );
@@ -107,13 +109,14 @@ $$;
 
 -- Llama a la función del bot. Está en el mismo proyecto que la de los avisos push y usa su misma clave:
 -- no hay nada nuevo que configurar. Nunca lanza error. false = los avisos push no están configurados
-create or replace function public._telegram_call(p_body jsonb)
+create or replace function public._telegram_call(p_body jsonb, p_function text default null)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare
   v_url text;
   v_secret text;
 begin
-  select replace(push_function_url, '/notify-push', '/telegram'), push_shared_secret into v_url, v_secret
+  select replace(push_function_url, '/notify-push', '/' || coalesce(p_function, (select function_name from telegram_settings where id = 1), 'telegram')),
+    push_shared_secret into v_url, v_secret
   from platform_settings where id = 1 and push_function_url like '%/notify-push';
   if v_url is null or coalesce(btrim(v_secret), '') = '' then return false; end if;
   perform net.http_post(
@@ -147,18 +150,19 @@ create or replace function public.admin_telegram_status()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
   if not is_platform_admin() then raise exception 'NO_AUTORIZADO'; end if;
-  return (select jsonb_build_object('bot', s.bot_username, 'enabled', s.enabled, 'connected_at', s.connected_at,
+  return (select jsonb_build_object('bot', s.bot_username, 'function', s.function_name, 'enabled', s.enabled, 'connected_at', s.connected_at,
             'customers', (select count(distinct chat_id) from telegram_links),
             'reminded', (select count(*) from telegram_links where reminded_for is not null))
           from telegram_settings s where s.id = 1);
 end;
 $$;
 
-create or replace function public.admin_telegram_connect()
+create or replace function public.admin_telegram_connect(p_function text default 'telegram')
 returns boolean language plpgsql volatile security definer set search_path = public as $$
 begin
   if not is_platform_admin() then raise exception 'NO_AUTORIZADO'; end if;
-  return _telegram_call('{"kind":"setup"}');
+  if coalesce(p_function, '') !~ '^[A-Za-z0-9_-]{1,60}$' then raise exception 'NO_DISPONIBLE'; end if;
+  return _telegram_call(jsonb_build_object('kind', 'setup', 'function', p_function), p_function);
 end;
 $$;
 
@@ -172,7 +176,7 @@ $$;
 
 -- Permisos: solo lo justo
 revoke execute on function public.telegram_booking(text, text[]), public._telegram_due(timestamptz), public._telegram_claim(uuid), public._send_telegram_reminders(),
-  public._telegram_call(jsonb), public.admin_telegram_status(), public.admin_telegram_connect(), public.admin_telegram_pause(boolean)
+  public._telegram_call(jsonb, text), public.admin_telegram_status(), public.admin_telegram_connect(text), public.admin_telegram_pause(boolean)
   from public, anon, authenticated;
 grant execute on function public.telegram_booking(text, text[]) to anon, authenticated;
 do $$
@@ -181,7 +185,7 @@ begin
     grant execute on function public._telegram_claim(uuid) to service_role;
   end if;
 end $$;
-grant execute on function public.admin_telegram_status(), public.admin_telegram_connect(), public.admin_telegram_pause(boolean) to authenticated;
+grant execute on function public.admin_telegram_status(), public.admin_telegram_connect(text), public.admin_telegram_pause(boolean) to authenticated;
 
 -- Tarea programada, cada hora. Aparte de citora-recordatorios (avisos push y correo), que sigue igual
 do $$

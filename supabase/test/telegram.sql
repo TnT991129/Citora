@@ -78,6 +78,10 @@ reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = 'cccccccc-0000-0000-0000-000000000009';
 do $$ begin assert admin_telegram_status() ->> 'bot' = 'CitoraBot', 'el administrador ve el estado'; end $$;
+do $$ begin
+  perform admin_telegram_connect('../otra');
+  raise exception 'SIN_ERROR';
+exception when others then assert sqlerrm = 'NO_DISPONIBLE', 'dirección rara: ' || sqlerrm; end $$;
 reset role;
 -- Al borrar la cita, se borra su chat
 delete from appointments where id = pg_temp.a(1);

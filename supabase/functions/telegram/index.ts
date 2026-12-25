@@ -148,24 +148,25 @@ async function remind(ids: string[]) {
   return sent
 }
 
-async function setup() {
+/** name: cómo termina la dirección de esta función en Supabase (no siempre es «telegram») */
+async function setup(name: string) {
   const me = await telegram('getMe', {})
   if (!me.ok || !me.result?.username) return new Response(`Telegram: ${me.description || 'sin respuesta'}`, { status: 502 })
   const hook = await telegram('setWebhook', {
-    url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/telegram`,
+    url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/${name}`,
     secret_token: await webhookSecret(),
     allowed_updates: ['message', 'my_chat_member'],
   })
   if (!hook.ok) return new Response(`Telegram: ${hook.description}`, { status: 502 })
   const { error } = await supabase.from('telegram_settings')
-    .upsert({ id: 1, bot_username: me.result.username, enabled: true, connected_at: new Date().toISOString() })
+    .upsert({ id: 1, bot_username: me.result.username, function_name: name, enabled: true, connected_at: new Date().toISOString() })
   if (error) return new Response(error.message, { status: 500 })
   return new Response('ok', { status: 200 })
 }
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
-  if (!SECRET || !BOT) return new Response('Falta TELEGRAM_BOT_TOKEN o PUSH_SHARED_SECRET', { status: 500 })
+  if (!SECRET || !BOT) return new Response(`Falta el secreto ${[!BOT && 'TELEGRAM_BOT_TOKEN', !SECRET && 'PUSH_SHARED_SECRET'].filter(Boolean).join(' y ')}`, { status: 500 })
   const fromTelegram = req.headers.get('x-telegram-bot-api-secret-token') === await webhookSecret()
   const fromDatabase = req.headers.get('x-push-secret') === SECRET
   if (!fromTelegram && !fromDatabase) return new Response('No autorizado', { status: 401 })
@@ -182,7 +183,7 @@ Deno.serve(async (req) => {
       await onUpdate(body)
       return new Response('ok', { status: 200 })
     }
-    if (body?.kind === 'setup') return await setup()
+    if (body?.kind === 'setup') return await setup(/^[A-Za-z0-9_-]{1,60}$/.test(body.function || '') ? body.function : 'telegram')
     if (body?.kind === 'remind' && Array.isArray(body.ids)) return new Response(`ok (${await remind(body.ids.slice(0, 100))})`, { status: 200 })
     return new Response('Faltan datos', { status: 400 })
   } catch (e) {
