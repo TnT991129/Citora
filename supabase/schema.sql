@@ -1156,6 +1156,9 @@ begin
   if v in ('color', 'image', 'gradient') then r := r || jsonb_build_object('cover_style', v); end if;
   v := p ->> 'page_bg';
   if v in ('gray', 'white', 'tinted') then r := r || jsonb_build_object('page_bg', v); end if;
+  -- Adornos de temporada (tema «Navidad»)
+  v := p ->> 'decor';
+  if v in ('navidad') then r := r || jsonb_build_object('decor', v); end if;
 
   -- Degradado: segundo color y dirección
   v := p ->> 'color2';

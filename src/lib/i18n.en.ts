@@ -2797,4 +2797,10 @@ export const EN: Record<string, string> = {
   "Solo cambia esta cita, no las demás de su cita fija.": "Only this appointment changes, not the rest of the recurring series.",
   "Si el cliente activó los avisos, le llega uno; si no, escríbele tú.": "If the client turned on notifications, they'll get one; if not, message them yourself.",
   "No se cancelan solas: toca una para pasarla a otra persona o cambiarla de día.": "They aren't cancelled automatically: tap one to give it to someone else or change its day.",
+  "Navidad": "Christmas",
+  "Rojo con nieve, luces y gorro": "Red with snow, lights and a Santa hat",
+  "La nieve, las luces y el gorro se ven en tu página del 15 de noviembre al 7 de enero y luego se quitan solos. Los colores se quedan hasta que pongas otro tema.": "The snow, lights and hat show on your page from November 15 to January 7, then go away by themselves. The colors stay until you choose another theme.",
+  "Adornos de Navidad": "Christmas decorations",
+  "Se ven en tu página del 15 de noviembre al 7 de enero.": "They show on your page from November 15 to January 7.",
+  "Quitar adornos": "Remove decorations",
 }

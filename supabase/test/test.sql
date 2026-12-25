@@ -2642,6 +2642,11 @@ do $$ declare d date := g_lunes() + 30; r jsonb; begin
   perform expect_error(format('select staff_portal_add_absence(%L, %L, %L)', repeat('x', 40), d, d), 'ENLACE_CADUCADO');
   perform expect_error('select owner_absences()', 'permission denied');
 end $$;
+-- Tema de Navidad: solo el adorno conocido
+do $$ begin
+  assert _clean_appearance('{"decor":"navidad"}') = '{"decor":"navidad"}'::jsonb and _clean_appearance('{"decor":"otro"}') = '{}'::jsonb;
+end $$;
+
 -- Pasar una cita a otra persona. Miércoles: Hilda con vacaciones, Gema no trabaja ese día
 set role authenticated;
 do $$ declare d date := g_lunes() + 2; v uuid; v2 uuid; r jsonb; x jsonb; begin

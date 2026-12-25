@@ -480,3 +480,9 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
 - «Mover» cambia el día, la hora o la persona (`owner_move_options`, `owner_move_appointment`). El precio
   acordado no cambia. Desde la lista de citas de una ausencia se abre directamente.
 - **Orden al publicar:** primero `supabase/schema.sql`, después la web.
+
+## 13. Tema «Navidad» en la Tienda de temas (hecho, sin publicar)
+
+- Gratis, como los demás. Colores en `lib/themes.ts`; nieve, luces y gorro en `components/ChristmasDecor.tsx`
+  (`appearance.decor = 'navidad'`). Los adornos solo se ven del 15 de noviembre al 7 de enero.
+- **Orden al publicar:** primero `supabase/schema.sql` (si no, se guardan los colores pero no los adornos), después la web.

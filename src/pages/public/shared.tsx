@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ChristmasDecor, ChristmasHat } from '../../components/ChristmasDecor'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { BusinessAvatar } from '../../components/ui'
-import { applyAppearance, gradientCss, socialUrl } from '../../lib/appearance'
+import { applyAppearance, gradientCss, isChristmas, socialUrl } from '../../lib/appearance'
 import { setBrandColor } from '../../lib/brand'
 import { setAppManifest } from '../../lib/pwa'
 import { errorMessage } from '../../lib/errors'
@@ -85,6 +86,8 @@ export function BusinessHero({ business, rating, preview, status, actions }: {
   const gradient = gradientCss(a)
   const withImage = Boolean(business.cover_url) && (a.cover_style === 'image' || !a.cover_style)
   const withGradient = !withImage && a.cover_style === 'gradient' && Boolean(gradient)
+  // En la vista previa del panel se ven siempre; en la web, solo en sus fechas
+  const christmas = a.decor === 'navidad' && (preview || isChristmas())
   const socials = [
     a.instagram && { key: 'instagram', href: socialUrl.instagram(a.instagram), label: 'Instagram' },
     a.facebook && { key: 'facebook', href: socialUrl.facebook(a.facebook), label: 'Facebook' },
@@ -110,16 +113,18 @@ export function BusinessHero({ business, rating, preview, status, actions }: {
           }}
         />
       )}
+      {christmas && <ChristmasDecor />}
       {!preview && (
-        <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
+        <div className={`absolute right-3 ${christmas ? 'top-9' : 'top-3'} z-10 flex items-center gap-1`}>
           <LangSwitch onImage />
           <ThemeToggle onImage />
         </div>
       )}
       <div className="relative mx-auto max-w-xl px-4 text-center">
         <div className="flex justify-center">
-          <div className={`rounded-[1.6rem] bg-white/15 p-1.5 shadow-2xl shadow-black/20 backdrop-blur ${preview ? '' : 'sm:p-2'}`}>
+          <div className={`relative rounded-[1.6rem] bg-white/15 p-1.5 shadow-2xl shadow-black/20 backdrop-blur ${preview ? '' : 'sm:p-2'}`}>
             <BusinessAvatar name={business.name} logo={business.logo_url} size={preview ? 56 : 88} inverted />
+            {christmas && <ChristmasHat size={preview ? 56 : 88} />}
           </div>
         </div>
         {a.tagline && <p className={`mt-4 text-xs font-bold uppercase tracking-[0.2em] text-white/80 ${preview ? 'mt-3' : ''}`}>{a.tagline}</p>}

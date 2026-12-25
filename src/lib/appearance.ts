@@ -13,6 +13,8 @@ export interface Appearance {
   /** También los botones principales con degradado */
   gradient_buttons?: boolean
   page_bg?: 'gray' | 'white' | 'tinted'
+  /** Adornos de temporada (los pone un tema); solo se ven en sus fechas */
+  decor?: 'navidad'
   tagline?: string
   announcement?: string
   book_label?: string
@@ -66,6 +68,12 @@ export function pageBackground(a: Appearance | null | undefined): string {
   if (a?.page_bg === 'white') return '#ffffff'
   if (a?.page_bg === 'tinted') return 'rgb(var(--brand-rgb) / 0.07)'
   return ''
+}
+
+/** Fechas en que se ven los adornos de Navidad: del 15 de noviembre al 7 de enero */
+export function isChristmas(d = new Date()): boolean {
+  const md = (d.getMonth() + 1) * 100 + d.getDate()
+  return md >= 1115 || md <= 107
 }
 
 /** Por defecto todo se muestra */

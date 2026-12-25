@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ChristmasDecor } from '../../components/ChristmasDecor'
 import { Alert, Button, Modal, flash } from '../../components/ui'
-import { BUTTON_SHAPES, FONTS, loadFont, type Appearance } from '../../lib/appearance'
+import { BUTTON_SHAPES, FONTS, isChristmas, loadFont, type Appearance } from '../../lib/appearance'
 import { errorMessage } from '../../lib/errors'
 import { supabase } from '../../lib/supabase'
 import { applyTheme, isThemeOn, themesFor, type Theme } from '../../lib/themes'
@@ -21,7 +22,11 @@ export default function Themes() {
   // Cómo estaba antes de poner el último tema, para deshacerlo
   const [before, setBefore] = useState<Saved | null>(null)
   const current = business.appearance || {}
-  const themes = useMemo(() => themesFor(business.business_type), [business.business_type])
+  const themes = useMemo(() => {
+    const all = themesFor(business.business_type)
+    // El de temporada, el primero en sus fechas
+    return isChristmas() ? [...all].sort((a, b) => Number(Boolean(b.decor)) - Number(Boolean(a.decor))) : all
+  }, [business.business_type])
 
   useEffect(() => themes.forEach((x) => loadFont(x.font)), [themes])
 
@@ -101,6 +106,7 @@ export default function Themes() {
         >
           <div className="space-y-3">
             <LookPreview business={business} look={preview.appearance} color={preview.color_primary} />
+            {open.decor && <p className="text-sm text-slate-500">{t('La nieve, las luces y el gorro se ven en tu página del 15 de noviembre al 7 de enero y luego se quitan solos. Los colores se quedan hasta que pongas otro tema.')}</p>}
             <p className="text-sm text-slate-500">{t('También cambia el color de los botones de tu panel.')}</p>
           </div>
         </Modal>
@@ -115,10 +121,11 @@ function Swatch({ theme }: { theme: Theme }) {
   return (
     <span className="lpx-keep block" style={lookStyle(appearance, color_primary)} aria-hidden>
       <span
-        className="flex h-20 items-center justify-center px-2 text-center text-lg font-extrabold leading-tight text-[#fff]"
+        className="relative flex h-20 items-center justify-center px-2 text-center text-lg font-extrabold leading-tight text-[#fff]"
         style={{ background: theme.color2 ? `linear-gradient(${theme.angle || 135}deg, ${theme.color}, ${theme.color2})` : theme.color, fontFamily: FONTS[theme.font].family }}
       >
-        {theme.name}
+        {theme.decor && <ChristmasDecor />}
+        <span className="relative">{theme.name}</span>
       </span>
       <span className="flex justify-center py-3">
         <span

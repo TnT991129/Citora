@@ -205,3 +205,13 @@ html:not(.dark) .text-slate-400 { color: #64748b; }
 .dark :focus-visible { outline-color: color-mix(in srgb, rgb(var(--brand-rgb)) 50%, #fff); }
 .input:focus-visible, h1[tabindex="-1"]:focus { outline: none; }
 
+
+/* Tema «Navidad» (components/ChristmasDecor.tsx) */
+.xmas-flake { position: absolute; top: 0; border-radius: 9999px; background: #fff; opacity: 0.8; animation: xmas-fall linear infinite; }
+.xmas-bulb { animation: xmas-glow 3.5s ease-in-out infinite; }
+@keyframes xmas-fall { from { top: -4%; transform: translateX(0); } 50% { transform: translateX(14px); } to { top: 104%; transform: translateX(-6px); } }
+@keyframes xmas-glow { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .xmas-flake { animation: none; top: var(--still); }
+  .xmas-bulb { animation: none; }
+}
