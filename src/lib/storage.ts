@@ -35,6 +35,11 @@ export function savedBookings(slug: string): SavedBooking[] {
   return load<SavedBooking[]>('citora:citas', []).filter((b) => b.slug === slug)
 }
 
+/** Enlaces de todas las citas guardadas en este móvil, de cualquier negocio */
+export function savedTokens(): string[] {
+  return load<SavedBooking[]>('citora:citas', []).map((b) => b.token)
+}
+
 export function rememberBooking(b: SavedBooking): void {
   const all = load<SavedBooking[]>('citora:citas', []).filter((x) => x.token !== b.token)
   all.unshift(b)

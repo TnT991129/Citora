@@ -15,7 +15,7 @@ import { APP_VERSION } from '../../lib/version'
 import { dateKey, daysLeft, fullDateFromIso, hoursLeft, timeOf, todayKey } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Business, MyStatus, Service, Staff } from '../../lib/types'
-import { panelPath } from '../../lib/url'
+import { checkBusinessPage, panelPath } from '../../lib/url'
 import Agenda from './Agenda'
 import Appearance from './Appearance'
 import { PanelContext } from './context'
@@ -151,6 +151,13 @@ export default function Panel() {
       await Promise.all([reloadBusiness(), reloadServices(), reloadStaff(), refreshProgress()])
     })()
   }, [session, navigate, reloadBusiness, reloadServices, reloadStaff, refreshProgress])
+
+  // Si la web del negocio ya tiene su propia página, los enlaces para compartir pasan a ser esa
+  const pageSlug = business?.slug
+  const [, setPageReady] = useState(0)
+  useEffect(() => {
+    if (pageSlug) void checkBusinessPage(pageSlug).then((changed) => { if (changed) setPageReady((n) => n + 1) })
+  }, [pageSlug])
 
   // Primeros pasos y herramientas: se cambian aquí al momento y se guardan en el servidor
   const updateOnboarding = useCallback((patch: Onboarding) => {

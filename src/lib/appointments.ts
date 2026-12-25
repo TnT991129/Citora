@@ -4,6 +4,7 @@ import { allPages } from './allPages'
 import type { Appointment, Business } from './types'
 import { bookingUrl, publicUrl } from './url'
 import { t } from './i18n'
+import { googleReviewUrl } from './googleReview'
 import { fillReminder } from './reminderText'
 import { cachePut, cacheUse, isNetworkError } from './offline'
 import { serverNow } from './clockSkew'
@@ -77,8 +78,11 @@ export function buildMessage(kind: MessageKind, a: Appointment, b: Business): st
       return t('Hola {first}, te recuerdo tu cita en {name} el {day} a las {time}.{v}\n\nSi no puedes venir, avísame o cámbiala aquí: {link}', { first: first, name: b.name, day: day, time: time, v: b.address ? `\n📍 ${b.address}` : '', link: link })
     case 'retraso':
       return t('Hola {first}, voy con unos minutos de retraso para tu cita de las {time}. Disculpa las molestias.', { first: first, time: time })
-    case 'gracias':
+    case 'gracias': {
+      const google = googleReviewUrl(b.appearance)
+      if (google) return t('¡Gracias por venir a {name}, {first}! Espero que te haya encantado.\n\nSi tienes un minuto, cuéntanos qué tal te fue: {link}\n\nY si nos dejas una reseña en Google, nos ayudas mucho: {google}\n\nCuando quieras repetir, reserva aquí: {publicUrl}', { name: b.name, first: first, link: link, google: google, publicUrl: publicUrl(b.slug) })
       return t('¡Gracias por venir a {name}, {first}! Espero que te haya encantado.\n\nSi tienes un minuto, cuéntanos qué tal te fue: {link}\n\nCuando quieras repetir, reserva aquí: {publicUrl}', { name: b.name, first: first, link: link, publicUrl: publicUrl(b.slug) })
+    }
     case 'cancelacion':
       return t('Hola {first}, lamentablemente tengo que cancelar tu cita del {day} a las {time}. Puedes reservar otro día aquí: {publicUrl}', { first: first, day: day, time: time, publicUrl: publicUrl(b.slug) })
   }

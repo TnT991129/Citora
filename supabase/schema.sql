@@ -6422,6 +6422,17 @@ revoke execute on function public.staff_schedule_days_normalize() from anon;
 -- Las tablas: sin acceso directo para visitantes anónimos
 revoke all on all tables in schema public from anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+-- Las de Telegram (telegram.sql, telegram-espera.sql) son privadas: el permiso general de arriba no es para ellas
+do $$
+declare
+  x text;
+begin
+  foreach x in array array['telegram_settings', 'telegram_links', 'waitlist_telegram'] loop
+    if to_regclass('public.' || x) is not null then
+      execute format('revoke all on public.%I from anon, authenticated', x);
+    end if;
+  end loop;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- 9. FOTOS (logos) · solo existe en Supabase

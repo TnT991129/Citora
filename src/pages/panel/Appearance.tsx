@@ -260,7 +260,7 @@ export default function Appearance() {
                 <Field label="Instagram"><AtInput value={look.instagram} onChange={(v) => set({ instagram: v })} placeholder="tu_negocio" /></Field>
                 <Field label="Facebook"><AtInput value={look.facebook} onChange={(v) => set({ facebook: v })} placeholder="tu.negocio" /></Field>
                 <Field label="TikTok"><AtInput value={look.tiktok} onChange={(v) => set({ tiktok: v })} placeholder="tu_negocio" /></Field>
-                <Field label={t('Enlace de Google Maps')} hint={t('En Google Maps: busca tu local → Compartir → Copiar enlace.')}>
+                <Field label={t('Enlace de Google Maps')} hint={t('En Google Maps: busca tu local → Compartir → Copiar enlace. También sirve para pedir reseñas en Google a tus clientes.')}>
                   <input className="input" type="url" inputMode="url" value={look.maps_url || ''} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set({ maps_url: e.target.value.trim() })} />
                 </Field>
                 {look.maps_url && !look.maps_url.startsWith('https://') && <Alert kind="warning">{t('El enlace debe empezar por https://')}</Alert>}

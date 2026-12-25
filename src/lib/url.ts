@@ -1,4 +1,5 @@
 import { APP_BASE as BASE, MARKET, marketBase } from './market'
+import { load, remove, save } from './storage'
 
 // Todas las rutas cuelgan de la versión que se está viendo: "/" (internacional) o "/cu/" (Cuba; ver
 // market.ts). Los enlaces que se comparten llevan siempre la dirección buena de la versión, aunque la
@@ -28,8 +29,29 @@ export function siteUrl(): string {
 // cualquier otra dirección responde "404" aunque la app cargue, y algunos navegadores
 // (WhatsApp, vistas previas) no la abren. Al arrancar, openSharedLink() lleva a la página buena.
 
+// La web de cada negocio sí tiene ya su propio archivo (scripts/business-pages.mjs), con su nombre y su
+// foto en la vista previa, pero se crea al publicar: un negocio recién creado tarda unas horas. El panel
+// lo comprueba al abrirse (checkBusinessPage) y, en cuanto existe, se comparte esa dirección. Los
+// enlaces con ?c=… de siempre siguen abriendo igual.
+const pageKey = (slug: string) => `pagina-propia:${MARKET}:${slug}`
+
+/** Mira si la web del negocio ya tiene su propia página. Devuelve true si cambió lo que se sabía */
+export async function checkBusinessPage(slug: string): Promise<boolean> {
+  const before = load<boolean>(pageKey(slug), false) === true
+  try {
+    const res = await fetch(`${siteUrl()}${slug}/client`, { method: 'HEAD', cache: 'no-store' })
+    if (!res.ok && res.status !== 404) return false
+    if (res.ok) save(pageKey(slug), true)
+    else remove(pageKey(slug))
+    return res.ok !== before
+  } catch {
+    return false // sin conexión: se queda lo que se sabía
+  }
+}
+
 /** Enlace para compartir de la web de clientes. sub: 'reservar' o 'mis-citas' */
 export function publicUrl(slug: string, sub?: 'reservar' | 'mis-citas'): string {
+  if (!sub && load<boolean>(pageKey(slug), false) === true) return `${siteUrl()}${slug}/client`
   return `${siteUrl()}?c=${encodeURIComponent(slug)}${sub ? `&v=${sub}` : ''}`
 }
 

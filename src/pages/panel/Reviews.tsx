@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, LoadError, PageLoader, flash } from '../../components/ui'
+import { Link } from 'react-router-dom'
+import { Alert, Button, LinkButton, LoadError, PageLoader, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { dateKey, shortDate } from '../../lib/format'
+import { googleReviewUrl } from '../../lib/googleReview'
 import { supabase } from '../../lib/supabase'
 import type { Review } from '../../lib/types'
 import { publicUrl } from '../../lib/url'
@@ -12,7 +14,8 @@ import { t } from '../../lib/i18n'
 
 export default function Reviews() {
   const allowed = useModule('opiniones')
-  const { business } = usePanel()
+  const { business, link } = usePanel()
+  const google = googleReviewUrl(business.appearance)
   const [list, setList] = useState<Review[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -68,6 +71,20 @@ export default function Reviews() {
           </div>
         </section>
       )}
+
+      <section className="card space-y-3">
+        <div>
+          <h2 className="font-bold">{t('Consigue reseñas en Google')}</h2>
+          <p className="text-sm text-slate-600">
+            {google
+              ? t('El mensaje «Gracias por venir» y la página de la cita ya invitan a tus clientes a opinar también en Google.')
+              : t('Pon el enlace de Google Maps de tu negocio en Apariencia. El mensaje «Gracias por venir» y la página de la cita invitarán a tus clientes a opinar también en Google.')}
+          </p>
+        </div>
+        {google
+          ? <LinkButton href={google} variant="secondary" size="sm" newTab>{t('Probar el enlace')}</LinkButton>
+          : <Link to={link('apariencia')} className="inline-block text-sm font-semibold text-brand">{t('Poner mi enlace')}</Link>}
+      </section>
 
       <ul className="space-y-3">
         {list.map((r) => <ReviewItem key={r.id} review={r} tz={business.timezone} onChange={load} />)}
