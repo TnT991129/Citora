@@ -305,22 +305,14 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function CitoraLogo({ className = '' }: { className?: string }) {
-  const gradId = useId()
   return (
     <span className={`inline-flex items-center gap-2 font-extrabold tracking-tight ${className}`}>
+      {/* El mismo dibujo que public/favicon.svg */}
       <svg viewBox="0 0 64 64" className="h-7 w-7" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fb7185" />
-            <stop offset="1" stopColor="#fb923c" />
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="16" fill={`url(#${gradId})`} />
-        <rect x="15" y="16" width="34" height="34" rx="7" fill="#fff" />
-        <path d="M15 23a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v3H15z" fill="#e8491f" />
-        <rect x="22" y="11" width="4" height="10" rx="2" fill="#fff" />
-        <rect x="38" y="11" width="4" height="10" rx="2" fill="#fff" />
-        <path d="M23 39l7 7 13-15" fill="none" stroke="#f0532e" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+        <rect width="64" height="64" rx="16" fill="#0b0908" />
+        <rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="1.5" />
+        <path d="M28.09 51.52Q24.03 51.52 20.58 50.05Q17.07 48.58 14.48 45.94Q11.89 43.3 10.42 39.74Q9 36.19 9 31.97Q9 27.76 10.42 24.21Q11.84 20.6 14.43 18.01Q17.02 15.37 20.47 13.95Q23.98 12.48 28.09 12.48Q32.2 12.48 35.5 13.85Q38.75 15.22 41.04 17.5Q43.32 19.79 44.29 22.58L37.33 25.93Q36.37 23.19 33.98 21.36Q31.54 19.59 28.09 19.59Q24.74 19.59 22.2 21.16Q19.66 22.73 18.24 25.53Q16.87 28.27 16.87 31.97Q16.87 35.68 18.24 38.47Q19.66 41.27 22.2 42.84Q24.74 44.41 28.09 44.41Q31.54 44.41 33.98 42.59Q36.37 40.81 37.33 38.07L44.29 41.42Q43.32 44.21 41.04 46.5Q38.75 48.78 35.5 50.15Q32.2 51.52 28.09 51.52Z" fill="#f7f2ec" />
+        <rect x="46.62" y="43.14" width="8.38" height="8.38" fill="#ff6b1a" />
       </svg>
       <span>Citora</span>
     </span>

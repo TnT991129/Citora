@@ -80,8 +80,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: `${SHELL}favicon.svg`,
-      badge: `${SHELL}favicon.svg`,
+      // En PNG: Android no pinta los SVG aquí. badge: el dibujito de la barra de estado, de un solo color
+      icon: `${SHELL}_android/icon-192.png`,
+      badge: `${SHELL}_android/badge-96.png`,
       data: { url: SHELL },
     }),
   )
