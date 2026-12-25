@@ -3,6 +3,8 @@ import { buildMessage } from './appointments'
 import { googleReviewUrl } from './googleReview'
 import type { Appointment, Business } from './types'
 
+// Aquí no se usa la base de datos, y su cliente no arranca en Node 20 (el de GitHub)
+vi.mock('./supabase', () => ({ supabase: {} }))
 vi.stubGlobal('window', { location: { origin: 'https://citora-app.com' } })
 
 describe('reseñas en Google', () => {
