@@ -1,0 +1,63 @@
+# Fabrica la app de Android (android/app.json) y la firma con la clave guardada en los secretos (ver
+# android/firmar.sh). No publica nada: deja citora.apk como descarga de la ejecución, para revisarla y
+# copiarla después a public/descargas/. Para sacar otra versión, sube appVersion y appVersionCode.
+name: Fabricar la app de Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Sin acceso a la clave: aquí se ejecutan herramientas de terceros
+      - name: Construir sin firmar
+        run: |
+          mkdir -p "$RUNNER_TEMP/bw/app" && cd "$RUNNER_TEMP/bw"
+          npm init -y >/dev/null && npm install --no-audit --no-fund @bubblewrap/core@1.28.1
+          node "$GITHUB_WORKSPACE/android/generar.mjs" "$RUNNER_TEMP/bw/app"
+          cd app && chmod +x gradlew && ./gradlew --no-daemon -q assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/sin-firmar.apk"
+      - name: Probar la firma con una clave de usar y tirar
+        run: |
+          cd "$RUNNER_TEMP"
+          keytool -genkeypair -keystore p.ks -storetype PKCS12 -alias prueba -keyalg RSA -keysize 2048 -validity 2 -storepass prueba123 -dname CN=Prueba 2>/dev/null
+          export ESPERADA=$(keytool -list -v -keystore p.ks -storepass prueba123 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' | tr -d ':')
+          export ANDROID_KEYSTORE=$(base64 p.ks)
+          export ANDROID_KEY_INFO=$'Key store password: prueba123\r\nKey alias: prueba\r\nKey password: prueba123\r\n'
+          bash "$GITHUB_WORKSPACE/android/firmar.sh" sin-firmar.apk prueba.apk
+          # Y que con una clave que no es la de Citora se niegue
+          if ESPERADA= bash "$GITHUB_WORKSPACE/android/firmar.sh" sin-firmar.apk mala.apk; then echo "Aceptó una clave ajena"; exit 1; fi
+      - name: Firmar con la clave de Citora
+        id: firma
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEY_INFO: ${{ secrets.ANDROID_KEY_INFO }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/salida"
+          if [ -z "$ANDROID_KEYSTORE" ] || [ -z "$ANDROID_KEY_INFO" ]; then
+            echo "::notice::Faltan los secretos ANDROID_KEYSTORE y ANDROID_KEY_INFO: se deja sin firmar"
+            cp "$RUNNER_TEMP/sin-firmar.apk" "$RUNNER_TEMP/salida/citora-sin-firmar.apk"
+          else
+            bash android/firmar.sh "$RUNNER_TEMP/sin-firmar.apk" "$RUNNER_TEMP/salida/citora.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: citora-apk
+          path: ${{ runner.temp }}/salida/*.apk
+          retention-days: 14
