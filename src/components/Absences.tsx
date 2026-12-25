@@ -10,7 +10,14 @@ import { Alert, Button, Spinner, flash } from './ui'
 
 export type AbsencesOf = { token: string } | { staffId: string | null }
 
-export function Absences({ of, tz, onChanged }: { of: AbsencesOf; tz: string; onChanged?: () => void }) {
+export function Absences({ of, tz, onOpen, reload = 0 }: {
+  of: AbsencesOf
+  tz: string
+  /** Tocar una de las citas que quedan dentro (el dueño: para pasarla a otra persona) */
+  onOpen?: (appointmentId: string) => void
+  /** Cambia para volver a pedir la lista */
+  reload?: number
+}) {
   const today = todayKey(tz)
   const token = 'token' in of ? of.token : null
   const staffId = 'staffId' in of ? of.staffId : null
@@ -35,7 +42,7 @@ export function Absences({ of, tz, onChanged }: { of: AbsencesOf; tz: string; on
     return () => {
       alive = false
     }
-  }, [token, staffId])
+  }, [token, staffId, reload])
 
   const add = async () => {
     if (!first || !last || last < first) return setError(t('El último día no puede ser antes del primero.'))
@@ -52,7 +59,6 @@ export function Absences({ of, tz, onChanged }: { of: AbsencesOf; tz: string; on
     setList(data as Absence[])
     setReason('')
     flash(t('Ausencia guardada: en ese tiempo no se puede reservar'))
-    onChanged?.()
   }
 
   const remove = async (id: string) => {
@@ -65,7 +71,6 @@ export function Absences({ of, tz, onChanged }: { of: AbsencesOf; tz: string; on
     if (error) return setError(errorMessage(error))
     setList(data as Absence[])
     flash(t('Ausencia quitada'))
-    onChanged?.()
   }
 
   return (
@@ -128,13 +133,18 @@ export function Absences({ of, tz, onChanged }: { of: AbsencesOf; tz: string; on
               {Boolean(a.appointments?.length) && (
                 <div className="mt-2 rounded-lg bg-amber-50 p-2.5 text-amber-900">
                   <p className="font-semibold">{tn(a.appointments!.length, 'Hay {n} cita en ese tiempo', 'Hay {n} citas en ese tiempo')}</p>
-                  <p>{t('No se cancelan solas: cámbialas o avisa a esos clientes.')}</p>
-                  <ul className="mt-1">
-                    {a.appointments!.slice(0, 5).map((x) => (
-                      <li key={x.id} className="truncate">{shortDate(dateKey(x.starts_at, tz))} · {timeOf(x.starts_at, tz, true)} · {x.customer_name}</li>
-                    ))}
+                  <p>{onOpen ? t('No se cancelan solas: toca una para pasarla a otra persona o cambiarla de día.') : t('No se cancelan solas: cámbialas o avisa a esos clientes.')}</p>
+                  <ul className={onOpen ? 'mt-1.5 max-h-72 space-y-1 overflow-y-auto p-px' : 'mt-1'}>
+                    {a.appointments!.slice(0, onOpen ? undefined : 5).map((x) => {
+                      const text = `${shortDate(dateKey(x.starts_at, tz))} · ${timeOf(x.starts_at, tz, true)} · ${x.customer_name}`
+                      return (
+                        <li key={x.id} className={onOpen ? undefined : 'truncate'}>
+                          {onOpen ? <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left ring-1 ring-amber-200"><span className="min-w-0 truncate">{text}</span><b className="shrink-0">{t('Mover')}</b></button> : text}
+                        </li>
+                      )
+                    })}
                   </ul>
-                  {a.appointments!.length > 5 && <p>{t('y {n} más', { n: a.appointments!.length - 5 })}</p>}
+                  {!onOpen && a.appointments!.length > 5 && <p>{t('y {n} más', { n: a.appointments!.length - 5 })}</p>}
                 </div>
               )}
             </li>

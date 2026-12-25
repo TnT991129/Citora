@@ -6,12 +6,13 @@ import { WEEKDAYS, dateKey, longDate, duration, money, normalizeSlot } from '../
 import { imageExt, resizeImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import { priceKey } from '../../lib/staffPrices'
-import type { Service, Staff, StaffScheduleDay, StaffServicePrice } from '../../lib/types'
+import type { Appointment, Service, Staff, StaffScheduleDay, StaffServicePrice } from '../../lib/types'
 import { staffUrl } from '../../lib/url'
 import { shareLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
 import { Absences } from '../../components/Absences'
+import { AppointmentModal } from './AppointmentModal'
 import { DistributeServices } from './TeamServices'
 import { businessType } from '../../lib/templates'
 import { t as tx, tn } from '../../lib/i18n'
@@ -443,7 +444,7 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
         {tab === 'ausencias' && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">{tx('Vacaciones, un día libre o salir antes. En ese tiempo nadie puede reservar con esta persona; el resto del equipo sigue igual.')}</p>
-            <Absences of={{ staffId: staff.id }} tz={business.timezone} />
+            <OwnerAbsences staffId={staff.id} />
           </div>
         )}
 
@@ -554,11 +555,32 @@ function OwnerCard() {
         <Modal open onClose={() => setAway(false)} title={tx('Mis ausencias')}>
           <div className="space-y-3">
             <p className="text-sm text-slate-600">{tx('Cuando tú no estás, pero tu equipo sí. Para cerrar el negocio entero, usa Días cerrados en Horario.')}</p>
-            <Absences of={{ staffId: null }} tz={business.timezone} />
+            <OwnerAbsences staffId={null} />
           </div>
         </Modal>
       )}
     </section>
+  )
+}
+
+/** Las ausencias de alguien y, al tocar una cita que se queda dentro, la ventana para moverla */
+function OwnerAbsences({ staffId }: { staffId: string | null }) {
+  const { business } = usePanel()
+  const [open, setOpen] = useState<Appointment | null>(null)
+  const [reload, setReload] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const show = async (id: string) => {
+    setError(null)
+    const { data, error } = await supabase.from('appointments').select('*, appointment_services(name, price, duration_min)').eq('id', id).maybeSingle()
+    if (error || !data) return setError(errorMessage(error || { message: 'CITA_NO_EXISTE' }))
+    setOpen(data as Appointment)
+  }
+  return (
+    <>
+      {error && <Alert>{error}</Alert>}
+      <Absences of={{ staffId }} tz={business.timezone} onOpen={show} reload={reload} />
+      {open && <AppointmentModal appointment={open} move onClose={() => setOpen(null)} onChanged={() => { setOpen(null); setReload((n) => n + 1) }} />}
+    </>
   )
 }
 

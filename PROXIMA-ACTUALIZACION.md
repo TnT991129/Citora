@@ -469,8 +469,14 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
   (cabecera de la agenda, quitar a alguien sin perder su historial, horario propio fuera del del
   negocio, citas del propio dueño, comisión con fecha y más de 1000 citas).
 
-## 11. Ausencias por persona (hechas, sin publicar)
+## 11. Ausencias por persona — ✅ publicadas el 25 de diciembre de 2026 (1.8.0)
 
 - Días enteros o unas horas, para cada profesional y para el dueño (tabla `staff_absences`). Las pone el
   dueño en Equipo o la propia persona con su enlace (se avisa al dueño). Las citas ya hechas no se tocan.
+- **Orden al publicar:** primero `supabase/schema.sql`, después la web.
+
+## 12. Pasar una cita a otra persona (hecho, sin publicar)
+
+- «Mover» cambia el día, la hora o la persona (`owner_move_options`, `owner_move_appointment`). El precio
+  acordado no cambia. Desde la lista de citas de una ausencia se abre directamente.
 - **Orden al publicar:** primero `supabase/schema.sql`, después la web.

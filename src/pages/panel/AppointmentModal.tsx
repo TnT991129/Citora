@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HelpTip } from '../../components/HelpTip'
-import { Alert, Button, Field, LinkButton, Modal, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
+import { Alert, Button, Field, LinkButton, Modal, Spinner, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { buildMessage, isUnmarked, MESSAGE_LABELS, type MessageKind } from '../../lib/appointments'
 import { serverNow } from '../../lib/clockSkew'
 import { errorMessage } from '../../lib/errors'
@@ -11,8 +11,12 @@ import { supabase } from '../../lib/supabase'
 import type { Appointment, AppointmentSeries, AppointmentStatus, PayMethod } from '../../lib/types'
 import { waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
+import { OWNER } from './NewAppointment'
 import { LoyaltyBox } from './LoyaltyBox'
 import { t, tn } from '../../lib/i18n'
+
+/** A quién se le puede pasar la cita a esa hora (ver owner_move_options); id null = el dueño */
+interface MoveOption { id: string | null; name: string | null; busy: boolean; away: boolean; works: boolean; does: boolean }
 
 export function AppointmentModal({ appointment, onClose, onChanged, complete, move: startMoving }: {
   appointment: Appointment
@@ -20,7 +24,7 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
   onChanged: () => void
   /** Abrir ya con el cobro de "Completada" (botón "Vino" de las citas sin marcar) */
   complete?: boolean
-  /** Abrir ya con «Cambiar día u hora» abierto (botón «Mover» de la agenda) */
+  /** Abrir ya con «Cambiar día, hora o persona» abierto (botón «Mover» de la agenda) */
   move?: boolean
 }) {
   const { business, status, staff } = usePanel()
@@ -32,6 +36,30 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
   const [moving, setMoving] = useState(Boolean(startMoving))
   const [newDate, setNewDate] = useState(dateKey(a.starts_at, tz))
   const [newTime, setNewTime] = useState(timeOf(a.starts_at, tz))
+  // Con equipo también se puede pasar a otra persona (OWNER = el dueño)
+  const hasTeam = hasModule(status.effective_plan, 'empleados') && staff.some((s) => s.active)
+  const [newStaff, setNewStaff] = useState(a.staff_id || OWNER)
+  const [people, setPeople] = useState<MoveOption[] | null>(null)
+  const picked = people?.find((p) => (p.id || OWNER) === newStaff)
+  const nameOf = (p: MoveOption) => p.name || (p.id ? '' : t('Yo'))
+  const moveBox = useRef<HTMLDivElement>(null)
+  // Al abrir desde «Mover» se baja hasta aquí; otra vez al cargar las personas, que lo hacen más alto
+  const loaded = people !== null
+  useEffect(() => {
+    if (startMoving) moveBox.current?.scrollIntoView({ block: 'center' })
+  }, [startMoving, loaded])
+  useEffect(() => {
+    if (!moving || !hasTeam || !newDate || !newTime) return
+    let alive = true
+    supabase.rpc('owner_move_options', { p_id: a.id, p_date: newDate, p_time: newTime }).then(({ data, error }) => {
+      if (!alive) return
+      if (error) setError(errorMessage(error))
+      else setPeople((data as MoveOption[]) || [])
+    })
+    return () => {
+      alive = false
+    }
+  }, [moving, hasTeam, a.id, newDate, newTime])
   // Cobro: 'completar' = se abre al pulsar Completada; 'cambiar' = corregir uno ya apuntado
   const [charging, setCharging] = useState<'completar' | 'cambiar' | null>(complete ? 'completar' : null)
 
@@ -61,10 +89,13 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
   const move = async () => {
     setBusy('move')
     setError(null)
-    const { error } = await supabase.rpc('owner_reschedule_appointment', { p_id: a.id, p_date: newDate, p_time: newTime })
+    const { error } = await (hasTeam
+      ? supabase.rpc('owner_move_appointment', { p_id: a.id, p_staff: newStaff === OWNER ? null : newStaff, p_date: newDate, p_time: newTime })
+      : supabase.rpc('owner_reschedule_appointment', { p_id: a.id, p_date: newDate, p_time: newTime }))
     setBusy(null)
-    if (error) setError(errorMessage(error))
-    else onChanged()
+    if (error) return setError(errorMessage(error))
+    if (picked && newStaff !== (a.staff_id || OWNER)) flash(t('Cita pasada a {name}', { name: nameOf(picked) }))
+    onChanged()
   }
 
   const messages: MessageKind[] =
@@ -122,7 +153,7 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
           <p className="mt-1 text-xs text-slate-400">{a.source === 'web' ? t('Reservó desde la web') : t('Cita añadida por ti')}{a.cancelled_by ? t(' · cancelada por {v}', { v: a.cancelled_by === 'cliente' ? t('el cliente') : 'ti' }) : ''}</p>
         </div>
 
-        {error && <Alert>{error}</Alert>}
+        {error && !moving && <Alert>{error}</Alert>}
 
         {!charging && <LoyaltyBox phone={a.customer_phone} appointment={a} onChanged={onChanged} />}
 
@@ -169,17 +200,47 @@ export function AppointmentModal({ appointment, onClose, onChanged, complete, mo
 
         {/* Mover */}
         {(a.status === 'pendiente' || a.status === 'confirmada') && (
-          <div>
+          <div ref={moveBox}>
             {!moving ? (
-              <button onClick={() => setMoving(true)} className="text-sm font-semibold text-brand">{t('Cambiar día u hora')}</button>
+              <button onClick={() => setMoving(true)} className="text-sm font-semibold text-brand">{hasTeam ? t('Cambiar día, hora o persona') : t('Cambiar día u hora')}</button>
             ) : (
               <div className="rounded-xl bg-slate-50 p-3">
                 <div className="grid grid-cols-2 gap-2">
                   <input type="date" className="input" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
                   <input type="time" className="input" value={newTime} onChange={(e) => setNewTime(e.target.value)} step={300} />
                 </div>
+                {hasTeam && (
+                  <div className="mt-3">
+                    <p className="mb-1.5 text-sm font-semibold">{t('Con quién')}</p>
+                    {!people ? <div className="flex justify-center py-2 text-slate-400"><Spinner /></div> : (
+                      <ul className="space-y-1.5">
+                        {people.map((p) => {
+                          const key = p.id || OWNER
+                          const on = newStaff === key
+                          const notes = [p.busy && t('tiene otra cita'), p.away && t('ausente'), !p.away && !p.works && t('fuera de su horario'), !p.does && t('no hace estos servicios')].filter(Boolean)
+                          return (
+                            <li key={key}>
+                              <button type="button" aria-pressed={on} disabled={p.busy && !on} onClick={() => setNewStaff(key)} className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ring-1 disabled:opacity-50 ${on ? 'bg-brand/10 ring-brand' : 'bg-white ring-slate-200'}`}>
+                                <span className="min-w-0 truncate font-semibold">{nameOf(p)}{key === (a.staff_id || OWNER) && <span className="font-normal text-slate-500"> · {t('ahora')}</span>}</span>
+                                <span className={`shrink-0 text-right text-xs ${notes.length ? 'text-amber-700' : 'text-emerald-700'}`}>{notes.length ? notes.join(' · ') : t('libre')}</span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                    {newStaff !== (a.staff_id || OWNER) && (
+                      <p className="mt-2 text-xs text-slate-500">
+                        {t('El precio no cambia: es el que acordaste con el cliente.')}{' '}
+                        {a.series_id && <>{t('Solo cambia esta cita, no las demás de su cita fija.')}{' '}</>}
+                        {t('Si el cliente activó los avisos, le llega uno; si no, escríbele tú.')}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {error && <div className="mt-2"><Alert>{error}</Alert></div>}
                 <div className="mt-2 flex gap-2">
-                  <Button size="sm" onClick={move} loading={busy === 'move'}>{t('Mover cita')}</Button>
+                  <Button size="sm" onClick={move} loading={busy === 'move'} disabled={hasTeam && (!people || Boolean(picked?.busy))}>{t('Mover cita')}</Button>
                   <Button size="sm" variant="ghost" onClick={() => setMoving(false)}>{t('Cancelar')}</Button>
                 </div>
               </div>
