@@ -483,6 +483,7 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
 
 ## 13. Tema «Navidad» en la Tienda de temas (hecho, sin publicar)
 
-- Gratis, como los demás. Colores en `lib/themes.ts`; nieve, luces y gorro en `components/ChristmasDecor.tsx`
+- Gratis, como los demás; es el diseño que ya eligió el dueño de Citora (el negocio conserva su logo y su portada).
+  Colores en `lib/themes.ts`; trineo, bolas, nieve, luces, acebo y aviso de bastón de caramelo en `components/ChristmasDecor.tsx`
   (`appearance.decor = 'navidad'`). Los adornos solo se ven del 15 de noviembre al 7 de enero.
 - **Orden al publicar:** primero `supabase/schema.sql` (si no, se guardan los colores pero no los adornos), después la web.

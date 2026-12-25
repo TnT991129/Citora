@@ -36,6 +36,8 @@ describe('tienda de temas', () => {
     expect([[10, 14], [10, 15], [11, 25], [0, 7], [0, 8], [6, 1]].map(([m, d]) => isChristmas(new Date(2026, m, d)))).toEqual([false, true, true, true, false, false])
     const on = applyTheme(THEMES.find((x) => x.id === 'navidad')!, {}, null).appearance
     expect(on.decor).toBe('navidad')
+    expect(on.cover_style).toBe('color')
+    expect(applyTheme(THEMES.find((x) => x.id === 'navidad')!, {}, 'foto.jpg').appearance.cover_style).toBe('image')
     expect(applyTheme(THEMES[0], on, null).appearance.decor).toBeUndefined()
   })
   it('los de su tipo de negocio, primero', () => {

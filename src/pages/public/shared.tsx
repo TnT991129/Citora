@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChristmasDecor, ChristmasHat } from '../../components/ChristmasDecor'
+import { CandyBorder, ChristmasDecor, Holly } from '../../components/ChristmasDecor'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { BusinessAvatar } from '../../components/ui'
 import { applyAppearance, gradientCss, isChristmas, socialUrl } from '../../lib/appearance'
@@ -113,9 +113,11 @@ export function BusinessHero({ business, rating, preview, status, actions }: {
           }}
         />
       )}
-      {christmas && <ChristmasDecor />}
+      {/* Sin foto, el rojo se oscurece hacia abajo para que resalten las luces */}
+      {christmas && !withImage && <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent to-black/45" />}
+      {christmas && <ChristmasDecor size={preview ? 'preview' : 'page'} />}
       {!preview && (
-        <div className={`absolute right-3 ${christmas ? 'top-9' : 'top-3'} z-10 flex items-center gap-1`}>
+        <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
           <LangSwitch onImage />
           <ThemeToggle onImage />
         </div>
@@ -124,7 +126,6 @@ export function BusinessHero({ business, rating, preview, status, actions }: {
         <div className="flex justify-center">
           <div className={`relative rounded-[1.6rem] bg-white/15 p-1.5 shadow-2xl shadow-black/20 backdrop-blur ${preview ? '' : 'sm:p-2'}`}>
             <BusinessAvatar name={business.name} logo={business.logo_url} size={preview ? 56 : 88} inverted />
-            {christmas && <ChristmasHat size={preview ? 56 : 88} />}
           </div>
         </div>
         {a.tagline && <p className={`mt-4 text-xs font-bold uppercase tracking-[0.2em] text-white/80 ${preview ? 'mt-3' : ''}`}>{a.tagline}</p>}
@@ -187,10 +188,11 @@ const SOCIAL_ICONS = {
 }
 
 /** Aviso destacado del negocio (ej. "Esta semana 20% en tintes") */
-export function Announcement({ text }: { text?: string }) {
+export function Announcement({ text, christmas }: { text?: string; christmas?: boolean }) {
   if (!text) return null
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 font-semibold text-amber-900 shadow-sm ring-1 ring-amber-200">
+    <div className={`relative flex items-center gap-3 rounded-2xl bg-amber-50 px-4 font-semibold text-amber-900 shadow-sm ${christmas ? 'py-4' : 'py-3 ring-1 ring-amber-200'}`}>
+      {christmas && <><CandyBorder /><Holly side="left" /></>}
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" />

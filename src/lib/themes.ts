@@ -14,6 +14,8 @@ export interface Theme {
   color2?: string
   angle?: 45 | 90 | 135 | 180
   gradientButtons?: boolean
+  /** El degradado es solo para los botones: sin foto, la portada va de un color */
+  plainCover?: boolean
   font: FontKey
   buttons: ButtonShape
   page: 'gray' | 'white' | 'tinted'
@@ -34,7 +36,7 @@ export const THEMES: Theme[] = [
   { id: 'tinta', name: t('Tinta'), desc: t('Blanco y negro, sin adornos'), color: '#18181b', font: 'montserrat', buttons: 'square', page: 'white', types: ['tatuajes', 'barberia'] },
   { id: 'clinica', name: t('Clínica'), desc: t('Azul limpio y claro'), color: '#0369a1', font: 'inter', buttons: 'rounded', page: 'gray', types: ['consulta'] },
   { id: 'atardecer', name: t('Atardecer'), desc: t('Naranja y rosa, alegre'), color: '#c2410c', color2: '#db2777', angle: 135, gradientButtons: true, font: 'poppins', buttons: 'rounded', page: 'gray', types: ['otro', 'peluqueria'] },
-  { id: 'navidad', name: t('Navidad'), desc: t('Rojo con nieve, luces y gorro'), color: '#b91c1c', color2: '#6b0f1a', angle: 180, font: 'playfair', buttons: 'pill', page: 'white', decor: 'navidad', types: [] },
+  { id: 'navidad', name: t('Navidad'), desc: t('Papá Noel, bolas, nieve y luces'), color: '#b3142f', color2: '#14532d', angle: 90, gradientButtons: true, plainCover: true, font: 'playfair', buttons: 'pill', page: 'white', decor: 'navidad', types: [] },
 ]
 
 /** Los del tipo de negocio primero */
@@ -51,7 +53,7 @@ export function applyTheme(theme: Theme, current: Appearance, coverUrl: string |
   appearance.font = theme.font
   appearance.buttons = theme.buttons
   appearance.page_bg = theme.page
-  appearance.cover_style = photo ? 'image' : theme.color2 ? 'gradient' : 'color'
+  appearance.cover_style = photo ? 'image' : theme.color2 && !theme.plainCover ? 'gradient' : 'color'
   if (theme.decor) appearance.decor = theme.decor
   if (theme.color2) {
     appearance.color2 = theme.color2

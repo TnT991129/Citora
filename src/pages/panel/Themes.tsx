@@ -106,7 +106,7 @@ export default function Themes() {
         >
           <div className="space-y-3">
             <LookPreview business={business} look={preview.appearance} color={preview.color_primary} />
-            {open.decor && <p className="text-sm text-slate-500">{t('La nieve, las luces y el gorro se ven en tu página del 15 de noviembre al 7 de enero y luego se quitan solos. Los colores se quedan hasta que pongas otro tema.')}</p>}
+            {open.decor && <p className="text-sm text-slate-500">{t('Los adornos se ven en tu página del 15 de noviembre al 7 de enero y luego se quitan solos. Tu logo y tu foto de portada no cambian. Los colores se quedan hasta que pongas otro tema.')}</p>}
             <p className="text-sm text-slate-500">{t('También cambia el color de los botones de tu panel.')}</p>
           </div>
         </Modal>
@@ -122,9 +122,9 @@ function Swatch({ theme }: { theme: Theme }) {
     <span className="lpx-keep block" style={lookStyle(appearance, color_primary)} aria-hidden>
       <span
         className="relative flex h-20 items-center justify-center px-2 text-center text-lg font-extrabold leading-tight text-[#fff]"
-        style={{ background: theme.color2 ? `linear-gradient(${theme.angle || 135}deg, ${theme.color}, ${theme.color2})` : theme.color, fontFamily: FONTS[theme.font].family }}
+        style={{ background: theme.plainCover ? `linear-gradient(180deg, ${theme.color}, color-mix(in srgb, ${theme.color} 55%, #000))` : theme.color2 ? `linear-gradient(${theme.angle || 135}deg, ${theme.color}, ${theme.color2})` : theme.color, fontFamily: FONTS[theme.font].family }}
       >
-        {theme.decor && <ChristmasDecor />}
+        {theme.decor && <ChristmasDecor size="swatch" />}
         <span className="relative">{theme.name}</span>
       </span>
       <span className="flex justify-center py-3">

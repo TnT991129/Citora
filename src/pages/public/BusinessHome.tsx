@@ -11,7 +11,8 @@ import { supabase } from '../../lib/supabase'
 import { clientPath } from '../../lib/url'
 import type { GalleryPhoto, PublicBooking, PublicBusiness, PublicReview, PublicService, PublicStaff } from '../../lib/types'
 import NotFound from '../NotFound'
-import { shows } from '../../lib/appearance'
+import { isChristmas, shows } from '../../lib/appearance'
+import { Holly, Snow } from '../../components/ChristmasDecor'
 import { track } from '../../lib/analytics'
 import { hasModule } from '../../lib/plans'
 import { Announcement, BusinessHero, Centered, Closed, PoweredBy, Stars, usePublicBusiness } from './shared'
@@ -64,6 +65,7 @@ export default function BusinessHome() {
   // Con equipo, los servicios de cada profesional salen bajo su especialidad
   const groups = groupServices(main, team, ownerInfo(business))
   const look = business.appearance || {}
+  const christmas = look.decor === 'navidad' && isChristmas()
   const showPrices = shows(look, 'show_prices')
   const showDurations = shows(look, 'show_durations')
   const showReviews = shows(look, 'show_reviews')
@@ -79,7 +81,8 @@ export default function BusinessHome() {
   const mapsUrl = look.maps_url || (business.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}` : null)
 
   return (
-    <div className="min-h-dvh pb-28 lg:pb-12">
+    <div className={`min-h-dvh pb-28 lg:pb-12 ${christmas ? 'xmas' : ''}`}>
+      {christmas && <Snow page />}
       <BusinessHero
         business={business}
         rating={rating}
@@ -113,9 +116,10 @@ export default function BusinessHome() {
           from={from}
           days={showHours ? daysSummary(openDays) : null}
           count={main.length}
+          christmas={christmas}
         />
 
-        <Announcement text={look.announcement} />
+        <Announcement text={look.announcement} christmas={christmas} />
         <MyBookings slug={business.slug} tz={tz} />
 
         <section>
@@ -125,13 +129,16 @@ export default function BusinessHome() {
           ) : (
             <div className="space-y-3">
               <GroupJump groups={groups} />
-              {groups.map((g) => (
+              {groups.map((g, i) => (
                 <div key={g.key} id={`grupo-${g.key}`} className="scroll-mt-20 space-y-2">
                   {g.title && <GroupTitle group={g} />}
+                  <div className="relative">
+                  {christmas && i === 0 && <Holly side="right" />}
                   <div className="card divide-y divide-slate-100 overflow-hidden p-0 sm:p-0">
                     {g.services.map((s) => (
                       <ServiceCard key={s.id} s={s} onOpen={() => setShown(s)} price={showPrices ? `${hasOptions(s) || s.price_from ? t('desde') + ' ' : ''}${price(s.price, currency, rate)}` : null} showDuration={showDurations} />
                     ))}
+                  </div>
                   </div>
                 </div>
               ))}
@@ -187,7 +194,8 @@ export default function BusinessHome() {
         {rating && (business.reviews || []).length > 0 && <Reviews reviews={business.reviews!} rating={rating} tz={tz} />}
 
         {(showHours || business.address) && (
-          <section className="card">
+          <section className="card relative">
+            {christmas && <Holly side="left" />}
             <SectionTitle title={t('Dónde y cuándo')} inCard />
             {business.address && (
               <div className="flex items-center gap-3">
@@ -386,7 +394,7 @@ function daysSummary(days: number[], long = false): string {
 }
 
 /** Tres datos rápidos bajo la portada */
-function Highlights({ rating, from, days, count }: { rating: PublicBusiness['rating']; from: string | null; days: string | null; count: number }) {
+function Highlights({ rating, from, days, count, christmas }: { christmas: boolean; rating: PublicBusiness['rating']; from: string | null; days: string | null; count: number }) {
   const items: { icon: string; value: string; label: string }[] = []
   if (rating) items.push({ icon: 'star', value: Number(rating.avg).toFixed(1), label: tn(rating.count, '{n} opinión', '{n} opiniones') })
   if (from) items.push({ icon: 'tag', value: from, label: t('desde') })
@@ -395,6 +403,8 @@ function Highlights({ rating, from, days, count }: { rating: PublicBusiness['rat
   if (items.length === 0 && count > 0) items.push({ icon: 'list', value: String(count), label: count === 1 ? t('servicio') : t('servicios') })
   if (items.length === 0) return null
   return (
+    <div className="relative">
+    {christmas && <Holly side="right" />}
     <div className={`grid divide-x divide-slate-100 rounded-2xl border border-slate-200 bg-white py-3.5 shadow-xl shadow-slate-900/5 ${items.length === 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
       {items.slice(0, 3).map((it) => (
         <div key={it.icon} className="min-w-0 px-2 text-center">
@@ -405,6 +415,7 @@ function Highlights({ rating, from, days, count }: { rating: PublicBusiness['rat
           <p className="mt-0.5 truncate text-xs text-slate-500">{it.label}</p>
         </div>
       ))}
+    </div>
     </div>
   )
 }
