@@ -8,7 +8,7 @@ import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends, openWeekdays } from '../../lib/staff'
 import { discountOn, pricesFor, rangePrices, totalRange, totalWith, withPrices } from '../../lib/staffPrices'
 import { track } from '../../lib/analytics'
-import { load, rememberBooking, save } from '../../lib/storage'
+import { load, rememberBooking, save, savedTokens } from '../../lib/storage'
 import { supabase } from '../../lib/supabase'
 import { clientPath } from '../../lib/url'
 import NotFound from '../NotFound'
@@ -17,6 +17,7 @@ import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../.
 import { Closed, PublicHeader, usePublicBusiness } from './shared'
 import { IS_EN, t } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
+import { WaitlistTelegram, type WaitTelegram } from './WaitlistTelegram'
 import { DepositPayPal } from './DepositPayPal'
 import { gradientCss } from '../../lib/appearance'
 
@@ -40,11 +41,13 @@ export default function BookingFlow() {
   const draftKey = `citora:reserva:${slug}`
   const [draft] = useState<Draft | null>(() => (params.get('s') || params.get('p') ? null : readDraft(draftKey)))
 
-  const [step, setStep] = useState(draft?.step ?? 0)
+  const [step, setStep] = useState(params.get('d') ? Math.min(draft?.step ?? 0, 1) : draft?.step ?? 0)
   const [selected, setSelected] = useState<string[]>(() => draft?.selected ?? (params.get('s') ? [params.get('s')!] : []))
   const [choice, setChoice] = useState<OptionChoice>(draft?.choice ?? {})
-  const [date, setDate] = useState<string | null>(draft?.date ?? null)
-  const [time, setTime] = useState<string | null>(draft?.time ?? null)
+  // ?d=<día>: viene del aviso de la lista de espera. Se abre en ese día y la hora se elige de nuevo
+  const wantedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') || '') ? params.get('d') : null
+  const [date, setDate] = useState<string | null>(wantedDay ?? draft?.date ?? null)
+  const [time, setTime] = useState<string | null>(wantedDay ? null : draft?.time ?? null)
   const [name, setName] = useState(saved.name)
   const [phone, setPhone] = useState(saved.phone)
   const [note, setNote] = useState(draft?.note ?? '')
@@ -416,7 +419,7 @@ export default function BookingFlow() {
                             {t('Siguiente hora libre')}: {shortDate(next[0])} · {time12(next[1])}
                           </Button>
                         )}
-                        {hasModule(business.plan, 'espera') && <WaitlistForm slug={business.slug} date={date} name={name} phone={phone} />}
+                        {hasModule(business.plan, 'espera') && <WaitlistForm slug={business.slug} date={date} name={name} phone={phone} duration={minutes} services={chosenIds} staff={person?.id ?? null} />}
                       </>
                     )
                   })()}
@@ -907,20 +910,27 @@ function CouponBox({ slug, serviceIds, options, applied, onApplied }: {
   )
 }
 
-function WaitlistForm({ slug, date, name: initialName, phone: initialPhone }: { slug: string; date: string; name: string; phone: string }) {
+function WaitlistForm({ slug, date, name: initialName, phone: initialPhone, duration, services, staff }: {
+  slug: string; date: string; name: string; phone: string; duration: number; services: string[]; staff: string | null
+}) {
   const [name, setName] = useState(initialName)
   const [phone, setPhone] = useState(initialPhone)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const [telegram, setTelegram] = useState<WaitTelegram | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => setDone(false), [date])
+  useEffect(() => {
+    setDone(false)
+    setTelegram(null)
+  }, [date])
 
   if (done) {
     return (
       <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200">
         <b>{t('¡Te apuntamos!')}</b> {t('Si se libera un hueco el {day}, el negocio te escribirá por WhatsApp.', { day: IS_EN ? dayTitle(date) : dayTitle(date).toLowerCase() })}
+        {telegram && <WaitlistTelegram state={telegram} onChange={setTelegram} />}
       </div>
     )
   }
@@ -932,9 +942,13 @@ function WaitlistForm({ slug, date, name: initialName, phone: initialPhone }: { 
     setError(null)
     // (sin perder el correo que dejó en otra reserva)
     save('citora:cliente', { ...load<{ email?: string }>('citora:cliente', {}), name: name.trim(), phone: phone.trim() })
-    const { error } = await supabase.rpc('join_waitlist', { p_slug: slug, p_date: date, p_name: name.trim(), p_phone: phone.trim(), p_note: note.trim() || null })
+    const who = { p_slug: slug, p_date: date, p_name: name.trim(), p_phone: phone.trim(), p_note: note.trim() || null }
+    // Con aviso por Telegram (supabase/telegram-espera.sql). Si la base aún no lo tiene, la de siempre
+    const first = await supabase.rpc('waitlist_join', { ...who, p_duration: duration, p_services: services, p_staff: staff, p_known: savedTokens() })
+    const { error } = first.error?.code === 'PGRST202' ? await supabase.rpc('join_waitlist', who) : first
     setBusy(false)
     if (error) return setError(errorMessage(error))
+    setTelegram(first.error ? null : (first.data as WaitTelegram | null))
     setDone(true)
   }
 

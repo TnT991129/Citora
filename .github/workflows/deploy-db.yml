@@ -18,10 +18,10 @@ on:
         options: [staging, oficial]
         default: staging
       archivo:
-        description: Qué aplicar (telegram.sql solo añade los recordatorios por Telegram y no toca nada más)
+        description: Qué aplicar (telegram.sql y telegram-espera.sql solo añaden lo de Telegram y no tocan nada más)
         required: true
         type: choice
-        options: [schema.sql, telegram.sql]
+        options: [schema.sql, telegram.sql, telegram-espera.sql]
         default: schema.sql
 
 jobs:

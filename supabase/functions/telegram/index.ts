@@ -1,6 +1,7 @@
 // Edge Function: el bot de Telegram que recuerda las citas (ver supabase/telegram.sql). La llaman:
 //   - Telegram, cuando alguien escribe al bot: «/start <cita>» lo apunta y «/stop» lo quita.
-//   - La base de datos: {kind:'remind', ids} cada hora con las citas que tocan, y {kind:'setup'} al pulsar
+//   - La base de datos: {kind:'remind', ids} cada hora con las citas que tocan, {kind:'waitlist', ids} cuando se
+//     libera un hueco para quien estaba en lista de espera (ver telegram-espera.sql), y {kind:'setup'} al pulsar
 //     «Conectar» en /admin → Ajustes → Técnico (le dice a Telegram a qué dirección escribir).
 //
 // Variables de entorno necesarias (Supabase → Edge Functions → Secrets):
@@ -43,7 +44,14 @@ const say = (chat_id: number, text: string, button?: { text: string; url: string
     ...(button && { reply_markup: { inline_keyboard: [[button]] } }),
   })
 
-const forget = (chat: number) => supabase.from('telegram_links').delete().eq('chat_id', chat)
+/** Borra su chat de todo: recordatorios y lista de espera */
+async function forget(chat: number) {
+  const { error } = await supabase.from('telegram_links').delete().eq('chat_id', chat)
+  if (error) return { error }
+  // Un 404 = la tabla de la lista de espera aún no está en la base de datos (telegram-espera.sql sin aplicar)
+  const wait = await supabase.from('waitlist_telegram').update({ chat_id: null }).eq('chat_id', chat)
+  return { error: wait.status === 404 ? null : wait.error }
+}
 
 const FIELDS = 'id, token, starts_at, status, customer_name, appointment_services(name), businesses!inner(name, slug, lang, market, timezone, address)'
 
@@ -95,7 +103,7 @@ async function onUpdate(u: any) {
   if (command === '/stop') {
     const { error } = await forget(chat)
     if (error) throw error
-    await say(chat, en ? 'Done. I won’t send you any more reminders.' : 'Listo. No te enviaré más recordatorios.')
+    await say(chat, en ? 'Done. I won’t write to you again.' : 'Listo. No te escribiré más.')
     return
   }
   if (command !== '/start' || !/^[A-Za-z0-9_-]{16,64}$/.test(token || '')) {
@@ -104,6 +112,9 @@ async function onUpdate(u: any) {
       : 'Te recuerdo tus citas el día antes. Para activarlo, abre la página de tu cita y toca «Recordármela por Telegram». Para dejar de recibirlos, escribe /stop.')
     return
   }
+
+  // Los enlaces de la lista de espera empiezan por «w»; los de las citas, nunca
+  if (token.startsWith('w')) return await joinWaitlist(chat, token, en)
 
   const { data: a, error } = await supabase.from('appointments').select(FIELDS).eq('token', token).maybeSingle()
   if (error) throw error
@@ -121,6 +132,63 @@ async function onUpdate(u: any) {
     ? (ahead ? `Done, ${d.first}. I’ll remind you the day before at 6 PM.` : `Done, ${d.first}. Your appointment is coming up very soon, so this message is your reminder.`)
     : (ahead ? `Listo, ${d.first}. Te la recordaré el día antes a las 6 de la tarde.` : `Listo, ${d.first}. Tu cita es muy pronto, así que este mensaje te sirve de recordatorio.`)
   await say(chat, `${intro}\n\n${d.details}\n\n${d.en ? 'To stop the reminders, send /stop.' : 'Para dejar de recibirlos, escribe /stop.'}`, d.button)
+}
+
+const WAIT_FIELDS = 'waitlist_id, service_ids, waitlist!inner(day, status, customer_name, businesses!inner(name, slug, lang, market))'
+
+// deno-lint-ignore no-explicit-any
+function describeWait(t: any) {
+  const w = t.waitlist
+  const b = w.businesses
+  const en = b.lang === 'en' && b.market === 'int'
+  const day = new Intl.DateTimeFormat(en ? 'en-US' : 'es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${w.day}T12:00:00Z`))
+  const service = t.service_ids?.length === 1 ? `&s=${t.service_ids[0]}` : ''
+  return {
+    en, day, name: b.name as string,
+    first: String(w.customer_name).trim().split(/\s+/)[0],
+    button: { text: en ? 'Book it' : 'Reservarlo', url: `${SITE}${b.market === 'cu' ? '/cu' : ''}/${b.slug}/client/reservar?d=${w.day}${service}` },
+  }
+}
+
+async function joinWaitlist(chat: number, token: string, enUser: boolean) {
+  const { data: t, error, status } = await supabase.from('waitlist_telegram').select(WAIT_FIELDS).eq('token', token).maybeSingle()
+  if (error && status !== 404) throw error
+  // deno-lint-ignore no-explicit-any
+  if (!t || (t as any).waitlist.status !== 'esperando') {
+    await say(chat, enUser ? 'That waitlist spot is no longer active.' : 'Ese apunte en la lista de espera ya no está activo.')
+    return
+  }
+  const { error: e } = await supabase.from('waitlist_telegram').update({ chat_id: chat }).eq('token', token)
+  if (e) throw e
+  const d = describeWait(t)
+  await say(chat, d.en
+    ? `Done, ${d.first}. If a spot opens up at ${d.name} on ${d.day}, I’ll message you here.\n\nTo stop, send /stop.`
+    : `Listo, ${d.first}. Si se libera un hueco en ${d.name} el ${d.day}, te escribo aquí.\n\nPara dejar de recibir avisos, escribe /stop.`)
+}
+
+async function tellWaitlist(ids: string[]) {
+  const { data, error } = await supabase.from('waitlist_telegram').select(WAIT_FIELDS).in('waitlist_id', ids)
+  if (error) throw error
+  let sent = 0
+  // En el orden en que los manda la base de datos: por orden de llegada
+  // deno-lint-ignore no-explicit-any
+  const rows = (data ?? []).sort((x: any, y: any) => ids.indexOf(x.waitlist_id) - ids.indexOf(y.waitlist_id))
+  for (const t of rows) {
+    const { data: go, error: e } = await supabase.rpc('_waitlist_claim', { p_id: t.waitlist_id })
+    if (e) throw e
+    if (!go) continue
+    const d = describeWait(t)
+    const hours = (go.slots as string[]).slice(0, 6).map((s) =>
+      new Intl.DateTimeFormat(d.en ? 'en-US' : 'es-ES', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(`2000-01-01T${s}:00Z`))).join(', ')
+    const r = await say(go.chat, d.en
+      ? `Good news, ${d.first}! A spot opened up at ${d.name} on ${d.day}.\n\nFree now: ${hours}\n\nIt isn’t held for you: whoever books first gets it.`
+      : `¡Buenas noticias, ${d.first}! Se liberó un hueco en ${d.name} el ${d.day}.\n\nLibre ahora: ${hours}\n\nNo está guardado: se lo queda quien lo reserve primero.`, d.button)
+    if (r.ok) { sent++; continue }
+    const { error: u } = await supabase.rpc('_waitlist_unclaim', { p_id: t.waitlist_id })
+    if (u) console.error('telegram:', u.message)
+    if (r.error_code === 403) await forget(go.chat)
+  }
+  return sent
 }
 
 async function remind(ids: string[]) {
@@ -185,6 +253,7 @@ Deno.serve(async (req) => {
     }
     if (body?.kind === 'setup') return await setup(/^[A-Za-z0-9_-]{1,60}$/.test(body.function || '') ? body.function : 'telegram')
     if (body?.kind === 'remind' && Array.isArray(body.ids)) return new Response(`ok (${await remind(body.ids.slice(0, 100))})`, { status: 200 })
+    if (body?.kind === 'waitlist' && Array.isArray(body.ids)) return new Response(`ok (${await tellWaitlist(body.ids.slice(0, 100))})`, { status: 200 })
     return new Response('Faltan datos', { status: 400 })
   } catch (e) {
     // Con un 500, Telegram lo vuelve a intentar él solo

@@ -76,6 +76,9 @@ del negocio. Gratis, también en Cuba. Hasta el último paso nadie ve nada.
 
 Usa la dirección y la clave de los avisos push, que tienen que estar configurados.
 
+**Lista de espera que avisa sola:** primero vuelve a pegar `supabase/functions/telegram/index.ts` en la función y
+despliégala; después aplica `telegram-espera.sql` igual que en el paso 4. Se pausa con el mismo botón.
+
 ## Trabajar en tu computadora
 
 ```bash

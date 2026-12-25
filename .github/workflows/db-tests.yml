@@ -34,12 +34,15 @@ jobs:
           # Igual que deploy-db.yml: en una sola transacción
           psql "$PGURI" --single-transaction -v ON_ERROR_STOP=1 -f supabase/schema.sql
           psql "$PGURI" --single-transaction -v ON_ERROR_STOP=1 -f supabase/telegram.sql
+          psql "$PGURI" --single-transaction -v ON_ERROR_STOP=1 -f supabase/telegram-espera.sql
           psql "$PGURI" -v ON_ERROR_STOP=1 -f supabase/test/telegram.sql
+          psql "$PGURI" -v ON_ERROR_STOP=1 -f supabase/test/telegram-espera.sql
           psql "$PGURI" -v ON_ERROR_STOP=1 -f supabase/test/test.sql
           # Volver a aplicarlo sobre una base que ya tiene datos, como pasa en producción en cada
           # despliegue: tiene que entrar sin errores
           psql "$PGURI" --single-transaction -v ON_ERROR_STOP=1 -f supabase/schema.sql
           psql "$PGURI" --single-transaction -v ON_ERROR_STOP=1 -f supabase/telegram.sql
+          psql "$PGURI" --single-transaction -v ON_ERROR_STOP=1 -f supabase/telegram-espera.sql
 
       - name: Apagar Supabase local
         if: always()
