@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Imagen de la vista previa al compartir un enlace de Citora (WhatsApp, redes). Para rehacerla: ábrela a
+     1200×630, guarda la captura en public/ con un nombre nuevo (JPG, menos de 300 KB) y cámbialo en index.html, para que
+     WhatsApp no siga enseñando la que tiene guardada. -->
+<html lang="es">
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&family=Inter:wght@400;500;600;700&display=block" />
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; color: #f7f2ec; font-family: Inter, sans-serif;
+    background: radial-gradient(620px 520px at 82% 52%, #7a2f0a 0, #3a1807 42%, transparent 75%), #0b0908 }
+  .orbits { position: absolute; inset: 0 }
+  .copy { position: absolute; left: 76px; top: 0; bottom: 0; width: 660px; display: flex; flex-direction: column; justify-content: center }
+  .logo { font: 800 124px/1 'Plus Jakarta Sans'; letter-spacing: -.035em }
+  .logo i { font-style: normal; color: #ff6b1a }
+  h1 { font: 800 50px/1.14 'Plus Jakarta Sans'; letter-spacing: -.02em; margin-top: 34px }
+  p { font-size: 29px; line-height: 1.4; color: #c9bfb5; margin-top: 20px }
+  .phone { position: absolute; left: 812px; top: 62px; width: 286px; height: 600px; border-radius: 46px; background: #fbfaf8; border: 9px solid #15161c;
+    box-shadow: 0 0 0 2px #ff6b1a88, 0 0 90px #ff6b1a66; color: #1c1b22; padding: 50px 14px 0 }
+  .phone::before { content: ''; position: absolute; top: 13px; left: 50%; width: 82px; height: 22px; margin-left: -41px; border-radius: 12px; background: #15161c }
+  .top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 23px; margin: 0 4px 14px }
+  .chip { font-size: 13px; font-weight: 600; border-radius: 9px; padding: 4px 9px; background: #d5f3e2; color: #13693f }
+  .new { background: #ffe0d3; color: #a93408 } .rem { background: #dfe5ff; color: #3644a8 }
+  .row { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid #eee9e3; border-radius: 15px; padding: 13px 11px; margin-bottom: 9px; font-size: 14px; color: #6d6875 }
+  .row b { display: block; color: #1c1b22; font-size: 16px } .row span:last-child { margin-left: auto } .row time { width: 42px; font-weight: 500 }
+</style>
+<svg class="orbits" viewBox="0 0 1200 630" fill="none">
+  <g stroke="#ff9a3d" stroke-width="4"><ellipse cx="955" cy="335" rx="270" ry="118" transform="rotate(-24 955 335)" /><ellipse cx="955" cy="335" rx="262" ry="150" transform="rotate(62 955 335)" opacity=".65" /></g>
+  <circle cx="955" cy="335" r="290" stroke="#ff9a3d" stroke-opacity=".22" stroke-width="2" />
+  <circle cx="1165" cy="196" r="15" fill="#ff8a2b" /><circle cx="727" cy="470" r="11" fill="#ffb65c" />
+</svg>
+<div class="copy">
+  <div class="logo">Citora<i>.</i></div>
+  <h1>La app de reservas<br />de tu negocio</h1>
+  <p>Tus clientes reservan solos,<br />tú llevas la agenda.</p>
+</div>
+<div class="phone">
+  <div class="top">Mañana <span class="chip">5 citas</span></div>
+  <div class="row"><time>9:00</time><span><b>Carlos R.</b>Corte</span><span class="chip">✓</span></div>
+  <div class="row"><time>10:00</time><span><b>Luis A.</b>Barba</span><span class="chip rem">Recordada</span></div>
+  <div class="row"><time>11:30</time><span><b>Yoana P.</b>Uñas</span><span class="chip new">Nueva</span></div>
+  <div class="row"><time>1:00</time><span><b>Raúl D.</b>Corte</span><span class="chip">✓</span></div>
+  <div class="row"><time>3:00</time><span><b>Laura M.</b>Tinte</span><span class="chip new">Nueva</span></div>
+</div>
+</html>
