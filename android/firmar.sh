@@ -11,18 +11,15 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 umask 077
 
-# Valor de la primera línea «nombre: valor» cuyo nombre encaja
-value() { printf '%s\n' "$ANDROID_KEY_INFO" | tr -d '\r' | grep -iE "^[^:]*($1)[^:]*:" | head -1 | sed -E 's/^[^:]*:[[:space:]]*//; s/[[:space:]]+$//' || true; }
-export STORE_PASS KEY_PASS
-STORE_PASS=$(value 'store password')
-KEY_PASS=$(value '(^|[^e])key password')
-alias=$(value 'alias')
-for v in "$STORE_PASS" "$KEY_PASS"; do [ -n "$v" ] && echo "::add-mask::$v"; done
-[ -n "$STORE_PASS" ] && [ -n "$KEY_PASS" ] && [ -n "$alias" ] || { echo "ANDROID_KEY_INFO: faltan las contraseñas o el alias"; exit 1; }
+python3 "$(dirname "$0")/clave.py" "$tmp"
 printf '%s' "$ANDROID_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$tmp/k" || { echo "ANDROID_KEYSTORE no está bien copiado"; exit 1; }
+list=$(keytool -list -keystore "$tmp/k" -storepass:file "$tmp/store" 2>/dev/null) || { echo "ANDROID_KEYSTORE no se abre con esa contraseña"; exit 1; }
+alias=$(cat "$tmp/alias")
+# Si el alias no viene, el único que haya en la clave
+[ -n "$alias" ] || alias=$(printf '%s\n' "$list" | grep -m1 'PrivateKeyEntry' | cut -d, -f1)
 
 "$tools/zipalign" -f -p 4 "$1" "$tmp/a.apk"
-"$tools/apksigner" sign --ks "$tmp/k" --ks-key-alias "$alias" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$2" "$tmp/a.apk"
+"$tools/apksigner" sign --ks "$tmp/k" --ks-key-alias "$alias" --ks-pass "file:$tmp/store" --key-pass "file:$tmp/key" --out "$2" "$tmp/a.apk"
 rm -f "$2.idsig"
 
 got=$("$tools/apksigner" verify --print-certs "$2" | grep -im1 'SHA-256 digest' | sed 's/.*: *//' | tr a-f A-F)
