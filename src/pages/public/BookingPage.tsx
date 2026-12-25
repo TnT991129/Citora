@@ -23,6 +23,7 @@ import { waLink } from '../../lib/whatsapp'
 import { hasMainService, ServicePicker } from './ServicePicker'
 import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../../lib/serviceOptions'
 import { Centered, PoweredBy, PublicHeader, Stars } from './shared'
+import { TelegramReminder } from './TelegramReminder'
 import { DepositPayPal } from './DepositPayPal'
 import { hasOwnPrice, pricesFor, totalRange } from '../../lib/staffPrices'
 import { t } from '../../lib/i18n'
@@ -184,6 +185,7 @@ export default function BookingPage() {
             : <LoyaltyNote visits={booking.customer.visits} every={b.loyalty_every} reward={b.loyalty_reward} />
         )}
 
+        {active && <TelegramReminder key={booking.token} token={booking.token} />}
         {active && <PushReminderBox token={booking.token} />}
 
         {(booking.can_review || booking.review) && (

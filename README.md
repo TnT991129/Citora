@@ -59,6 +59,22 @@ mismo del respaldo) y solo lee de la base de datos. Los negocios en prueba tiene
 
 ---
 
+## Recordatorios por Telegram (opcional)
+
+El cliente toca «Recordármela por Telegram» en la página de su cita y el bot le escribe el día antes a las 18:00
+del negocio. Gratis, también en Cuba. Hasta el último paso nadie ve nada.
+
+1. **Crear el bot:** en Telegram, escribe a `@BotFather`, manda `/newbot` y elige nombre y usuario. Te da una clave
+   (token). No la compartas ni la pegues en un chat: quien la tenga controla el bot.
+2. **Guardar la clave:** Supabase → Edge Functions → Secrets → `TELEGRAM_BOT_TOKEN`.
+3. **Subir la función:** Supabase → Edge Functions → Deploy a new function → Via Editor. Nombre: `telegram`. Pega
+   `supabase/functions/telegram/index.ts` y desactiva **Verify JWT** (Telegram llama sin sesión, con su propia clave).
+4. **Base de datos:** haz un respaldo (Actions → Respaldo) y después Actions → *Aplicar cambios a la base de datos* con
+   archivo `telegram.sql`. Solo añade dos tablas y sus funciones; al principio del archivo está cómo quitarlo.
+5. **Conectar:** `/admin` → Ajustes → Técnico → Recordatorios por Telegram → **Conectar el bot**. Ahí mismo se pausa.
+
+Usa la dirección y la clave de los avisos push, que tienen que estar configurados.
+
 ## Trabajar en tu computadora
 
 ```bash

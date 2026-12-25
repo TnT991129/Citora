@@ -229,6 +229,7 @@ export function Privacy() {
           <li><b>Sentry</b>: receives technical error reports so we can fix failures.</li>
           <li><b>Google Fonts</b>: provides the fonts of the website.</li>
           <li>The push service of your browser (Google, Apple or Mozilla), only if you turn on notifications.</li>
+          <li><b>Telegram</b>: sends your appointment reminder, only if you turn it on. We keep your chat number (not your Telegram phone or name) until the appointment is deleted or you send /stop to the bot.</li>
         </Ul>
         <p>Some of these providers are located in other countries, such as the United States.</p>
 
@@ -287,6 +288,7 @@ export function Privacy() {
         <li><b>Sentry</b>: recibe informes técnicos de errores para poder arreglar fallos.</li>
         <li><b>Google Fonts</b>: da los tipos de letra de la web.</li>
         <li>El servicio de avisos de tu navegador (Google, Apple o Mozilla), solo si activas las notificaciones.</li>
+        <li><b>Telegram</b>: envía el recordatorio de tu cita, solo si lo activas. Guardamos el número de tu chat (no tu teléfono ni tu nombre de Telegram) hasta que se borra la cita o escribes /stop al bot.</li>
       </Ul>
       <p>Algunos de estos proveedores están en otros países, como Estados Unidos.</p>
 

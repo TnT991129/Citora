@@ -8,6 +8,7 @@ import { errorMessage } from '../../lib/errors'
 import { isPushSubscribed, pushProblemMessage, pushSupported, subscribeAdminPush, unsubscribePush } from '../../lib/push'
 import { supabase } from '../../lib/supabase'
 import { Icon } from '../panel/Panel'
+import { AdminTelegram } from './AdminTelegram'
 import { ADMIN_TZ, MARKETS, type Market } from './adminData'
 import { PageTitle, SettingsGroup } from './adminUi'
 import { TimezoneSelect } from './OwnerModals'
@@ -240,6 +241,7 @@ export default function AdminSettings({ market }: { market: Market }) {
               </Field>
             </div>
           </details>
+          <AdminTelegram />
         </SettingsGroup>
       </div>
 
