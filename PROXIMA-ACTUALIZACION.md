@@ -475,13 +475,13 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
   dueño en Equipo o la propia persona con su enlace (se avisa al dueño). Las citas ya hechas no se tocan.
 - **Orden al publicar:** primero `supabase/schema.sql`, después la web.
 
-## 12. Pasar una cita a otra persona (hecho, sin publicar)
+## 12. Pasar una cita a otra persona (publicado el 25 de diciembre, dentro de la 1.8.0)
 
 - «Mover» cambia el día, la hora o la persona (`owner_move_options`, `owner_move_appointment`). El precio
   acordado no cambia. Desde la lista de citas de una ausencia se abre directamente.
 - **Orden al publicar:** primero `supabase/schema.sql`, después la web.
 
-## 13. Tema «Navidad» en la Tienda de temas (hecho, sin publicar)
+## 13. Tema «Navidad» en la Tienda de temas (publicado el 25 de diciembre, dentro de la 1.8.0)
 
 - Gratis, como los demás; es el diseño que ya eligió el dueño de Citora (el negocio conserva su logo y su portada).
   Colores en `lib/themes.ts`; trineo, bolas, nieve, luces, acebo y aviso de bastón de caramelo en `components/ChristmasDecor.tsx`
