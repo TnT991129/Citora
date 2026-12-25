@@ -13,6 +13,7 @@ import { buildAppointmentIcs, downloadIcs } from '../../lib/ics'
 import { hasModule } from '../../lib/plans'
 import { keepStaff, MIXED_PEOPLE, openWeekdays, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
 import { isPushSubscribed, pushProblemMessage, pushSupported, subscribeCustomerPush } from '../../lib/push'
+import { googleReviewUrl } from '../../lib/googleReview'
 import { imageExt, shrinkImage } from '../../lib/image'
 import { rememberBooking } from '../../lib/storage'
 import { supabase } from '../../lib/supabase'
@@ -465,6 +466,7 @@ function PushReminderBox({ token }: { token: string }) {
 }
 
 function ReviewBox({ booking, onSaved }: { booking: PublicBooking; onSaved: () => void }) {
+  const google = googleReviewUrl(booking.business.appearance)
   const [editing, setEditing] = useState(!booking.review)
   const [rating, setRating] = useState(booking.review?.rating || 0)
   const [comment, setComment] = useState(booking.review?.comment || '')
@@ -495,6 +497,13 @@ function ReviewBox({ booking, onSaved }: { booking: PublicBooking; onSaved: () =
         )}
         {booking.can_review && (
           <button onClick={() => setEditing(true)} className="mt-2 text-sm font-semibold text-brand">{t('Cambiar mi opinión')}</button>
+        )}
+        {/* A todos por igual, tengan las estrellas que tengan: Google prohíbe pedirlas solo a los contentos */}
+        {google && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <p className="mb-3 text-sm text-slate-600">{t('¿Nos la dejas también en Google? Así nos encuentra más gente.')}</p>
+            <LinkButton href={google} variant="secondary" block newTab>{t('Opinar en Google')}</LinkButton>
+          </div>
         )}
       </section>
     )
