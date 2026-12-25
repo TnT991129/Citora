@@ -10,7 +10,7 @@ name: Probar el respaldo
 
 on:
   schedule:
-    - cron: '0 11 2 * *' # el día 2 de cada mes, después del respaldo del domingo
+    - cron: '0 11 2 * *' # el día 2 de cada mes, después del respaldo del día
   workflow_dispatch:
 
 permissions:

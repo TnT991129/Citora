@@ -8,11 +8,13 @@
 //      precios y preguntas), para quien no ejecuta JavaScript: la mayoría de rastreadores de IA y la
 //      primera pasada de Google. React lo sustituye al arrancar y, con JavaScript, ni se llega a ver.
 //   3. JSON-LD (Organization, SoftwareApplication con precios y FAQPage), robots.txt, sitemap.xml y llms.txt.
-// La web de cada negocio (/<slug>) sigue saliendo de 404.html: sus enlaces funcionan igual, pero no
-// se indexan. Las preguntas salen de src/pages/landing/faq.json, las mismas que enseña la portada.
+//   4. La web de cada negocio (/<slug>/client) con su nombre, su foto y sus servicios (business-pages.mjs), si
+//      el flujo de publicar dejó la lista (BUSINESSES_FILE). Las que falten salen de 404.html, como siempre.
+// Las preguntas salen de src/pages/landing/faq.json, las mismas que enseña la portada.
 // Los precios se piden a la base de datos al compilar; sin conexión, se publica sin precios.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { businessHtml, businessPaths, cleanList } from './business-pages.mjs'
 
 const SITE = 'https://citora-app.com'
 const DIST = 'dist'
@@ -28,16 +30,17 @@ const today = new Date().toISOString().slice(0, 10)
 
 /* ---------- Datos ---------- */
 
-async function fetchPrices() {
+/** Llama a una función pública de la base de datos (solo lectura). null si no hay respuesta */
+async function rpc(name, args = {}) {
   const clean = (v) => (v || '').trim().replace(/^["']|["']$/g, '')
   const url = clean(process.env.VITE_SUPABASE_URL).replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
   const key = clean(process.env.VITE_SUPABASE_ANON_KEY)
   if (!url || !key) return null
   try {
-    const res = await fetch(`${url}/rest/v1/rpc/get_public_prices`, {
+    const res = await fetch(`${url}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(args),
       signal: AbortSignal.timeout(8000),
     })
     return res.ok ? await res.json() : null
@@ -46,7 +49,7 @@ async function fetchPrices() {
   }
 }
 
-const prices = await fetchPrices()
+const prices = await rpc('get_public_prices')
 const trial = prices?.trial_days ?? 5
 
 const usd = (n) => `${Number(n).toFixed(2).replace('.', ',')} USD`
@@ -71,7 +74,7 @@ const faqFor = (market) => faq.order.map((k) => faq[market][k] ?? faq.common[k])
 
 const FEATURES = [
   ['Tu agenda, siempre al día', 'Las reservas entran solas en tu calendario. Confirmas con un toque y ves tu día de un vistazo.'],
-  ['Recordatorios automáticos', 'El día antes, tus clientes reciben el aviso de su cita. Menos ausencias.'],
+  ['Recordatorios con un toque', 'El día antes, le mandas a cada cliente su recordatorio por WhatsApp, ya escrito. Menos ausencias.'],
   ['Sabes cuánto ganas', 'Ingresos, gastos y tus servicios estrella, sin sumar a mano.'],
   ['Reservas a cualquier hora', 'Tu web no cierra: tus clientes reservan de noche, en fin de semana o mientras atiendes.'],
   ['Opiniones y galería', 'Tus mejores fotos y lo que dicen tus clientes, en tu propia web.'],
@@ -82,7 +85,7 @@ const FEATURES = [
 const STEPS = [
   ['Crea tu app en 5 minutos', 'Eliges tu tipo de negocio y te damos los servicios, precios y horarios ya puestos. Solo ajustas lo tuyo: nombre, colores y logo. Sin saber nada de tecnología.'],
   ['Comparte tu enlace', 'Ponlo en tu estado de WhatsApp, en tu Instagram o mándalo por mensaje. Tus clientes reservan desde ahí, sin instalar nada y sin crearse una cuenta.'],
-  ['Las reservas llegan solas', 'Te avisa el móvil con cada cita nueva. Ves tu día de un vistazo, confirmas con un toque y Citora le recuerda la cita al cliente para que no falte.'],
+  ['Las reservas llegan solas', 'Te avisa el móvil con cada cita nueva. Ves tu día de un vistazo, confirmas con un toque y el recordatorio para el cliente ya está escrito: solo lo envías.'],
 ]
 const KINDS = 'barberías, peluquerías, uñas, cejas y pestañas, spa y masajes, maquillaje, tatuajes y consultas'
 
@@ -243,6 +246,32 @@ for (const base of ['/', '/cu/']) {
 }
 writeFileSync(join(DIST, '404.html'), template)
 
+// La web de cada negocio. Van como "client.html" para que /<slug>/client responda sin redirección
+let businessCount = 0
+const listFile = process.env.BUSINESSES_FILE
+if (listFile && existsSync(listFile)) {
+  const taken = readdirSync(DIST).filter((d) => !existsSync(join(DIST, d, 'client.html')))
+  const queue = cleanList(JSON.parse(readFileSync(listFile, 'utf8') || '[]'), taken)
+  const total = queue.length
+  const work = async () => {
+    for (let x = queue.shift(); x; x = queue.shift()) {
+      const b = (await rpc('get_public_business', { p_slug: x.slug })) ?? (await rpc('get_public_business', { p_slug: x.slug }))
+      if (!b?.accepting || b.slug !== x.slug) continue
+      const html = businessHtml(template, b, { index: x.index === true, lang: x.lang })
+      const paths = businessPaths(b)
+      for (const p of paths) {
+        mkdirSync(dirname(join(DIST, p)), { recursive: true })
+        writeFileSync(join(DIST, `${p}.html`), html)
+      }
+      if (x.index === true) sitemap.push(`  <url><loc>${SITE}${paths[0]}</loc><priority>0.6</priority></url>`)
+      businessCount++
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, work))
+  // Si la base no contestó a casi ninguno, mejor dejar publicada la web de antes
+  if (total && businessCount < total / 2) throw new Error(`seo.mjs: solo ${businessCount} de ${total} negocios`)
+}
+
 /* ---------- robots.txt, sitemap.xml y llms.txt ---------- */
 
 writeFileSync(
@@ -313,4 +342,4 @@ ${topics.map((t) => `- [${t.h1}](${SITE}/app/${t.slug}/)`).join('\n')}
 `,
 )
 
-console.log(`seo.mjs: ${sitemap.length} páginas en el sitemap, ${prices ? 'con' : 'SIN'} precios; 404.html, robots.txt y llms.txt listos`)
+console.log(`seo.mjs: ${sitemap.length} páginas en el sitemap, ${businessCount} negocios, ${prices ? 'con' : 'SIN'} precios; 404.html, robots.txt y llms.txt listos`)

@@ -1,9 +1,13 @@
-# Publica Citora en GitHub Pages cada vez que subes cambios a la rama main.
+# Publica Citora en GitHub Pages cada vez que subes cambios a la rama main, y cada 6 horas para
+# poner al día la página de cada negocio (nombre, foto y servicios para Google y WhatsApp).
+# De la base de datos solo lee: la lista de negocios sale de una transacción de solo lectura.
 name: Publicar Citora
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,6 +24,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Lista de negocios activos (solo lectura)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          # "begin transaction read only": Postgres rechaza cualquier cambio. "index": solo salen en Google los
+          # que pagan o tienen cortesía; los que están en prueba tienen vista previa, pero no se indexan.
+          # El registro es público: aquí no se escribe ningún dato ni los errores de conexión.
+          for i in 1 2 3; do
+            if psql "$DB_URL" -XqtA -v ON_ERROR_STOP=1 \
+              -c "begin transaction read only" \
+              -c "select coalesce(json_agg(json_build_object('slug', slug, 'lang', lang, 'index', comped or coalesce(paid_until > now(), false)) order by slug), '[]') from public.businesses where public.business_effective_plan(plan, trial_ends_at, paid_until) is not null" \
+              -c "commit" > "$RUNNER_TEMP/negocios.json" 2> /dev/null; then
+              echo "Lista lista."
+              exit 0
+            fi
+            sleep 5
+          done
+          rm -f "$RUNNER_TEMP/negocios.json"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "::error::No se pudo leer la lista de negocios. Se queda publicada la web de antes."
+            exit 1
+          fi
+          echo "::warning::No se pudo leer la lista de negocios: se publica sin sus páginas propias (sus enlaces funcionan igual)."
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -27,6 +54,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
+          BUSINESSES_FILE: ${{ runner.temp }}/negocios.json
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}

@@ -51,6 +51,10 @@ Cuando termina la prueba o el plan, la app del negocio se inhabilita sola: sus c
 
 Cada vez que subas cambios a `main`, se vuelve a publicar sola.
 
+Además se publica sola cada 6 horas, para poner al día la página de cada negocio (`/<negocio>/client`): su nombre,
+su foto y sus servicios, para Google y para la vista previa de WhatsApp. Necesita el secreto `SUPABASE_DB_URL` (el
+mismo del respaldo) y solo lee de la base de datos. Los negocios en prueba tienen vista previa, pero no salen en Google.
+
 **Con dominio propio** (por ejemplo `citora.app`): en **Settings → Secrets and variables → Actions → Variables** crea `VITE_BASE` con valor `/`, y configura el dominio en **Settings → Pages**.
 
 ---

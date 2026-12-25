@@ -5,7 +5,7 @@ import { LangSwitch } from './LangSwitch'
 import { NightBackdrop } from './NightBackdrop'
 import '../pages/landing/landing.css'
 
-const POINTS = [t('Tus clientes reservan solos, a cualquier hora'), t('Recordatorios automáticos para que no falten'), t('Tu agenda, tus clientes y tus números en el móvil')]
+const POINTS = [t('Tus clientes reservan solos, a cualquier hora'), t('Recordatorios con un toque para que no falten'), t('Tu agenda, tus clientes y tus números en el móvil')]
 
 function Logo({ className = '' }: { className?: string }) {
   return <span className={`lp-h ${className}`}>Citora<span className="text-[#f0532e]">.</span></span>

@@ -33,12 +33,12 @@ const NAV = [
 const STEPS = [
   { title: tx('Crea tu app en 5 minutos'), text: tx('Eliges tu tipo de negocio y te la damos lista, con servicios, precios y horarios de ejemplo. Tú pones tu nombre, tu logo y tus colores.') },
   { title: tx('Compártela donde ya están tus clientes'), text: tx('Tu enlace va en tu estado de WhatsApp, en tu Instagram o en un mensaje. Reservan en segundos, sin descargar nada ni crear cuentas.') },
-  { title: tx('Recibe citas mientras trabajas'), text: tx('Las reservas entran solas, tu móvil te avisa de cada una y Citora se encarga de recordársela al cliente.') },
+  { title: tx('Recibe citas mientras trabajas'), text: tx('Las reservas entran solas, tu móvil te avisa de cada una y el recordatorio para el cliente ya está escrito: solo lo envías.') },
 ]
 
 const FEATURES = [
   [tx('Abierta las 24 horas'), tx('Tus clientes reservan de noche, en fin de semana o mientras atiendes. Tu agenda nunca cierra.')],
-  [tx('Menos citas perdidas'), tx('Cada cliente recibe su recordatorio el día antes. Menos huecos vacíos, más ingresos.')],
+  [tx('Menos citas perdidas'), IS_INT ? tx('El día antes mandas el recordatorio por WhatsApp con un toque. Con Pro, además, sale solo por correo.') : tx('El día antes mandas el recordatorio por WhatsApp con un toque, ya escrito. Menos huecos vacíos.')],
   [tx('Aviso de cada reserva'), tx('Tu móvil suena con cada cita nueva. La confirmas con un toque y sigues trabajando.')],
   [tx('Tu web, tu marca'), tx('Tu logo, tus colores y tu propio enlace. Tus clientes reservan contigo, no en la web de otro.')],
   [tx('Opiniones que venden'), tx('Las reseñas y las fotos de tus trabajos convencen a los clientes nuevos antes de llegar.')],
@@ -310,7 +310,7 @@ function Hero({ trial, from }: { trial: number; from: number }) {
           {tx('Llena tu agenda sin contestar un solo mensaje')}
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#a8a29e] sm:text-xl">
-          {tx('Tu propia app de reservas, lista en 5 minutos. Tus clientes reservan solos a cualquier hora y Citora les recuerda la cita para que no falten.')}
+          {tx('Tu propia app de reservas, lista en 5 minutos. Tus clientes reservan solos a cualquier hora y tú les recuerdas la cita con un toque para que no falten.')}
         </p>
         <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
           <Link to="/crear" className="lpx-btn inline-flex min-h-[52px] items-center justify-center rounded-[10px] px-7 text-base font-semibold">{tx('Empieza tus {trial} días gratis', { trial })}</Link>

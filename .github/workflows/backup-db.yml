@@ -1,4 +1,4 @@
-# Respaldo semanal de la base de datos. El repositorio es público, así que el volcado (con datos
+# Respaldo diario de la base de datos. El repositorio es público, así que el volcado (con datos
 # reales de clientes) se cifra antes de subirlo como archivo adjunto del flujo de trabajo; sin la
 # frase secreta (BACKUP_ENCRYPTION_KEY) nadie puede leerlo, aunque lo descargue.
 #
@@ -27,7 +27,7 @@ name: Respaldo de la base de datos
 
 on:
   schedule:
-    - cron: '0 9 * * 0' # domingo 09:00 UTC ≈ 04:00-05:00 en Cuba
+    - cron: '0 9 * * *' # todos los días a las 09:00 UTC ≈ 04:00-05:00 en Cuba
   workflow_dispatch:
 
 permissions:
