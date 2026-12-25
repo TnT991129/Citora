@@ -7,3 +7,8 @@ dist
 *.tsbuildinfo
 supabase/.temp
 .claude/settings.local.json
+
+# Clave de la app de Android: nunca al repositorio
+*.keystore
+*.jks
+signing-key-info.txt

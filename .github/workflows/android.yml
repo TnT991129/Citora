@@ -1,6 +1,6 @@
 # Fabrica la app de Android (android/app.json) y la firma con la clave guardada en los secretos (ver
-# android/firmar.sh). No publica nada: deja citora.apk como descarga de la ejecución, para revisarla y
-# copiarla después a public/descargas/. Para sacar otra versión, sube appVersion y appVersionCode.
+# android/firmar.sh). No publica nada: ya firmada, la deja en public/descargas/ de la rama de trabajo (claude/...),
+# para revisarla antes de pasarla a main. Para sacar otra versión, sube appVersion y appVersionCode.
 name: Fabricar la app de Android
 
 on:
@@ -16,6 +16,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      firmada: ${{ steps.firma.outputs.firmada }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +35,16 @@ jobs:
           node "$GITHUB_WORKSPACE/android/generar.mjs" "$RUNNER_TEMP/bw/app"
           cd app && chmod +x gradlew && ./gradlew --no-daemon -q assembleRelease
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/sin-firmar.apk"
+      - name: Comparar con la app publicada
+        run: |
+          t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in public/descargas/citora.apk "$RUNNER_TEMP/sin-firmar.apk"; do
+            "$t/aapt2" dump badging "$f" | grep -E "^(package|minSdk|targetSdk|uses-permission|application-label:|launchable)" | sed "s/ platformBuild.*//" | sort
+            "$t/aapt2" dump resources "$f" | grep -A1 -E "string/(launchUrl|hostName|webManifestUrl|assetStatements|providerAuthority|orientation) |color/(backgroundColor|colorPrimary|navigationColor) |bool/enableNotification" | grep -v "^--"
+          done
+          n() { "$t/aapt2" dump badging "$1" | sed -nE "s/^package: name='([^']+)' versionCode='([0-9]+)'.*/\1 \2/p"; }
+          read -r p1 v1 <<< "$(n public/descargas/citora.apk)"; read -r p2 v2 <<< "$(n "$RUNNER_TEMP/sin-firmar.apk")"
+          [ "$p1" = "$p2" ] && [ "$v2" -gt "$v1" ] || { echo "No serviría como actualización: $p1 $v1 -> $p2 $v2"; exit 1; }
       - name: Probar la firma con una clave de usar y tirar
         run: |
           cd "$RUNNER_TEMP"
@@ -55,9 +67,32 @@ jobs:
             cp "$RUNNER_TEMP/sin-firmar.apk" "$RUNNER_TEMP/salida/citora-sin-firmar.apk"
           else
             bash android/firmar.sh "$RUNNER_TEMP/sin-firmar.apk" "$RUNNER_TEMP/salida/citora.apk"
+            echo "firmada=si" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: citora-apk
           path: ${{ runner.temp }}/salida/*.apk
           retention-days: 14
+
+  # Nunca en main: ahí se publicaría sin revisar
+  guardar:
+    needs: apk
+    if: needs.apk.outputs.firmada == 'si' && startsWith(github.ref, 'refs/heads/claude/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: citora-apk
+          path: public/descargas
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/descargas/citora.apk
+          git commit -m "App de Android nueva, firmada (para revisar)"
+          git push

@@ -136,3 +136,10 @@ Vuelve a ejecutar **todo** `supabase/schema.sql` en **SQL Editor** (es seguro: n
 
 - **Siguiente:** reserva atendida por varias personas seguidas (ej. corte con Leo y uñas con Yaneisy en una sola cita), sucursales, recordatorios automáticos por email.
 - **Más adelante:** separar `schema.sql` en varios archivos y generar los tipos de TypeScript desde la base de datos.
+
+## App de Android
+
+`android/app.json` tiene sus datos. Para sacar una versión nueva: sube `appVersion` y `appVersionCode`, y el proceso
+"Fabricar la app de Android" la construye, la firma y la deja en la rama de trabajo para revisarla. Necesita dos secretos de GitHub:
+`ANDROID_KEYSTORE` (`signing.keystore` en base64) y `ANDROID_KEY_INFO` (el texto de `signing-key-info.txt`).
+**Nunca subas esos archivos al repositorio**, que es público.
