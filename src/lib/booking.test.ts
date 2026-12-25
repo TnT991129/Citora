@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasModule, includedIn, planName } from './plans'
 import { canReload } from './reload'
-import { groupServices, keepStaff, ownerInfo, requiredIds, staffDoes, whoAttends } from './staff'
+import { groupServices, keepStaff, openWeekdays, ownerInfo, requiredIds, staffDoes, whoAttends } from './staff'
 
 const barbero = { id: 'leo', service_ids: ['corte', 'barba'] }
 const manicura = { id: 'ana', service_ids: ['unas'] }
@@ -151,5 +151,18 @@ describe('título de los servicios del dueño', () => {
     expect(ownerInfo({ business_type: 'barberia' }).typeName).toBe('Barbería')
     expect(ownerInfo({ business_type: 'otro' }).typeName).toBeNull()
     expect(ownerInfo({ business_type: 'inventado' }).typeName).toBeNull()
+  })
+})
+
+describe('openWeekdays', () => {
+  const schedule = [0, 1, 2].map((weekday) => ({ weekday, is_open: weekday !== 0 }))
+  it('sin equipo, los días del negocio', () => {
+    expect([...openWeekdays(schedule, [])]).toEqual([1, 2])
+  })
+  it('el horario propio puede abrir un día en que el negocio cierra, o cerrar otro', () => {
+    expect([...openWeekdays(schedule, [{ open_days: [0, 1] }])]).toEqual([0, 1])
+  })
+  it('con cualquiera, los de todas; null = los del negocio', () => {
+    expect([...openWeekdays(schedule, [{ open_days: [0] }, { open_days: null }])].sort()).toEqual([0, 1, 2])
   })
 })

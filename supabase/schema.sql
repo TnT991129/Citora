@@ -836,6 +836,23 @@ alter table public.customer_notes add constraint customer_notes_birthday_check
 -- Comisión de cada profesional (% de lo que cobra): para saber cuánto pagarle (ver owner_staff_stats)
 alter table public.staff add column if not exists commission_pct numeric(5, 2) check (commission_pct between 0 and 100);
 
+-- Desde cuándo vale cada comisión: al cambiarla, lo ya trabajado conserva la de entonces. La primera
+-- que se pone vale también para lo anterior. La escribe _staff_commission_log.
+create table if not exists public.staff_commissions (
+  staff_id uuid not null references public.staff(id) on delete cascade,
+  valid_from timestamptz not null,
+  pct numeric(5, 2),
+  set_at timestamptz not null default now(),
+  primary key (staff_id, valid_from)
+);
+insert into public.staff_commissions (staff_id, valid_from, pct)
+select s.id, '-infinity', s.commission_pct from public.staff s
+ where s.commission_pct is not null and not exists (select 1 from public.staff_commissions c where c.staff_id = s.id);
+
+-- Quitado del equipo, pero con citas a su nombre: no se borra, para no perder su historial ni su
+-- comisión (ver _staff_archive). El panel ya no lo enseña en Equipo.
+alter table public.staff add column if not exists removed_at timestamptz;
+
 -- Precio propio de un profesional en un servicio (plan Equipo). option_id vacío = el precio del servicio;
 -- si el servicio tiene opciones, una fila por opción. Sin fila: el precio normal (ver _chosen_services).
 -- Va aparte de staff_services porque esa se borra y se vuelve a llenar al repartir los servicios.
@@ -1776,6 +1793,55 @@ drop trigger if exists staff_hide_services on public.staff;
 create trigger staff_hide_services before delete or update of active on public.staff
   for each row execute function public._staff_hide_services();
 
+-- Quitar a alguien que tiene citas lo archiva en vez de borrarlo: si se borrara, sus citas pasarían a
+-- la agenda del dueño (y si dos coinciden en hora, no se podría). Al borrar el negocio entero sí se borra.
+create or replace function public._staff_archive()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from businesses where id = old.business_id)
+     and exists (select 1 from appointments where staff_id = old.id) then
+    update staff set active = false, edit_token = null, removed_at = now() where id = old.id;
+    -- Sus citas fijas no siguen creando citas nuevas
+    update appointment_series set active = false where staff_id = old.id;
+    return null;
+  end if;
+  return old;
+end;
+$$;
+drop trigger if exists staff_archive on public.staff;
+create trigger staff_archive before delete on public.staff
+  for each row execute function public._staff_archive();
+
+-- Apunta cada cambio de comisión. Vale desde hoy (en la hora del negocio); corregirla el mismo día
+-- cambia la que se acaba de poner.
+create or replace function public._staff_commission_log()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_today timestamptz;
+  c staff_commissions;
+begin
+  if tg_op = 'UPDATE' and new.commission_pct is not distinct from old.commission_pct then return new; end if;
+  select * into c from staff_commissions where staff_id = new.id order by valid_from desc limit 1;
+  if not found then
+    if new.commission_pct is not null then
+      insert into staff_commissions (staff_id, valid_from, pct) values (new.id, '-infinity', new.commission_pct);
+    end if;
+    return new;
+  end if;
+  select date_trunc('day', now() at time zone b.timezone) at time zone b.timezone into v_today
+    from businesses b where b.id = new.business_id;
+  if c.set_at >= v_today then
+    update staff_commissions set pct = new.commission_pct where staff_id = c.staff_id and valid_from = c.valid_from;
+  else
+    insert into staff_commissions (staff_id, valid_from, pct) values (new.id, v_today, new.commission_pct);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists staff_commission_log on public.staff;
+create trigger staff_commission_log after insert or update of commission_pct on public.staff
+  for each row execute function public._staff_commission_log();
+
 -- ---------------------------------------------------------------------
 -- 4. SEGURIDAD (RLS)
 -- ---------------------------------------------------------------------
@@ -1974,6 +2040,10 @@ create policy staff_services_owner_all on public.staff_services for all to authe
   with check (exists (select 1 from staff st where st.id = staff_id and st.business_id = my_business_id()));
 
 -- staff_service_prices: igual, y solo con el plan que incluye el equipo
+alter table public.staff_commissions enable row level security;
+drop policy if exists staff_commissions_owner_select on public.staff_commissions;
+create policy staff_commissions_owner_select on public.staff_commissions for select to authenticated
+  using (exists (select 1 from public.staff s where s.id = staff_id and s.business_id = public.my_business_id()));
 alter table public.staff_service_prices enable row level security;
 drop policy if exists staff_service_prices_owner_all on public.staff_service_prices;
 create policy staff_service_prices_owner_all on public.staff_service_prices for all to authenticated
@@ -2492,6 +2562,9 @@ begin
         'service_ids', coalesce((select jsonb_agg(ss.service_id) from staff_services ss where ss.staff_id = st.id), '[]'::jsonb),
         'all_services', not st.own_services and not exists (select 1 from staff_services ss where ss.staff_id = st.id),
         'specialty', st.specialty,
+        -- Qué días trabaja si tiene horario propio (null = los del negocio)
+        'open_days', (select coalesce(jsonb_agg(d.weekday order by d.weekday) filter (where d.is_open and cardinality(d.slots) > 0), '[]'::jsonb)
+                        from staff_schedule_days d where d.staff_id = st.id having count(*) > 0),
         -- Sus precios propios: {"<servicio>": 25, "<servicio>:<opción>": 30}. Sin nada, el precio normal
         'prices', coalesce((select jsonb_object_agg(sp.service_id::text || case when sp.option_id = '' then '' else ':' || sp.option_id end, sp.price)
                               from staff_service_prices sp where sp.staff_id = st.id), '{}'::jsonb))
@@ -2733,7 +2806,8 @@ begin
   -- Solo si ningún profesional activo puede hacerlos: así no cambia nada donde el equipo lo hace todo.
   if p_staff is null and p_service_ids is not null and _owner_does(_required_services(p_service_ids))
      and not exists (select 1 from staff st where st.business_id = p_business and st.active
-                     and _staff_can_do(st.id, p_service_ids)) then
+                     and _staff_can_do(st.id, p_service_ids))
+     and _staff_slot_valid(p_business, null, (p_start at time zone v_tz)::date, (p_start at time zone v_tz)::time) then
     ok := _lane_free(p_business, null, p_start, p_end, p_exclude, v_cleanup);
     staff_id := null;
     return next;
@@ -2743,6 +2817,17 @@ begin
   staff_id := null;
   return next;
 end;
+$$;
+
+-- ¿Trabaja a esa hora, con su horario propio, alguien del equipo que pueda con esos servicios? Así se
+-- puede reservar con quien abre un día o a una hora en que el negocio no tiene turnos.
+create or replace function public._team_slot_valid(p_business uuid, p_date date, p_time time, p_service_ids uuid[])
+returns boolean language sql stable security definer set search_path = public as $$
+  select plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'empleados')
+     and exists (select 1 from staff st join staff_schedule_days d on d.staff_id = st.id
+                  where st.business_id = b.id and st.active and d.weekday = extract(dow from p_date)::int
+                    and d.is_open and p_time = any (d.slots) and _staff_can_do(st.id, p_service_ids))
+    from businesses b where b.id = p_business;
 $$;
 
 -- Comprueba un turno concreto. Devuelve 'ok', 'invalido' u 'ocupado'.
@@ -2767,7 +2852,8 @@ begin
   v_today := (now() at time zone b.timezone)::date;
   if p_date < v_today or p_date > v_today + b.max_days_ahead then return 'invalido'; end if;
   if exists (select 1 from closed_days where business_id = b.id and day = p_date) then return 'invalido'; end if;
-  if not _staff_slot_valid(b.id, p_staff, p_date, v_time) then return 'invalido'; end if;
+  if not _staff_slot_valid(b.id, p_staff, p_date, v_time)
+     and not (p_staff is null and _team_slot_valid(b.id, p_date, v_time, p_service_ids)) then return 'invalido'; end if;
   if not _staff_can_do(p_staff, p_service_ids) then return 'invalido'; end if;
   if _slot_blocked(b.id, p_date, v_time, p_duration) then return 'invalido'; end if;
   v_start := (p_date + v_time) at time zone b.timezone;
@@ -2792,7 +2878,6 @@ language plpgsql stable security definer set search_path = public as $$
 declare
   b businesses;
   v_today date;
-  v_is_open boolean;
   v_slots time[];
   v_exclude uuid;
   t time;
@@ -2808,9 +2893,16 @@ begin
   v_today := (now() at time zone b.timezone)::date;
   if p_date < v_today or p_date > v_today + b.max_days_ahead then return; end if;
   if exists (select 1 from closed_days where business_id = b.id and day = p_date) then return; end if;
-  select is_open, slots into v_is_open, v_slots
-    from schedule_days where business_id = b.id and weekday = extract(dow from p_date)::int;
-  if not found or not v_is_open then return; end if;
+  -- Los turnos del negocio y, además, los del horario propio de su equipo (con p_staff, los suyos)
+  select array_agg(distinct x.s order by x.s) into v_slots from (
+    select unnest(d.slots) as s from schedule_days d
+     where d.business_id = b.id and d.weekday = extract(dow from p_date)::int and d.is_open
+    union all
+    select unnest(d.slots) from staff_schedule_days d join staff st on st.id = d.staff_id
+     where st.business_id = b.id and st.active and (p_staff is null or st.id = p_staff)
+       and d.weekday = extract(dow from p_date)::int and d.is_open and _staff_can_do(st.id, p_service_ids)
+       and plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'empleados')) x;
+  if v_slots is null then return; end if;
   foreach t in array v_slots loop
     v_start := (p_date + t) at time zone b.timezone;
     slot := to_char(t, 'HH24:MI');
@@ -3092,6 +3184,9 @@ begin
     raise exception 'LIMITE_DIARIO';
   end if;
 
+  -- Las reservas del mismo día van de una en una: si dos entran a la vez, a la segunda le toca otra
+  -- persona libre en vez de «turno ocupado»
+  perform pg_advisory_xact_lock(hashtextextended(b.id::text || p_date::text, 1));
   v_check := _check_slot(b.id, p_date, p_time, v_dur, null, p_staff, p_service_ids);
   if v_check = 'invalido' then raise exception 'TURNO_INVALIDO'; end if;
   if v_check = 'ocupado' then raise exception 'TURNO_OCUPADO'; end if;
@@ -4174,6 +4269,23 @@ begin
 end;
 $$;
 
+-- Turnos libres del propio dueño (la agenda sin profesional), para apuntarse una cita teniendo equipo
+create or replace function public.owner_free_slots(p_date date, p_duration int, p_service_ids uuid[] default null)
+returns table (slot text) language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('agenda');
+begin
+  return query
+    select to_char(s, 'HH24:MI') from schedule_days d, unnest(d.slots) s,
+      lateral (select (p_date + s) at time zone b.timezone as at) x
+     where d.business_id = b.id and d.weekday = extract(dow from p_date)::int and d.is_open
+       and not exists (select 1 from closed_days c where c.business_id = b.id and c.day = p_date)
+       and x.at >= now() and not _slot_blocked(b.id, p_date, s, coalesce(p_duration, 60))
+       and _lane_free(b.id, null, x.at, x.at + make_interval(mins => greatest(coalesce(p_duration, 60), 5)), null, _cleanup_for(p_service_ids))
+     order by s;
+end;
+$$;
+
 create or replace function public.owner_create_appointment(
   p_service_ids uuid[], p_date date, p_time text, p_name text, p_phone text, p_note text default null,
   p_staff uuid default null, p_options jsonb default null)
@@ -4557,8 +4669,15 @@ begin
         count(distinct nullif(a.customer_phone, '')) filter (where _appt_done(a.status, a.ends_at)) as customers,
         count(*) filter (where a.status = 'no_asistio') as no_shows,
         coalesce(sum(coalesce(a.paid_amount, a.total)) filter (where _appt_done(a.status, a.ends_at)), 0) as revenue,
-        coalesce(sum(a.tip) filter (where _appt_done(a.status, a.ends_at)), 0) as tips
+        coalesce(sum(a.tip) filter (where _appt_done(a.status, a.ends_at)), 0) as tips,
+        coalesce(sum(coalesce(a.paid_amount, a.total) * coalesce(c.pct, 0) / 100) filter (where _appt_done(a.status, a.ends_at)), 0) as commission,
+        coalesce(bool_or(c.pct is distinct from cs.commission_pct) filter (where _appt_done(a.status, a.ends_at)), false) as commission_changed
       from appointments a
+      left join staff cs on cs.id = a.staff_id
+      -- La comisión que tenía cuando hizo cada cita
+      left join lateral (select sc.pct from staff_commissions sc
+                          where sc.staff_id = a.staff_id and sc.valid_from <= a.starts_at
+                          order by sc.valid_from desc limit 1) c on true
       where a.business_id = b.id
         and a.starts_at >= (p_from::timestamp at time zone b.timezone)
         and a.starts_at < ((p_to + 1)::timestamp at time zone b.timezone)
@@ -4575,7 +4694,7 @@ begin
              'bookings', coalesce(r.bookings, 0), 'done', coalesce(r.done, 0), 'customers', coalesce(r.customers, 0),
              'no_shows', coalesce(r.no_shows, 0), 'revenue', coalesce(r.revenue, 0), 'tips', coalesce(r.tips, 0),
              'commission_pct', r.commission_pct,
-             'commission', round(coalesce(r.revenue, 0) * coalesce(r.commission_pct, 0) / 100, 2))
+             'commission', round(coalesce(r.commission, 0), 2), 'commission_changed', coalesce(r.commission_changed, false))
            order by coalesce(r.revenue, 0) desc, r.pos, r.name)
       from rows r), '[]'::jsonb);
 end;
@@ -5909,6 +6028,9 @@ grant execute on function public.staff_services_guard() to authenticated;
 grant execute on function public.services_guard() to authenticated;
 grant execute on function public.appointments_block_end() to authenticated;
 grant execute on function public._businesses_overrun_changed() to authenticated;
+grant execute on function public.owner_free_slots(date, int, uuid[]) to authenticated;
+grant execute on function public._staff_archive() to authenticated;
+grant execute on function public._staff_commission_log() to authenticated;
 grant execute on function public.owner_loyalty() to authenticated;
 grant execute on function public.owner_loyalty_card(text) to authenticated;
 grant execute on function public.owner_loyalty_member(text, boolean) to authenticated;
@@ -5925,6 +6047,10 @@ revoke execute on function public._check_slot(uuid, date, text, int, uuid, uuid,
 revoke execute on function public._lane_free(uuid, uuid, timestamptz, timestamptz, uuid, int) from anon, authenticated;
 revoke execute on function public._staff_slot_valid(uuid, uuid, date, time) from anon, authenticated;
 revoke execute on function public._staff_can_do(uuid, uuid[]) from anon, authenticated;
+revoke execute on function public._team_slot_valid(uuid, date, time, uuid[]) from anon, authenticated;
+revoke execute on function public.owner_free_slots(date, int, uuid[]) from anon;
+revoke execute on function public._staff_archive() from anon;
+revoke execute on function public._staff_commission_log() from anon;
 revoke execute on function public._slot_blocked(uuid, date, time, int) from anon, authenticated;
 revoke execute on function public._free_lane(uuid, uuid, timestamptz, timestamptz, uuid, int) from anon, authenticated;
 revoke execute on function public._cleanup_for(uuid[]) from anon, authenticated;

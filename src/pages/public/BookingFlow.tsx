@@ -5,7 +5,7 @@ import { Alert, Button, Field, PageLoader } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { addDays, cupRate, displayPhone, policyText, duration, money, price, shortDate, time12, weekdayOf, weekStartFor, zonedToIso, dayTitle } from '../../lib/format'
 import { hasModule } from '../../lib/plans'
-import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
+import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends, openWeekdays } from '../../lib/staff'
 import { discountOn, pricesFor, rangePrices, totalRange, totalWith, withPrices } from '../../lib/staffPrices'
 import { track } from '../../lib/analytics'
 import { load, rememberBooking, save } from '../../lib/storage'
@@ -133,9 +133,7 @@ export default function BookingFlow() {
   // Solo se puede elegir a quien haga todos los servicios escogidos (si no marcó ninguno, hace todos)
   const eligibleTeam = team.filter((s) => staffDoes(s, requiredIds(chosenIds, services, team)))
   const ownerName = business.owner_name?.trim() || business.name
-  const openDays = new Set((business.schedule || []).filter((d) => d.is_open).map((d) => d.weekday))
   const closed = new Set(business.closed_days || [])
-  const isOpen = (key: string) => openDays.has(weekdayOf(key)) && !closed.has(key)
   const withTeam = team.length > 0 && who !== 'dueno'
   // Si lo que eligió solo lo hace una persona, la cita es con ella: no hace falta preguntar
   const onlyOne = withTeam && chosenIds.length > 0 && eligibleTeam.length === 1 ? eligibleTeam[0] : null
@@ -146,6 +144,9 @@ export default function BookingFlow() {
   const last = steps.length - 1
   // Con servicios del dueño la cita es con él: no se manda ningún profesional
   const person = onlyOne || (withTeam ? team.find((s) => s.id === staffId) || null : null)
+  // Los días de quien puede atender: su horario propio puede abrir uno en que el negocio cierra
+  const openDays = openWeekdays(business.schedule || [], person ? [person] : withTeam ? eligibleTeam : [])
+  const isOpen = (key: string) => openDays.has(weekdayOf(key)) && !closed.has(key)
   // Los precios: los de la persona elegida o, con "Cualquiera disponible", los de quien tocaría a esa hora
   const booker = person || (quote && team.find((s) => s.id === quote.staffId)) || null
   const shownServices = pricesFor(services, withTeam || !chosenIds.length ? team : [], booker)

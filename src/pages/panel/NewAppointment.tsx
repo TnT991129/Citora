@@ -11,11 +11,14 @@ import { usePanel } from './context'
 import { t as tx, tn } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
+/** «Con quién» = el propio dueño, que también atiende: su cita va sin profesional */
+export const OWNER = 'dueno'
+
 /** Cita añadida por el dueño (por ejemplo, alguien que llamó). Puede ser a cualquier hora. */
 export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, onClose, onCreated }: {
   defaultDate: string
   defaultTime?: string
-  /** Profesional ya elegido (al tocar un hueco de su columna en la agenda) */
+  /** Profesional ya elegido u OWNER (al tocar un hueco de su columna en la agenda) */
   defaultStaff?: string | null
   onClose: () => void
   onCreated: () => void
@@ -30,7 +33,12 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
-  const [staffId, setStaffId] = useState<string>(team.length === 1 ? team[0].id : team.some((s) => s.id === defaultStaff) ? defaultStaff! : '')
+  const ownerName = business.owner_name?.trim() || ''
+  // Si el dueño se añadió a su propio equipo, ya sale ahí
+  const ownerInTeam = Boolean(ownerName) && team.some((s) => s.name.trim().toLowerCase() === ownerName.toLowerCase())
+  const people = [...(ownerInTeam ? [] : [{ id: OWNER, name: ownerName || tx('Yo'), photo_url: business.logo_url }]), ...team]
+  const [staffId, setStaffId] = useState<string>(people.length === 1 ? people[0].id : people.some((s) => s.id === defaultStaff) ? defaultStaff! : '')
+  const withOwner = staffId === OWNER
   // Cita fija: se repite cada 7 o 14 días (0 = una sola vez)
   const [every, setEvery] = useState<0 | 7 | 14>(0)
   const [result, setResult] = useState<SeriesResult | null>(null)
@@ -72,7 +80,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
       p_name: name.trim(),
       p_phone: phone,
       p_note: note.trim() || null,
-      p_staff: staffId || null,
+      p_staff: withOwner ? null : staffId || null,
       p_options: optionsFor(selected, choice),
     })
     setBusy(false)
@@ -135,7 +143,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
         {team.length > 0 && (
           <Section n={++n} title={tx('Con quién')}>
             <div className="flex flex-wrap gap-2">
-              {team.map((s) => (
+              {people.map((s) => (
                 <Chip key={s.id} on={staffId === s.id} onClick={() => { setStaffId(s.id); if (time !== defaultTime) setTime('') }}>
                   {s.photo_url && <img src={s.photo_url} alt="" className="-ml-1.5 h-6 w-6 rounded-full object-cover" />}
                   {s.name}
@@ -156,7 +164,8 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
               slug={business.slug}
               date={date}
               duration={minutes}
-              staff={staffId || null}
+              staff={withOwner ? null : staffId || null}
+              owner={withOwner && team.length > 0}
               serviceIds={selected}
               value={time}
               onChange={setTime}
@@ -298,8 +307,8 @@ function DayStrip({ today, value, onChange }: { today: string; value: string; on
 }
 
 /** Turnos libres de tu horario ese día, como atajo. Cualquier otra hora se escribe en "Otra hora". */
-function FreeSlots({ slug, date, duration: mins, staff, serviceIds, value, onChange }: {
-  slug: string; date: string; duration: number; staff: string | null; serviceIds: string[]; value: string; onChange: (t: string) => void
+function FreeSlots({ slug, date, duration: mins, staff, owner, serviceIds, value, onChange }: {
+  slug: string; date: string; duration: number; staff: string | null; owner: boolean; serviceIds: string[]; value: string; onChange: (t: string) => void
 }) {
   const [slots, setSlots] = useState<string[] | null>(null)
   const ids = serviceIds.join(',')
@@ -307,15 +316,18 @@ function FreeSlots({ slug, date, duration: mins, staff, serviceIds, value, onCha
   useEffect(() => {
     let alive = true
     setSlots(null)
-    supabase
-      .rpc('get_available_slots', { p_slug: slug, p_date: date, p_duration: mins, p_staff: staff, p_service_ids: ids ? ids.split(',') : null })
-      .then(({ data }) => {
-        if (alive) setSlots(((data as { slot: string; available: boolean }[]) || []).filter((s) => s.available).map((s) => s.slot))
-      })
+    const p_service_ids = ids ? ids.split(',') : null
+    const ask = owner
+      // Teniendo equipo, los suyos: sin profesional, get_available_slots daría los de cualquiera
+      ? supabase.rpc('owner_free_slots', { p_date: date, p_duration: mins, p_service_ids })
+      : supabase.rpc('get_available_slots', { p_slug: slug, p_date: date, p_duration: mins, p_staff: staff, p_service_ids })
+    ask.then(({ data }) => {
+      if (alive) setSlots(((data as { slot: string; available?: boolean }[]) || []).filter((s) => s.available !== false).map((s) => s.slot))
+    })
     return () => {
       alive = false
     }
-  }, [slug, date, mins, staff, ids])
+  }, [slug, date, mins, staff, owner, ids])
 
   if (!slots) return <div className="flex justify-center py-3 text-slate-400"><Spinner /></div>
   if (slots.length === 0) {

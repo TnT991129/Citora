@@ -5,6 +5,7 @@ import { download, num, toCsv, type Cell } from '../../lib/csv'
 import { dateKey, timeOf, todayKey } from '../../lib/format'
 import { charged, hasPayment, owed, payMethodLabel } from '../../lib/payment'
 import { supabase } from '../../lib/supabase'
+import { allPages } from '../../lib/allPages'
 import type { Appointment, Business, CustomerSummary, Investment, MoneyEntry, Service } from '../../lib/types'
 import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
@@ -50,17 +51,14 @@ function moneyCsv(appts: Appointment[], incomes: MoneyEntry[], expenses: MoneyEn
 }
 
 async function allAppointments(): Promise<Appointment[]> {
-  const out: Appointment[] = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from('appointments')
-      .select('*, appointment_services(name, price, duration_min)')
-      .order('starts_at')
-      .range(from, from + 999)
-    if (error) throw error
-    out.push(...((data as Appointment[]) || []))
-    if (!data || data.length < 1000) return out
-  }
+  const { data, error } = await allPages<Appointment>((from, to) => supabase
+    .from('appointments')
+    .select('*, appointment_services(name, price, duration_min)')
+    .order('starts_at')
+    .order('id')
+    .range(from, to))
+  if (error) throw error
+  return data
 }
 
 function appointmentsCsv(list: Appointment[], b: Business): string {

@@ -2545,6 +2545,89 @@ delete from businesses where slug = 'salon-fiel';
 delete from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000018';
 set role authenticated;
 
+-- ===== Equipo de salones grandes =====
+reset role;
+insert into auth.users (id, email) values ('eeeeeeee-0000-0000-0000-000000000019', 'grande@test.com');
+set role authenticated;
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000019';
+select create_business('Salón Grande', 'salon-grande', 'peluqueria', '+53 5 555 8888', '', '#0ea5e9',
+  '[{"name":"Corte","price":100,"duration_min":30},{"name":"Tinte","price":200,"duration_min":30},{"name":"Barba","price":50,"duration_min":30}]',
+  (select jsonb_agg(jsonb_build_object('weekday', d, 'is_open', d <> 0, 'slots', jsonb_build_array('10:00', '11:00'))) from generate_series(0,6) d));
+reset role;
+create temp table g (k text primary key, v uuid);
+grant all on g to authenticated, anon;
+insert into g select 'biz', id from businesses where slug = 'salon-grande';
+insert into g select lower(name), id from services where business_id = (select v from g where k = 'biz');
+update businesses set max_daily_bookings = null, max_pending_bookings = null, min_notice_hours = 0, max_days_ahead = 60 where slug = 'salon-grande';
+insert into staff (business_id, name, position, own_services) select (select v from g where k = 'biz'), n, o, true from (values ('Gema', 0), ('Hilda', 1)) x(n, o);
+insert into g select lower(name), id from staff where business_id = (select v from g where k = 'biz');
+insert into staff_services select (select v from g where k = p), (select v from g where k = 'corte') from unnest(array['gema', 'hilda']) p;
+insert into staff_services select (select v from g where k = 'gema'), (select v from g where k = 'tinte');
+create or replace function public.g(p text) returns uuid language sql stable as $$ select v from g where k = p $$;
+create or replace function public.g_lunes() returns date language sql stable as $$ select (date_trunc('week', now()) + interval '14 days')::date $$;
+-- Horario propio: domingo (negocio cerrado) y una hora que el negocio no tiene
+insert into staff_schedule_days values (g('gema'), 0, true, '{12:00}'), (g('gema'), 1, true, '{10:00,20:00}');
+set role anon;
+do $$ declare d date := g_lunes(); c uuid[] := array[g('corte')]; begin
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d - 1, 30, g('gema'), null, c) where available) = '{12:00}', 'domingo con ella';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d - 1, 30, null, null, c) where available) = '{12:00}', 'domingo con cualquiera';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d - 1, 30, g('hilda'), null, c)) is null, 'Hilda usa el del negocio: cerrado';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 30, null, null, c) where available) = '{10:00,11:00,20:00}', 'lunes, todos los turnos';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 30, g('gema'), null, c) where available) = '{10:00,20:00}', 'solo los suyos';
+  -- Los servicios del dueño (Barba) siguen con el horario del negocio
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 30, null, null, array[g('barba')]) where available) = '{10:00,11:00}', 'dueño';
+  perform expect_error(format('select create_booking(%L, array[%L::uuid], %L, %L, %L, %L)', 'salon-grande', g('barba'), d, '20:00', 'Eva', '55551000'), 'TURNO_INVALIDO');
+  perform create_booking('salon-grande', c, d, '20:00', 'Eva', '55551000');
+  perform create_booking('salon-grande', c, d - 1, '12:00', 'Eva', '55551000');
+  assert (select x->'open_days' from jsonb_array_elements(get_public_business('salon-grande')->'staff') x where x->>'name' = 'Gema') = '[0, 1]'::jsonb;
+  assert (select x->'open_days' from jsonb_array_elements(get_public_business('salon-grande')->'staff') x where x->>'name' = 'Hilda') = 'null'::jsonb;
+end $$;
+reset role;
+do $$ begin assert (select count(*) from appointments where staff_id = g('gema')) = 2, 'las dos con Gema'; end $$;
+-- Turnos del dueño
+set role authenticated;
+do $$ begin
+  assert (select array_agg(slot) from owner_free_slots(g_lunes(), 30)) = '{10:00,11:00}';
+  perform owner_create_appointment(array[g('barba')], g_lunes(), '10:00', 'Rita', '55551001');
+  assert (select array_agg(slot) from owner_free_slots(g_lunes(), 30)) = '{11:00}', 'ya tiene la de las 10';
+end $$;
+-- Comisión: la primera vale también para atrás; al cambiarla, lo ya hecho conserva la suya
+reset role;
+insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, total, status, staff_id)
+  select g('biz'), 'gr' || p || h, now() - make_interval(days => 3, hours => h), now() - make_interval(days => 3, hours => h) + interval '30 min', 'Ana', '55551002', 100, 'completada', g(p)
+  from unnest(array['gema', 'hilda']) p, generate_series(1, 2) h;
+set role authenticated;
+update staff set commission_pct = 4 where id = g('gema');
+update staff set commission_pct = 40 where id = g('gema');
+create or replace function pg_temp.com() returns jsonb language sql as $$
+  select x from jsonb_array_elements(owner_staff_stats(current_date - 10, current_date)) x where x->>'name' = 'Gema' $$;
+do $$ begin assert (pg_temp.com()->>'commission')::numeric = 80 and pg_temp.com()->>'commission_changed' = 'false', pg_temp.com()::text; end $$;
+reset role;
+update staff_commissions set set_at = now() - interval '2 days';
+set role authenticated;
+update staff set commission_pct = 50 where id = g('gema');
+do $$ begin assert (pg_temp.com()->>'commission')::numeric = 80 and pg_temp.com()->>'commission_changed' = 'true', pg_temp.com()::text; end $$;
+select expect_error($$insert into staff_commissions (staff_id, valid_from, pct) select g('gema'), now(), 1$$, 'row-level security');
+reset role;
+insert into staff (business_id, name, position, own_services) values (g('biz'), 'Iris', 2, false);
+set role authenticated;
+-- Quitar a dos personas con citas a la misma hora: se archivan y conservan su historial
+delete from staff where id in (g('gema'), g('hilda'));
+delete from staff where name = 'Iris' and business_id = g('biz');
+do $$ begin
+  assert (select count(*) from staff where id in (g('gema'), g('hilda')) and not active and removed_at is not null and edit_token is null) = 2;
+  assert not exists (select 1 from staff where name = 'Iris' and business_id = g('biz')), 'sin citas se borra';
+  assert (pg_temp.com()->>'done')::int = 2 and (pg_temp.com()->>'commission')::numeric = 80, 'su historial sigue siendo suyo';
+end $$;
+reset role;
+delete from businesses where slug = 'salon-grande';
+do $$ begin assert not exists (select 1 from staff where id = g('gema')), 'con el negocio sí se borra'; end $$;
+drop function public.g(text);
+drop function public.g_lunes();
+drop table g;
+delete from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000019';
+set role authenticated;
+
 -- ===== Borrar dueños =====
 reset role;
 set role authenticated;

@@ -187,6 +187,8 @@ export interface Staff {
   specialty?: string | null
   /** % de comisión sobre lo que factura (Estadísticas). Vacío: sin comisión */
   commission_pct?: number | null
+  /** Quitado del equipo pero con citas: se guarda para no perder su historial. No sale en Equipo */
+  removed_at?: string | null
   active: boolean
   position: number
   created_at: string
@@ -214,6 +216,8 @@ export interface PublicStaff {
   all_services?: boolean
   /** Ej. "Uñas": sus servicios salen agrupados con este título */
   specialty?: string | null
+  /** Días en que trabaja si tiene horario propio (0 = domingo); null = los del negocio */
+  open_days?: number[] | null
   /** Sus precios propios: {"<servicio>": 25, "<servicio>:<opción>": 30} (ver lib/staffPrices.ts) */
   prices?: Record<string, number>
 }
@@ -249,6 +253,8 @@ export interface StaffStats {
   tips: number
   commission_pct: number | null
   commission: number
+  /** En el periodo tuvo más de un %, o uno distinto del de ahora */
+  commission_changed?: boolean
 }
 
 export interface Discount {

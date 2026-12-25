@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { TimeChips } from '../../components/TimeChips'
 import { Alert, BusinessAvatar, Button, Field, Modal, Toggle, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { WEEKDAYS, duration, money, normalizeSlot } from '../../lib/format'
+import { WEEKDAYS, dateKey, longDate, duration, money, normalizeSlot } from '../../lib/format'
 import { imageExt, resizeImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import { priceKey } from '../../lib/staffPrices'
@@ -13,7 +13,7 @@ import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
 import { DistributeServices } from './TeamServices'
 import { businessType } from '../../lib/templates'
-import { t as tx } from '../../lib/i18n'
+import { t as tx, tn } from '../../lib/i18n'
 
 const MAX = 20
 const ORDER = [1, 2, 3, 4, 5, 6, 0]
@@ -21,7 +21,9 @@ const ORDER = [1, 2, 3, 4, 5, 6, 0]
 /** Profesionales del negocio: cada uno tiene su propia agenda */
 export default function Team() {
   const allowed = useModule('empleados')
-  const { business, staff, services, reloadStaff } = usePanel()
+  const { business, staff: everyone, services, reloadStaff } = usePanel()
+  // Los quitados que tuvieron citas se guardan (Estadísticas y sus citas), pero aquí ya no salen
+  const staff = everyone.filter((s) => !s.removed_at)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -152,6 +154,31 @@ export default function Team() {
   )
 }
 
+/** Qué pasa si alguien deja el equipo: sus citas por delante y los servicios que se quedan sin nadie */
+interface Impact { appointments: number; last: string | null; services: string[] }
+
+async function leaveImpact(staffId: string): Promise<Impact> {
+  const [future, doers, people, services] = await Promise.all([
+    supabase.from('appointments').select('starts_at', { count: 'exact' }).eq('staff_id', staffId)
+      .in('status', ['pendiente', 'confirmada']).gte('starts_at', new Date().toISOString()).order('starts_at', { ascending: false }).limit(1),
+    supabase.from('staff_services').select('staff_id, service_id'),
+    supabase.from('staff').select('id').eq('active', true),
+    supabase.from('services').select('id, name').eq('active', true),
+  ])
+  const error = future.error || doers.error || people.error || services.error
+  if (error) throw error
+  const others = new Set((people.data as { id: string }[]).map((x) => x.id).filter((id) => id !== staffId))
+  const rows = doers.data as { staff_id: string; service_id: string }[]
+  const kept = new Set(rows.filter((r) => others.has(r.staff_id)).map((r) => r.service_id))
+  const mine = new Set(rows.filter((r) => r.staff_id === staffId && !kept.has(r.service_id)).map((r) => r.service_id))
+  const list = future.data as { starts_at: string }[] | null
+  return {
+    appointments: future.count ?? list?.length ?? 0,
+    last: list?.[0]?.starts_at || null,
+    services: (services.data as { id: string; name: string }[]).filter((x) => mine.has(x.id)).map((x) => x.name),
+  }
+}
+
 function StaffRow({ s, first, last, onMove, onRename, onToggle, onRemove, onDetail }: {
   s: Staff
   first: boolean
@@ -162,7 +189,26 @@ function StaffRow({ s, first, last, onMove, onRename, onToggle, onRemove, onDeta
   onRemove: () => void
   onDetail: () => void
 }) {
-  const [confirm, setConfirm] = useState(false)
+  const { business } = usePanel()
+  const [asking, setAsking] = useState<{ action: 'quitar' | 'desactivar'; impact: Impact } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const ask = async (action: 'quitar' | 'desactivar') => {
+    setBusy(true)
+    setError(null)
+    try {
+      const impact = await leaveImpact(s.id)
+      // Desactivar sin nada pendiente no necesita preguntar
+      if (action === 'desactivar' && !impact.appointments && !impact.services.length) onToggle(false)
+      else setAsking({ action, impact })
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <li className={`card space-y-3 ${s.active ? '' : 'opacity-60'}`}>
       <div className="flex items-center gap-3">
@@ -181,19 +227,37 @@ function StaffRow({ s, first, last, onMove, onRename, onToggle, onRemove, onDeta
             if (n.length >= 2 && n !== s.name) onRename(n)
           }}
         />
-        <Toggle checked={s.active} onChange={onToggle} label={tx('Activo')} />
+        <Toggle checked={s.active} onChange={(v) => (v ? onToggle(true) : !busy && ask('desactivar'))} label={tx('Activo')} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button size="sm" variant="secondary" onClick={onDetail}>{tx('Horario, servicios y su enlace')}</Button>
-        {confirm ? (
-          <span className="flex gap-1">
-            <Button size="sm" variant="danger" onClick={onRemove}>{tx('Quitar')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>{tx('No')}</Button>
-          </span>
-        ) : (
-          <button onClick={() => setConfirm(true)} className="rounded-lg px-2 py-1 text-sm font-medium text-red-600 hover:bg-red-50">{tx('Quitar')}</button>
+        {!asking && (
+          <button onClick={() => ask('quitar')} disabled={busy} className="rounded-lg px-2 py-1 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">{tx('Quitar')}</button>
         )}
       </div>
+      {error && <Alert>{error}</Alert>}
+      {asking && (
+        <div className="space-y-2.5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p className="font-semibold">{asking.action === 'quitar' ? tx('¿Quitar a {name} del equipo?', { name: s.name }) : tx('¿Desactivar a {name}?', { name: s.name })}</p>
+          {asking.impact.appointments > 0 && (
+            <p>
+              {tn(asking.impact.appointments, 'Tiene {n} cita por delante', 'Tiene {n} citas por delante')}
+              {asking.impact.last && <> ({tx('hasta el {day}', { day: longDate(dateKey(asking.impact.last, business.timezone)) })})</>}.{' '}
+              {tx('No se cancelan solas: siguen en tu agenda para que avises a esos clientes.')}
+            </p>
+          )}
+          {asking.impact.services.length > 0 && (
+            <p>{tx('Dejarán de verse en tu página los servicios que solo hace esta persona: {list}.', { list: asking.impact.services.join(', ') })}</p>
+          )}
+          {asking.action === 'quitar' && <p>{tx('Lo que ya trabajó sigue en Estadísticas.')}</p>}
+          <div className="flex gap-1">
+            <Button size="sm" variant="danger" onClick={() => { const a = asking.action; setAsking(null); if (a === 'quitar') onRemove(); else onToggle(false) }}>
+              {asking.action === 'quitar' ? tx('Quitar') : tx('Desactivar')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setAsking(null)}>{tx('No')}</Button>
+          </div>
+        </div>
+      )}
     </li>
   )
 }
@@ -540,7 +604,7 @@ function CommissionField({ staff, onSaved }: { staff: Staff; onSaved: () => Prom
         onChange={(e) => setValue(e.target.value)}
         onBlur={save}
       />
-      <p className="mt-1 text-xs text-slate-500">{tx('La parte de lo que factura que es para esta persona. En Estadísticas verás cuánto pagarle. Solo lo ves tú.')}</p>
+      <p className="mt-1 text-xs text-slate-500">{tx('La parte de lo que factura que es para esta persona. En Estadísticas verás cuánto pagarle. Solo lo ves tú.')}{' '}{tx('Si la cambias, vale desde hoy: lo que ya trabajó conserva la de antes.')}</p>
       {error && <div className="mt-2"><Alert>{error}</Alert></div>}
     </div>
   )

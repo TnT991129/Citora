@@ -121,9 +121,9 @@ function ByStaff({ cur, from, to, reload }: { cur: (n: number) => string; from: 
               {x.no_shows > 0 && <> · <span className="text-red-600">{tn(x.no_shows, '{n} no vino', '{n} no vinieron')}</span></>}
               {Number(x.tips) > 0 && <> · {tx('{amount} de propinas', { amount: cur(Number(x.tips)) })}</>}
             </p>
-            {x.commission_pct != null && (
+            {(x.commission_pct != null || Number(x.commission) > 0) && (
               <p className="mt-1 flex justify-between gap-3 pl-12 text-sm">
-                <span className="text-slate-600">{tx('Comisión del {pct}%', { pct: Number(x.commission_pct) })}</span>
+                <span className="text-slate-600">{x.commission_changed || x.commission_pct == null ? tx('Comisión (con el % que tenía cada día)') : tx('Comisión del {pct}%', { pct: Number(x.commission_pct) })}</span>
                 <b className="tabular-nums text-emerald-700">{cur(Number(x.commission))}</b>
               </p>
             )}

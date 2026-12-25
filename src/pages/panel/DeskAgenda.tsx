@@ -23,7 +23,7 @@ import { usePanel } from './context'
 import { LoyaltyBox } from './LoyaltyBox'
 import { PublishFreeSlots, useDaySlots } from './DayTimeline'
 import { FirstSteps, useFirstStepsVisible } from './FirstSteps'
-import { NewAppointment } from './NewAppointment'
+import { NewAppointment, OWNER } from './NewAppointment'
 import { Icon } from './Panel'
 import { BirthdayCard } from './Birthdays'
 import { RateCard } from './RateCard'
@@ -333,14 +333,17 @@ function Grid({ isToday, list, slots, team, who, closedSlots, closedDay, selecte
     const y = e.clientY - e.currentTarget.getBoundingClientRect().top
     const m = bounds.start + Math.floor(y / PX / step) * step
     if (m < bounds.start || m >= bounds.end) return
-    onPick(fromMin(m), col.id)
+    onPick(fromMin(m), col.id ?? (team.length ? OWNER : null))
   }
 
   return (
     <div className="card overflow-hidden p-0 sm:p-0">
+      {/* Un solo desplazamiento para la cabecera y las horas: con mucho equipo, cada nombre sigue sobre su columna */}
+      <div className="max-h-[calc(100dvh-170px)] min-h-[420px] overflow-auto">
+      <div style={{ minWidth: 56 + cols.length * 170 }}>
       {/* Cabecera: quién y lo ocupado que está */}
-      <div className="flex border-b border-slate-200">
-        <div className="w-14 shrink-0" />
+      <div className="sticky top-0 z-30 flex border-b border-slate-200 bg-white">
+        <div className="sticky left-0 z-10 w-14 shrink-0 bg-white" />
         {cols.map((c) => {
           const busy = c.list.filter(isActive).reduce((s, a) => s + Math.max(0, (new Date(a.ends_at).getTime() - new Date(a.starts_at).getTime()) / 60000), 0)
           const pct = Math.min(100, Math.round((busy / span) * 100))
@@ -359,10 +362,9 @@ function Grid({ isToday, list, slots, team, who, closedSlots, closedDay, selecte
         })}
       </div>
 
-      <div className="max-h-[calc(100dvh-230px)] min-h-[360px] overflow-auto">
         <div className="relative flex" style={{ height: height + 8 }}>
           {/* Horas */}
-          <div className="relative w-14 shrink-0">
+          <div className="sticky left-0 z-20 w-14 shrink-0 bg-white">
             {hours.map((m) => (
               <span key={m} className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-slate-500" style={{ top: top(m) + 4 }}>{hourLabel(m)}</span>
             ))}
@@ -406,6 +408,7 @@ function Grid({ isToday, list, slots, team, who, closedSlots, closedDay, selecte
             </div>
           )}
         </div>
+      </div>
       </div>
       <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
         {tx('Toca un hueco vacío para apuntar una cita a esa hora.')}

@@ -11,7 +11,7 @@ import { goToMarket, IS_INT } from '../../lib/market'
 import { cupRate, dateKey, duration, fullDateFromIso, longDate, money, price, timeOf, todayKey, weekdayOf, weekStartFor, dayTitle } from '../../lib/format'
 import { buildAppointmentIcs, downloadIcs } from '../../lib/ics'
 import { hasModule } from '../../lib/plans'
-import { keepStaff, MIXED_PEOPLE, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
+import { keepStaff, MIXED_PEOPLE, openWeekdays, ownerInfo, requiredIds, staffDoes, whoAttends } from '../../lib/staff'
 import { isPushSubscribed, pushProblemMessage, pushSupported, subscribeCustomerPush } from '../../lib/push'
 import { imageExt, shrinkImage } from '../../lib/image'
 import { rememberBooking } from '../../lib/storage'
@@ -296,7 +296,7 @@ function EditBooking({ booking, onClose, onDone }: {
   const full = same && !newPerson
   const total = full ? Number(booking.total) : range.min
   const varies = !full && range.min !== range.max
-  const openDays = new Set((biz?.schedule || []).filter((d) => d.is_open).map((d) => d.weekday))
+  const openDays = openWeekdays(biz?.schedule || [], people)
   const closed = new Set(biz?.closed_days || [])
 
   const save = async () => {

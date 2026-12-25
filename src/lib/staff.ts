@@ -22,6 +22,17 @@ export function keepStaff(team: Pick<PublicStaff, 'id' | 'service_ids' | 'all_se
   return s && staffDoes(s, serviceIds) ? staffId : null
 }
 
+/**
+ * Días de la semana en que se puede reservar: los del negocio y los de quien tenga horario propio.
+ * people = quienes pueden atender la cita (la persona elegida o, con «Cualquiera», todas las que
+ * hacen esos servicios); vacío = el dueño o un negocio sin equipo.
+ */
+export function openWeekdays(schedule: { weekday: number; is_open: boolean }[], people: Pick<PublicStaff, 'open_days'>[]): Set<number> {
+  const business = schedule.filter((d) => d.is_open).map((d) => d.weekday)
+  if (people.length === 0) return new Set(business)
+  return new Set(people.flatMap((p) => p.open_days ?? business))
+}
+
 export interface ServiceGroup<S> {
   /** 'dueno' (los del dueño), 'varios' (los que hacen varias personas del equipo) o el id del profesional */
   key: string
