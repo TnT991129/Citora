@@ -205,3 +205,30 @@ html:not(.dark) .text-slate-400 { color: #64748b; }
 .dark :focus-visible { outline-color: color-mix(in srgb, rgb(var(--brand-rgb)) 50%, #fff); }
 .input:focus-visible, h1[tabindex="-1"]:focus { outline: none; }
 
+
+/* Tema «Navidad» (components/ChristmasDecor.tsx) */
+.xmas { background: #faf7f4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23b91c1c' stroke-opacity='.11' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M40 30v20M31.3 35l17.4 10M31.3 45l17.4-10M130 113v14M124 116.500l12 7M124 123.500l12-7'/%3E%3C/svg%3E"); }
+.dark .xmas { background-color: #0b1120; }
+.xmas-ground { fill: #faf7f4; }
+.dark .xmas .xmas-ground { fill: #0b1120; }
+.xmas main section h2::after { content: '★'; content: '★' / ''; margin-left: 0.5rem; font-size: 0.75em; color: #d9a62e; }
+/* El copo ocupa todo el alto de su caja: así baja con transform, que no cuesta al móvil */
+.xmas-flake { position: absolute; top: 0; height: 100%; width: var(--size); opacity: 0.85; animation: xmas-fall linear infinite; }
+.xmas-flake::before { content: ''; position: absolute; top: 0; width: var(--size); height: var(--size); border-radius: 9999px; background: #fff; }
+.xmas-bulb { animation: xmas-glow 3s ease-in-out infinite; }
+.xmas-bauble { position: absolute; top: 0; left: var(--x); transform-origin: 50% 0; animation: xmas-swing 5s ease-in-out infinite; }
+.xmas-sleigh { position: absolute; inset-inline: 0; color: #fff3d6; filter: drop-shadow(0 0 6px rgb(255 226 160 / 0.7)); animation: xmas-ride 16s linear infinite; }
+.xmas-sleigh-in { position: absolute; right: 0; animation: xmas-bob 1.6s ease-in-out infinite; }
+.xmas-leg { animation: xmas-gallop 0.5s ease-in-out infinite alternate; }
+.xmas-leg-b { animation-delay: -0.5s; }
+@media (min-width: 640px) { .xmas .xmas-bauble { left: var(--x-wide); } }
+@keyframes xmas-fall { from { transform: translate(0, -4%); } 50% { transform: translate(14px, 50%); } to { transform: translate(-6px, 104%); } }
+@keyframes xmas-glow { 50% { opacity: 0.4; } }
+@keyframes xmas-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes xmas-ride { 0% { transform: translateX(-100%); } 65%, 100% { transform: translateX(180px); } }
+@keyframes xmas-bob { 50% { transform: translateY(-5px) rotate(-1.5deg); } }
+@keyframes xmas-gallop { from { transform: rotate(-16deg); } to { transform: rotate(18deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .xmas-flake, .xmas-bulb, .xmas-bauble, .xmas-sleigh, .xmas-sleigh-in, .xmas-leg { animation: none; }
+  .xmas-flake { transform: translateY(var(--still)); }
+}

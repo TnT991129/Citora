@@ -137,6 +137,11 @@ export default function Appearance() {
               </div>
             )}
           </Section>
+          {look.decor && (
+            <Section title={t('Adornos de Navidad')} hint={t('Se ven en tu página del 15 de noviembre al 7 de enero.')}>
+              <Button variant="secondary" size="sm" onClick={() => set({ decor: undefined })}>{t('Quitar adornos')}</Button>
+            </Section>
+          )}
           <details className="group space-y-5">
             <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-sm font-bold text-slate-500">
               <svg viewBox="0 0 24 24" className="h-4 w-4 transition group-open:rotate-90" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M9 6l6 6-6 6" /></svg>

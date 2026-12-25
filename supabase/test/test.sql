@@ -2642,6 +2642,36 @@ do $$ declare d date := g_lunes() + 30; r jsonb; begin
   perform expect_error(format('select staff_portal_add_absence(%L, %L, %L)', repeat('x', 40), d, d), 'ENLACE_CADUCADO');
   perform expect_error('select owner_absences()', 'permission denied');
 end $$;
+-- Tema de Navidad: solo el adorno conocido
+do $$ begin
+  assert _clean_appearance('{"decor":"navidad"}') = '{"decor":"navidad"}'::jsonb and _clean_appearance('{"decor":"otro"}') = '{}'::jsonb;
+end $$;
+
+-- Pasar una cita a otra persona. Miércoles: Hilda con vacaciones, Gema no trabaja ese día
+set role authenticated;
+do $$ declare d date := g_lunes() + 2; v uuid; v2 uuid; r jsonb; x jsonb; begin
+  v := owner_create_appointment(array[g('corte')], d, '10:00', 'Paco', '55551005', null, g('hilda'));
+  v2 := owner_create_appointment(array[g('corte')], d, '10:15', 'Rosa', '55551006', null, g('gema'));
+  update appointments set total = 77 where id = v;
+  r := owner_move_options(v, d, '10:00');
+  assert jsonb_array_length(r) = 3 and r->0->>'id' is null and r->0->>'busy' = 'false' and r->0->>'does' = 'false', r::text;
+  select o into x from jsonb_array_elements(r) o where o->>'name' = 'Hilda';
+  assert x->>'away' = 'true' and x->>'busy' = 'false' and x->>'does' = 'true', 'su propia cita no la ocupa: ' || x::text;
+  select o into x from jsonb_array_elements(r) o where o->>'name' = 'Gema';
+  assert x->>'busy' = 'true' and x->>'works' = 'false', x::text;
+  perform expect_error(format('select owner_move_appointment(%L, %L, %L, %L)', v, g('gema'), d, '10:00'), 'TURNO_OCUPADO');
+  perform owner_move_appointment(v, g('gema'), d, '11:00');
+  assert (select staff_id = g('gema') and total = 77 and ends_at - starts_at = interval '30 min'
+                 and to_char(starts_at at time zone (select timezone from businesses where id = business_id), 'HH24:MI') = '11:00' from appointments where id = v), 'pasada, con el mismo precio';
+  -- Al dueño, y solo la persona
+  perform owner_move_appointment(v, null, d, '11:00');
+  assert (select staff_id is null from appointments where id = v);
+  perform owner_move_appointment(v, g('hilda'), d, '10:00');
+  perform expect_error(format('select owner_move_appointment(%L, %L, %L, %L)', v, gen_random_uuid(), d, '10:00'), 'PROFESIONAL_INVALIDO');
+  perform expect_error(format('select owner_move_appointment(%L, %L, %L, %L)', gen_random_uuid(), g('gema'), d, '10:00'), 'CITA_NO_EXISTE');
+  update appointments set status = 'cancelada' where id in (v, v2);
+  perform expect_error(format('select owner_move_appointment(%L, %L, %L, %L)', v, g('gema'), d, '10:00'), 'CITA_NO_MODIFICABLE');
+end $$;
 -- Comisión: la primera vale también para atrás; al cambiarla, lo ya hecho conserva la suya
 reset role;
 insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, total, status, staff_id)

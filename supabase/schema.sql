@@ -1156,6 +1156,9 @@ begin
   if v in ('color', 'image', 'gradient') then r := r || jsonb_build_object('cover_style', v); end if;
   v := p ->> 'page_bg';
   if v in ('gray', 'white', 'tinted') then r := r || jsonb_build_object('page_bg', v); end if;
+  -- Adornos de temporada (tema «Navidad»)
+  v := p ->> 'decor';
+  if v in ('navidad') then r := r || jsonb_build_object('decor', v); end if;
 
   -- Degradado: segundo color y dirección
   v := p ->> 'color2';
@@ -2244,6 +2247,7 @@ declare
   v_when text;
   v_wait int;
   v_stamps int;
+  v_who text;
 begin
   select * into b from businesses where id = new.business_id;
   if not found then return new; end if;
@@ -2258,6 +2262,11 @@ begin
   -- (ver admin_set_timezone), así que no hay nada que avisar
   if current_setting('citora.cambio_zona', true) = 'si' then
     return new;
+  end if;
+
+  -- El dueño la pasó a otra persona (owner_move_appointment): el cliente sabe con quién será
+  if current_setting('citora.cambio_persona', true) = 'si' and new.staff_id is distinct from old.staff_id then
+    v_who := coalesce((select name from staff where id = new.staff_id), nullif(btrim(b.owner_name), ''), b.name);
   end if;
 
   if new.status = 'cancelada' and old.status <> 'cancelada' then
@@ -2287,8 +2296,13 @@ begin
         _l(b.lang, 'Nuevo horario: ', 'New time: ') || v_when);
     else
       perform _notify_push(new.business_id, 'customer', new.id, _l(b.lang, 'Tu cita cambió de horario', 'Your appointment time changed'),
-        _l(b.lang, b.name || ' movió tu cita al ' || v_when, b.name || ' moved your appointment to ' || v_when));
+        _l(b.lang, b.name || ' movió tu cita al ' || v_when, b.name || ' moved your appointment to ' || v_when)
+          || case when v_who is not null then _l(b.lang, ' con ', ' with ') || v_who else '' end);
     end if;
+  elsif v_who is not null then
+    perform _notify_push(new.business_id, 'customer', new.id, _l(b.lang, 'Te atenderá ', 'You will be seen by ') || v_who,
+      _l(b.lang, 'Tu cita del ' || v_when || ' en ' || b.name || ' sigue en pie, a la misma hora.',
+                 'Your appointment on ' || v_when || ' at ' || b.name || ' is still on, at the same time.'));
   end if;
   -- Con esta visita llenó la tarjeta de fidelidad
   if new.status = 'completada' and old.status <> 'completada' and b.loyalty_enabled and b.loyalty_every is not null
@@ -4622,6 +4636,82 @@ begin
 end;
 $$;
 
+-- A quién se le puede pasar una cita, a ese día y hora: el dueño (id null) y su equipo activo, con lo que
+-- conviene saber de cada uno. Solo "busy" lo impide; lo demás lo decide el dueño.
+create or replace function public.owner_move_options(p_id uuid, p_date date, p_time text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('empleados');
+  a appointments;
+  v_time time;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_services uuid[];
+begin
+  select * into a from appointments where id = p_id and business_id = b.id;
+  if not found then raise exception 'CITA_NO_EXISTE'; end if;
+  begin
+    v_time := p_time::time;
+  exception when others then
+    raise exception 'TURNO_INVALIDO';
+  end;
+  if p_date is null or v_time is null then raise exception 'TURNO_INVALIDO'; end if;
+  v_start := (p_date + v_time) at time zone b.timezone;
+  v_end := v_start + greatest(a.ends_at - a.starts_at, interval '5 minutes');
+  select array_agg(service_id) into v_services from appointment_services where appointment_id = a.id and service_id is not null;
+  return (
+    select jsonb_agg(jsonb_build_object(
+             'id', p.id, 'name', p.name, 'photo_url', p.photo_url,
+             'busy', not _lane_free(b.id, p.id, v_start, v_end, a.id, a.cleanup_min),
+             'away', _staff_away(b.id, p.id, v_start, v_end),
+             'works', _staff_slot_valid(b.id, p.id, p_date, v_time),
+             'does', case when v_services is null then true
+                          when p.id is null then _owner_does(_required_services(v_services))
+                          else _staff_can_do(p.id, v_services) end)
+             order by p.ord, p.position, p.created_at)
+      from (select null::uuid as id, nullif(btrim(b.owner_name), '') as name, b.logo_url as photo_url, 0 as ord, 0 as position, b.created_at
+            union all
+            select st.id, st.name, st.photo_url, 1, st.position, st.created_at from staff st where st.business_id = b.id and st.active) p);
+end;
+$$;
+
+-- Pasa una cita a otra persona (p_staff null = el dueño) y, si hace falta, a otro día u hora. El precio
+-- es el que se acordó con el cliente: no cambia aunque la otra persona cobre distinto.
+create or replace function public.owner_move_appointment(p_id uuid, p_staff uuid, p_date date, p_time text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('empleados');
+  a appointments;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_lane smallint;
+begin
+  select * into a from appointments where id = p_id and business_id = b.id for update;
+  if not found then raise exception 'CITA_NO_EXISTE'; end if;
+  if a.status not in ('pendiente', 'confirmada') then raise exception 'CITA_NO_MODIFICABLE'; end if;
+  if p_staff is distinct from a.staff_id and p_staff is not null
+     and not exists (select 1 from staff where id = p_staff and business_id = b.id and active) then
+    raise exception 'PROFESIONAL_INVALIDO';
+  end if;
+  begin
+    v_start := (p_date + p_time::time) at time zone b.timezone;
+  exception when others then
+    raise exception 'TURNO_INVALIDO';
+  end;
+  if v_start is null then raise exception 'TURNO_INVALIDO'; end if;
+  v_end := v_start + greatest(a.ends_at - a.starts_at, interval '5 minutes');
+  v_lane := _free_lane(b.id, p_staff, v_start, v_end, a.id, a.cleanup_min);
+  if v_lane is null then raise exception 'TURNO_OCUPADO'; end if;
+  perform set_config('citora.cambio_persona', 'si', true);
+  begin
+    update appointments set staff_id = p_staff, starts_at = v_start, ends_at = v_end, lane = v_lane where id = a.id;
+  exception when exclusion_violation then
+    raise exception 'TURNO_OCUPADO';
+  end;
+  perform set_config('citora.cambio_persona', '', true);
+end;
+$$;
+
 -- Negocio del dueño con sesión, comprobando que su plan incluye el módulo
 create or replace function public._owner_business(p_module text)
 returns businesses language plpgsql stable security definer set search_path = public as $$
@@ -6211,6 +6301,8 @@ grant execute on function public.appointments_block_end() to authenticated;
 grant execute on function public._businesses_overrun_changed() to authenticated;
 grant execute on function public.owner_free_slots(date, int, uuid[]) to authenticated;
 grant execute on function public.owner_absences(uuid) to authenticated;
+grant execute on function public.owner_move_options(uuid, date, text) to authenticated;
+grant execute on function public.owner_move_appointment(uuid, uuid, date, text) to authenticated;
 grant execute on function public.owner_add_absence(uuid, date, date, text, text, text) to authenticated;
 grant execute on function public.owner_remove_absence(uuid) to authenticated;
 grant execute on function public.staff_portal_absences(text) to anon, authenticated;
@@ -6237,6 +6329,8 @@ revoke execute on function public._staff_can_do(uuid, uuid[]) from anon, authent
 revoke execute on function public._team_slot_valid(uuid, date, time, uuid[]) from anon, authenticated;
 revoke execute on function public.owner_free_slots(date, int, uuid[]) from anon;
 revoke execute on function public.owner_absences(uuid) from anon;
+revoke execute on function public.owner_move_options(uuid, date, text) from anon;
+revoke execute on function public.owner_move_appointment(uuid, uuid, date, text) from anon;
 revoke execute on function public.owner_add_absence(uuid, date, date, text, text, text) from anon;
 revoke execute on function public.owner_remove_absence(uuid) from anon;
 revoke execute on function public._staff_away(uuid, uuid, timestamptz, timestamptz) from anon, authenticated;
@@ -6328,6 +6422,17 @@ revoke execute on function public.staff_schedule_days_normalize() from anon;
 -- Las tablas: sin acceso directo para visitantes anónimos
 revoke all on all tables in schema public from anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+-- Las de Telegram (telegram.sql, telegram-espera.sql) son privadas: el permiso general de arriba no es para ellas
+do $$
+declare
+  x text;
+begin
+  foreach x in array array['telegram_settings', 'telegram_links', 'waitlist_telegram'] loop
+    if to_regclass('public.' || x) is not null then
+      execute format('revoke all on public.%I from anon, authenticated', x);
+    end if;
+  end loop;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- 9. FOTOS (logos) · solo existe en Supabase

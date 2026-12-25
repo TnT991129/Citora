@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Appearance } from './appearance'
+import { isChristmas, type Appearance } from './appearance'
 import { applyTheme, isThemeOn, THEMES, themesFor } from './themes'
 
 const mine: Appearance = {
@@ -31,6 +31,14 @@ describe('tienda de temas', () => {
     for (const c of THEMES.flatMap((x) => [x.color, x.color2]).filter((x): x is string => Boolean(x))) {
       expect(1.05 / (lum(c) + 0.05), c).toBeGreaterThanOrEqual(4.5)
     }
+  })
+  it('los adornos de Navidad salen en sus fechas y se van al poner otro tema', () => {
+    expect([[10, 14], [10, 15], [11, 25], [0, 7], [0, 8], [6, 1]].map(([m, d]) => isChristmas(new Date(2026, m, d)))).toEqual([false, true, true, true, false, false])
+    const on = applyTheme(THEMES.find((x) => x.id === 'navidad')!, {}, null).appearance
+    expect(on.decor).toBe('navidad')
+    expect(on.cover_style).toBe('color')
+    expect(applyTheme(THEMES.find((x) => x.id === 'navidad')!, {}, 'foto.jpg').appearance.cover_style).toBe('image')
+    expect(applyTheme(THEMES[0], on, null).appearance.decor).toBeUndefined()
   })
   it('los de su tipo de negocio, primero', () => {
     expect(themesFor('spa')[0].id).toBe('spa')

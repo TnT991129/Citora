@@ -4,7 +4,7 @@ import type { Appearance, ButtonShape, FontKey } from './appearance'
 import { t } from './i18n'
 
 /** Lo que cambia un tema; todo lo demás de la apariencia se queda como estaba */
-const LOOK_KEYS = ['font', 'buttons', 'cover_style', 'color2', 'gradient_angle', 'gradient_buttons', 'page_bg'] as const
+const LOOK_KEYS = ['font', 'buttons', 'cover_style', 'color2', 'gradient_angle', 'gradient_buttons', 'page_bg', 'decor'] as const
 
 export interface Theme {
   id: string
@@ -14,9 +14,13 @@ export interface Theme {
   color2?: string
   angle?: 45 | 90 | 135 | 180
   gradientButtons?: boolean
+  /** El degradado es solo para los botones: sin foto, la portada va de un color */
+  plainCover?: boolean
   font: FontKey
   buttons: ButtonShape
   page: 'gray' | 'white' | 'tinted'
+  /** Adornos de temporada */
+  decor?: Appearance['decor']
   /** Tipos de negocio a los que les va (ver templates.ts): salen primero */
   types: string[]
 }
@@ -32,6 +36,7 @@ export const THEMES: Theme[] = [
   { id: 'tinta', name: t('Tinta'), desc: t('Blanco y negro, sin adornos'), color: '#18181b', font: 'montserrat', buttons: 'square', page: 'white', types: ['tatuajes', 'barberia'] },
   { id: 'clinica', name: t('Clínica'), desc: t('Azul limpio y claro'), color: '#0369a1', font: 'inter', buttons: 'rounded', page: 'gray', types: ['consulta'] },
   { id: 'atardecer', name: t('Atardecer'), desc: t('Naranja y rosa, alegre'), color: '#c2410c', color2: '#db2777', angle: 135, gradientButtons: true, font: 'poppins', buttons: 'rounded', page: 'gray', types: ['otro', 'peluqueria'] },
+  { id: 'navidad', name: t('Navidad'), desc: t('Papá Noel, bolas, nieve y luces'), color: '#b3142f', color2: '#14532d', angle: 90, gradientButtons: true, plainCover: true, font: 'playfair', buttons: 'pill', page: 'white', decor: 'navidad', types: [] },
 ]
 
 /** Los del tipo de negocio primero */
@@ -48,7 +53,8 @@ export function applyTheme(theme: Theme, current: Appearance, coverUrl: string |
   appearance.font = theme.font
   appearance.buttons = theme.buttons
   appearance.page_bg = theme.page
-  appearance.cover_style = photo ? 'image' : theme.color2 ? 'gradient' : 'color'
+  appearance.cover_style = photo ? 'image' : theme.color2 && !theme.plainCover ? 'gradient' : 'color'
+  if (theme.decor) appearance.decor = theme.decor
   if (theme.color2) {
     appearance.color2 = theme.color2
     appearance.gradient_angle = theme.angle || 135
@@ -64,5 +70,6 @@ export function isThemeOn(theme: Theme, current: Appearance, color: string): boo
     && (current.font || 'inter') === theme.font
     && (current.buttons || 'rounded') === theme.buttons
     && (current.page_bg || 'gray') === theme.page
+    && current.decor === theme.decor
     && (!theme.color2 || ((current.gradient_angle || 135) === (theme.angle || 135) && Boolean(current.gradient_buttons) === Boolean(theme.gradientButtons)))
 }

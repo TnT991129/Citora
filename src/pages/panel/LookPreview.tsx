@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Holly } from '../../components/ChristmasDecor'
 import { BUTTON_SHAPES, FONTS, gradientCss, pageBackground, shows, type Appearance } from '../../lib/appearance'
 import { inkRgb } from '../../lib/brand'
 import { cupRate, price } from '../../lib/format'
@@ -24,13 +25,15 @@ export function lookStyle(look: Appearance, color: string): CSSProperties {
 
 /** Cómo queda la web del negocio con una apariencia (Apariencia y Tienda de temas) */
 export function LookPreview({ business, look, color }: { business: Business; look: Appearance; color: string }) {
+  const christmas = look.decor === 'navidad'
   return (
-    <div className="lpx-keep overflow-hidden rounded-3xl shadow-lg ring-1 ring-slate-200" style={lookStyle(look, color)}>
+    <div className="lpx-keep overflow-hidden rounded-3xl shadow-lg ring-1 ring-slate-200" style={{ ...lookStyle(look, color), ...(christmas ? { background: '#faf7f4' } : {}) }}>
       <BusinessHero preview business={{ ...business, appearance: look }} />
       <div className="space-y-3 p-3">
-        <Announcement text={look.announcement} />
-        <div className="rounded-xl bg-white p-3 text-sm shadow-sm ring-1 ring-slate-200">
-          <p className="font-bold">{t('Servicios')}</p>
+        <Announcement text={look.announcement} christmas={christmas} />
+        <div className="relative rounded-xl bg-white p-3 text-sm shadow-sm ring-1 ring-slate-200">
+          {christmas && <Holly side="right" />}
+          <p className="font-bold">{t('Servicios')}{christmas && <span aria-hidden className="ml-1.5 text-xs text-[#d9a62e]">★</span>}</p>
           <div className="mt-1 flex justify-between">
             <span>
               {t('Servicio de ejemplo')}
