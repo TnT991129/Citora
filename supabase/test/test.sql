@@ -2662,7 +2662,7 @@ do $$ declare d date := g_lunes() + 2; v uuid; v2 uuid; r jsonb; x jsonb; begin
   perform expect_error(format('select owner_move_appointment(%L, %L, %L, %L)', v, g('gema'), d, '10:00'), 'TURNO_OCUPADO');
   perform owner_move_appointment(v, g('gema'), d, '11:00');
   assert (select staff_id = g('gema') and total = 77 and ends_at - starts_at = interval '30 min'
-                 and to_char(starts_at at time zone 'America/Havana', 'HH24:MI') = '11:00' from appointments where id = v), 'pasada, con el mismo precio';
+                 and to_char(starts_at at time zone (select timezone from businesses where id = business_id), 'HH24:MI') = '11:00' from appointments where id = v), 'pasada, con el mismo precio';
   -- Al dueño, y solo la persona
   perform owner_move_appointment(v, null, d, '11:00');
   assert (select staff_id is null from appointments where id = v);
