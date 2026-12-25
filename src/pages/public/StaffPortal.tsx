@@ -4,6 +4,7 @@
 // del equipo solo los ve: los cambia el dueño. Todo pasa por staff_portal_* (schema.sql).
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { Absences } from '../../components/Absences'
 import { TimeChips } from '../../components/TimeChips'
 import { Alert, BusinessAvatar, Button, CitoraLogo, Field, Modal, PageLoader, Toggle, flash } from '../../components/ui'
 import { setBrandColor } from '../../lib/brand'
@@ -271,6 +272,12 @@ export default function StaffPortal() {
               </div>
             ))}
             {error && <Alert>{error}</Alert>}
+          </div>
+
+          <h2 className="mb-2 mt-6 px-1 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">{t('Tus ausencias')}</h2>
+          <div className="card space-y-3">
+            <p className="text-sm text-slate-600">{t('Vacaciones, un día libre o salir antes. En ese tiempo nadie puede reservar contigo, y {name} recibe un aviso.', { name: b.name })}</p>
+            <Absences of={{ token }} tz={b.timezone} />
           </div>
         </section>
         )}

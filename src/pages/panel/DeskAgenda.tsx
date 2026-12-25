@@ -23,6 +23,8 @@ import { usePanel } from './context'
 import { LoyaltyBox } from './LoyaltyBox'
 import { PublishFreeSlots, useDaySlots } from './DayTimeline'
 import { FirstSteps, useFirstStepsVisible } from './FirstSteps'
+import { useAbsences } from './useAbsences'
+import { awayRange, type Absence } from '../../lib/absences'
 import { NewAppointment, OWNER } from './NewAppointment'
 import { Icon } from './Panel'
 import { BirthdayCard } from './Birthdays'
@@ -56,6 +58,7 @@ export default function DeskAgenda() {
   const [refresh, setRefresh] = useState(0)
   const [demoList, setDemoList] = useState<Appointment[]>([])
   const realSlots = useDaySlots(day, refresh)
+  const absences = useAbsences(day, refresh)
   const stepsVisible = useFirstStepsVisible()
 
   // Tutorial: el día de ejemplo de siempre (no se guarda nada)
@@ -168,12 +171,14 @@ export default function DeskAgenda() {
             <div className="card h-[480px] animate-pulse" />
           ) : (
             <Grid
+              day={day}
               isToday={day === today}
               list={dayList}
               slots={slots}
               team={team}
               who={who}
               closedSlots={closedSlots}
+              absences={absences}
               closedDay={closedDay}
               selected={selected}
               onOpen={open}
@@ -274,13 +279,15 @@ function Toolbar({ day, today, onDay, team, who, onWho, onNew, onPublish, weekLi
 // ---------------------------------------------------------------------------------------------------
 // La cuadrícula: horas a la izquierda y una columna por profesional
 
-function Grid({ isToday, list, slots, team, who, closedSlots, closedDay, selected, onOpen, onPick }: {
+function Grid({ isToday, list, slots, team, who, closedSlots, absences, day, closedDay, selected, onOpen, onPick }: {
   isToday: boolean
   list: Appointment[]
   slots: { slot: string; available: boolean }[]
   team: Staff[]
   who: string
   closedSlots: ClosedSlot[]
+  absences: Absence[]
+  day: string
   closedDay: string | null | false
   selected: string | null
   onOpen: (a: Appointment) => void
@@ -327,6 +334,8 @@ function Grid({ isToday, list, slots, team, who, closedSlots, closedDay, selecte
   const showNow = isToday && nowMin >= bounds.start && nowMin <= bounds.end
   const freeSet = new Set(slots.filter((s) => s.available).map((s) => toMin(s.slot)))
   const top = (m: number) => (m - bounds.start) * PX
+
+  const away = (c: Col) => (team.length ? absences.filter((x) => x.staff_id === c.id) : [])
 
   const pick = (e: MouseEvent<HTMLDivElement>, col: Col) => {
     if ((e.target as HTMLElement).closest('[data-appt]')) return
@@ -392,6 +401,18 @@ function Grid({ isToday, list, slots, team, who, closedSlots, closedDay, selecte
                   return (
                     <div key={s.id} data-appt className="pn-rest absolute inset-x-1 flex items-start rounded-md px-2 py-1 text-[11px] font-semibold text-slate-500" style={{ top: top(a) + 4, height: (b - a) * PX - 2 }}>
                       {s.reason || tx('Descanso')}
+                    </div>
+                  )
+                })}
+                {/* Ausencias de esta persona: se puede tocar encima, el dueño decide */}
+                {away(c).map((x) => {
+                  const r = awayRange(x, day)
+                  const a = Math.max(r?.start ?? 0, bounds.start)
+                  const b = Math.min(r?.end ?? 0, bounds.end)
+                  if (b <= a) return null
+                  return (
+                    <div key={x.id} className="pn-rest pointer-events-none absolute inset-x-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-500" style={{ top: top(a) + 4, height: (b - a) * PX - 2 }}>
+                      {tx('No está')}{x.reason && ` · ${x.reason}`}
                     </div>
                   )
                 })}

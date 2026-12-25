@@ -11,6 +11,7 @@ import { staffUrl } from '../../lib/url'
 import { shareLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { Locked, useModule } from './Locked'
+import { Absences } from '../../components/Absences'
 import { DistributeServices } from './TeamServices'
 import { businessType } from '../../lib/templates'
 import { t as tx, tn } from '../../lib/i18n'
@@ -230,7 +231,7 @@ function StaffRow({ s, first, last, onMove, onRename, onToggle, onRemove, onDeta
         <Toggle checked={s.active} onChange={(v) => (v ? onToggle(true) : !busy && ask('desactivar'))} label={tx('Activo')} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button size="sm" variant="secondary" onClick={onDetail}>{tx('Horario, servicios y su enlace')}</Button>
+        <Button size="sm" variant="secondary" onClick={onDetail}>{tx('Horario, ausencias, servicios y enlace')}</Button>
         {!asking && (
           <button onClick={() => ask('quitar')} disabled={busy} className="rounded-lg px-2 py-1 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">{tx('Quitar')}</button>
         )}
@@ -272,7 +273,7 @@ function ArrowBtn({ label, d, disabled, onClick }: { label: string; d: string; d
 
 function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staff: Staff; justAdded?: boolean; onClose: () => void; onPhotoChanged: () => Promise<void> | void }) {
   const { business, services, reloadStaff, reloadServices } = usePanel()
-  const [tab, setTab] = useState<'horario' | 'servicios' | 'enlace'>(justAdded ? 'enlace' : 'horario')
+  const [tab, setTab] = useState<'horario' | 'ausencias' | 'servicios' | 'enlace'>(justAdded ? 'enlace' : 'horario')
   // true = solo hace sus propios servicios (los crea con su enlace); false = hace todos si no se marca ninguno
   const [own, setOwn] = useState(Boolean(staff.own_services))
   const [custom, setCustom] = useState<boolean | null>(null)
@@ -392,13 +393,13 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
         <CommissionField staff={staff} onSaved={reloadStaff} />
 
         <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-          {(['horario', 'servicios', 'enlace'] as const).map((t) => (
+          {(['horario', 'ausencias', 'servicios', 'enlace'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold ${tab === t ? 'bg-white shadow-sm' : 'text-slate-600'}`}
+              className={`flex-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[13px] font-semibold sm:px-3 sm:text-sm ${tab === t ? 'bg-white shadow-sm' : 'text-slate-600'}`}
             >
-              {t === 'horario' ? tx('Horario') : t === 'servicios' ? tx('Servicios') : tx('Su enlace')}
+              {t === 'horario' ? tx('Horario') : t === 'ausencias' ? tx('Ausencias') : t === 'servicios' ? tx('Servicios') : tx('Su enlace')}
             </button>
           ))}
         </div>
@@ -436,6 +437,13 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
                 <Button block onClick={saveSchedule} loading={busy}>{tx('Guardar horario')}</Button>
               </>
             )}
+          </div>
+        )}
+
+        {tab === 'ausencias' && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">{tx('Vacaciones, un día libre o salir antes. En ese tiempo nadie puede reservar con esta persona; el resto del equipo sigue igual.')}</p>
+            <Absences of={{ staffId: staff.id }} tz={business.timezone} />
           </div>
         )}
 
@@ -503,6 +511,7 @@ function StaffDetailsModal({ staff, justAdded, onClose, onPhotoChanged }: { staf
  */
 function OwnerCard() {
   const { business, reloadBusiness } = usePanel()
+  const [away, setAway] = useState(false)
   const [name, setName] = useState(business.owner_name || '')
   const [specialty, setSpecialty] = useState(business.owner_specialty || '')
   const [error, setError] = useState<string | null>(null)
@@ -540,6 +549,15 @@ function OwnerCard() {
         </p>
       )}
       {error && <Alert>{error}</Alert>}
+      <Button size="sm" variant="secondary" onClick={() => setAway(true)}>{tx('Mis ausencias')}</Button>
+      {away && (
+        <Modal open onClose={() => setAway(false)} title={tx('Mis ausencias')}>
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">{tx('Cuando tú no estás, pero tu equipo sí. Para cerrar el negocio entero, usa Días cerrados en Horario.')}</p>
+            <Absences of={{ staffId: null }} tz={business.timezone} />
+          </div>
+        </Modal>
+      )}
     </section>
   )
 }

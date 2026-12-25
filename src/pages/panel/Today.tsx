@@ -22,6 +22,8 @@ import { serverNow } from '../../lib/clockSkew'
 import { t as tx, tn } from '../../lib/i18n'
 import { charged } from '../../lib/payment'
 import { Ficha, YourDay } from './DeskAgenda'
+import { useAbsences } from './useAbsences'
+import { awayHours } from '../../lib/absences'
 import { IS_INT } from '../../lib/market'
 
 export default function Today() {
@@ -44,6 +46,7 @@ export default function Today() {
   const [confirming, setConfirming] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
   const realSlots = useDaySlots(day, refresh)
+  const absences = useAbsences(day, refresh)
   const stepsVisible = useFirstStepsVisible()
 
   // Tutorial: un día de ejemplo que nunca se guarda
@@ -246,6 +249,12 @@ export default function Today() {
               </button>
             ))}
           </div>
+        )}
+        {absences.length > 0 && (
+          <p className="mb-2.5 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <b>{tx('Ausencias')}:</b>{' '}
+            {absences.map((a) => `${a.staff_id ? staff.find((s) => s.id === a.staff_id)?.name || '' : business.owner_name?.trim() || tx('Yo')} (${awayHours(a)})`).join(', ')}
+          </p>
         )}
         <div data-tour="dia">
           <DayTimeline

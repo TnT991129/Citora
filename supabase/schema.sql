@@ -864,6 +864,26 @@ create table if not exists public.staff_service_prices (
   primary key (staff_id, service_id, option_id)
 );
 
+-- Ausencias de una persona del equipo (vacaciones, "hoy sale a las 3"). staff_id null = el dueño, que
+-- también atiende. Sin horas: días enteros. Con start_time: esas horas de cada día; end_time null =
+-- hasta el final del día. Solo quitan turnos nuevos: las citas ya hechas no se tocan.
+create table if not exists public.staff_absences (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  staff_id uuid references public.staff(id) on delete cascade,
+  first_day date not null,
+  last_day date not null,
+  start_time time,
+  end_time time,
+  reason text check (char_length(reason) <= 120),
+  -- La puso la propia persona con su enlace
+  by_staff boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (last_day >= first_day),
+  check (end_time is null or (start_time is not null and end_time > start_time))
+);
+create index if not exists staff_absences_business_idx on public.staff_absences (business_id, last_day);
+
 -- Citas fijas: la misma cita cada semana o cada 15 días. _extend_series va creando las citas de verdad
 -- con antelación; created_until es la última fecha ya creada (o saltada): cada una se intenta una sola
 -- vez, así que si el dueño cancela o borra una, no vuelve a salir.
@@ -1888,6 +1908,12 @@ drop policy if exists closed_owner_all on public.closed_days;
 create policy closed_owner_all on public.closed_days for all to authenticated
   using (business_id = my_business_id()) with check (business_id = my_business_id());
 
+-- staff_absences: el dueño solo las lee; se cambian con owner_add_absence y owner_remove_absence
+alter table public.staff_absences enable row level security;
+drop policy if exists staff_absences_owner_select on public.staff_absences;
+create policy staff_absences_owner_select on public.staff_absences for select to authenticated
+  using (business_id = my_business_id());
+
 alter table public.closed_slots enable row level security;
 drop policy if exists closed_slots_owner_all on public.closed_slots;
 create policy closed_slots_owner_all on public.closed_slots for all to authenticated
@@ -2745,6 +2771,19 @@ returns uuid[] language sql stable security definer set search_path = public as 
 $$;
 
 -- ¿Son todos servicios del dueño? (ninguno lo hace explícitamente alguien activo del equipo)
+-- ¿Está fuera esa persona (null = el dueño) en algún momento entre esas dos horas?
+create or replace function public._staff_away(p_business uuid, p_staff uuid, p_start timestamptz, p_end timestamptz)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from staff_absences x
+      join businesses b on b.id = x.business_id,
+      lateral (select p_start at time zone b.timezone as s, p_end at time zone b.timezone as e) l
+     where x.business_id = p_business and x.staff_id is not distinct from p_staff
+       and l.s::date between x.first_day and x.last_day
+       and l.e > l.s::date + coalesce(x.start_time, '00:00')
+       and (x.end_time is null or l.s < l.s::date + x.end_time));
+$$;
+
 create or replace function public._owner_does(p_service_ids uuid[])
 returns boolean language sql stable security definer set search_path = public as $$
   select p_service_ids is not null and not exists (
@@ -2790,6 +2829,7 @@ begin
     where st.business_id = p_business and st.active and (p_staff is null or st.id = p_staff)
       and _staff_can_do(st.id, p_service_ids)
       and _staff_slot_valid(p_business, st.id, (p_start at time zone v_tz)::date, (p_start at time zone v_tz)::time)
+      and not _staff_away(p_business, st.id, p_start, p_end)
     order by (select count(*) from appointments a
               where a.staff_id = st.id and a.status <> 'cancelada'
                 and a.starts_at >= date_trunc('day', p_start) and a.starts_at < date_trunc('day', p_start) + interval '1 day'),
@@ -2807,7 +2847,8 @@ begin
   if p_staff is null and p_service_ids is not null and _owner_does(_required_services(p_service_ids))
      and not exists (select 1 from staff st where st.business_id = p_business and st.active
                      and _staff_can_do(st.id, p_service_ids))
-     and _staff_slot_valid(p_business, null, (p_start at time zone v_tz)::date, (p_start at time zone v_tz)::time) then
+     and _staff_slot_valid(p_business, null, (p_start at time zone v_tz)::date, (p_start at time zone v_tz)::time)
+     and not _staff_away(p_business, null, p_start, p_end) then
     ok := _lane_free(p_business, null, p_start, p_end, p_exclude, v_cleanup);
     staff_id := null;
     return next;
@@ -3962,6 +4003,140 @@ end;
 $$;
 
 -- Su horario: [{weekday, is_open, slots: ["09:00", ...]}]. Vacío = usa el horario del negocio.
+-- Las ausencias de una persona (null = el dueño) que no han pasado, cada una con las citas que
+-- siguen dentro: al ponerla no se cancelan, hay que cambiarlas o avisar a esos clientes.
+create or replace function public._absences_json(b businesses, p_staff uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', x.id, 'first_day', x.first_day, 'last_day', x.last_day,
+           'start_time', to_char(x.start_time, 'HH24:MI'), 'end_time', to_char(x.end_time, 'HH24:MI'),
+           'reason', x.reason, 'by_staff', x.by_staff,
+           'appointments', coalesce((
+             select jsonb_agg(jsonb_build_object('id', a.id, 'customer_name', a.customer_name, 'starts_at', a.starts_at) order by a.starts_at)
+               from appointments a, lateral (select a.starts_at at time zone b.timezone as s, a.ends_at at time zone b.timezone as e) l
+              where a.business_id = b.id and a.staff_id is not distinct from p_staff
+                and a.status in ('pendiente', 'confirmada') and a.ends_at > now()
+                and l.s::date between x.first_day and x.last_day
+                and l.e > l.s::date + coalesce(x.start_time, '00:00')
+                and (x.end_time is null or l.s < l.s::date + x.end_time)), '[]'::jsonb))
+         order by x.first_day, x.start_time nulls first), '[]'::jsonb)
+    from staff_absences x
+   where x.business_id = b.id and x.staff_id is not distinct from p_staff
+     and x.last_day >= (now() at time zone b.timezone)::date;
+$$;
+
+create or replace function public._add_absence(b businesses, p_staff uuid, p_first date, p_last date, p_start text, p_end text,
+                                               p_reason text, p_by_staff boolean)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone b.timezone)::date;
+  v_start time;
+  v_end time;
+begin
+  begin
+    v_start := nullif(p_start, '')::time;
+    v_end := nullif(p_end, '')::time;
+  exception when others then
+    raise exception 'AUSENCIA_INVALIDA';
+  end;
+  if p_first is null or p_last is null or p_last < p_first or p_last < v_today or p_last - p_first > 366
+     or p_last > v_today + 730 or (v_start is null and v_end is not null) or v_end <= v_start then
+    raise exception 'AUSENCIA_INVALIDA';
+  end if;
+  if (select count(*) from staff_absences where business_id = b.id and staff_id is not distinct from p_staff and last_day >= v_today) >= 60 then
+    raise exception 'DEMASIADAS_AUSENCIAS';
+  end if;
+  insert into staff_absences (business_id, staff_id, first_day, last_day, start_time, end_time, reason, by_staff)
+  values (b.id, p_staff, p_first, p_last, v_start, v_end, nullif(left(btrim(coalesce(p_reason, '')), 120), ''), p_by_staff);
+end;
+$$;
+
+-- El dueño: las suyas (p_staff null) o las de alguien de su equipo. Todas devuelven la lista al día.
+create or replace function public.owner_absences(p_staff uuid default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('empleados');
+begin
+  if p_staff is not null and not exists (select 1 from staff where id = p_staff and business_id = b.id) then
+    raise exception 'PROFESIONAL_INVALIDO';
+  end if;
+  return _absences_json(b, p_staff);
+end;
+$$;
+
+create or replace function public.owner_add_absence(p_staff uuid, p_first date, p_last date, p_start text default null,
+                                                     p_end text default null, p_reason text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('empleados');
+begin
+  if p_staff is not null and not exists (select 1 from staff where id = p_staff and business_id = b.id) then
+    raise exception 'PROFESIONAL_INVALIDO';
+  end if;
+  perform _add_absence(b, p_staff, p_first, p_last, p_start, p_end, p_reason, false);
+  return _absences_json(b, p_staff);
+end;
+$$;
+
+create or replace function public.owner_remove_absence(p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  b businesses := _owner_business('empleados');
+  v_staff uuid;
+begin
+  delete from staff_absences where id = p_id and business_id = b.id returning staff_id into v_staff;
+  if not found then raise exception 'AUSENCIA_NO_EXISTE'; end if;
+  return _absences_json(b, v_staff);
+end;
+$$;
+
+-- La propia persona con su enlace. Se avisa al dueño; solo puede quitar las que puso ella.
+create or replace function public.staff_portal_absences(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  st staff := _staff_by_token(p_token);
+  b businesses;
+begin
+  select * into b from businesses where id = st.business_id;
+  return _absences_json(b, st.id);
+end;
+$$;
+
+create or replace function public.staff_portal_add_absence(p_token text, p_first date, p_last date, p_start text default null,
+                                                            p_end text default null, p_reason text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  st staff := _staff_by_token(p_token);
+  b businesses;
+begin
+  select * into b from businesses where id = st.business_id;
+  perform _add_absence(b, st.id, p_first, p_last, p_start, p_end, p_reason, true);
+  perform _notify_push(b.id, 'owner', null, st.name || _l(b.lang, ' no estará', ' will be away'),
+    to_char(p_first, _l(b.lang, 'DD/MM', 'MM/DD'))
+      || case when p_last > p_first then ' - ' || to_char(p_last, _l(b.lang, 'DD/MM', 'MM/DD')) else '' end
+      || case when nullif(p_start, '') is not null then ' · ' || p_start || coalesce(' - ' || nullif(p_end, ''), '+') else '' end
+      || coalesce(' · ' || nullif(btrim(left(p_reason, 120)), ''), ''));
+  return _absences_json(b, st.id);
+end;
+$$;
+
+create or replace function public.staff_portal_remove_absence(p_token text, p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  st staff := _staff_by_token(p_token);
+  b businesses;
+  x staff_absences;
+begin
+  select * into b from businesses where id = st.business_id;
+  delete from staff_absences where id = p_id and staff_id = st.id and by_staff returning * into x;
+  if not found then raise exception 'AUSENCIA_NO_EXISTE'; end if;
+  perform _notify_push(b.id, 'owner', null, st.name || _l(b.lang, ' quitó una ausencia', ' removed time off'),
+    to_char(x.first_day, _l(b.lang, 'DD/MM', 'MM/DD'))
+      || case when x.last_day > x.first_day then ' - ' || to_char(x.last_day, _l(b.lang, 'DD/MM', 'MM/DD')) else '' end);
+  return _absences_json(b, st.id);
+end;
+$$;
+
 create or replace function public.staff_portal_save_schedule(p_token text, p_days jsonb)
 returns void language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -4281,6 +4456,7 @@ begin
      where d.business_id = b.id and d.weekday = extract(dow from p_date)::int and d.is_open
        and not exists (select 1 from closed_days c where c.business_id = b.id and c.day = p_date)
        and x.at >= now() and not _slot_blocked(b.id, p_date, s, coalesce(p_duration, 60))
+       and not _staff_away(b.id, null, x.at, x.at + make_interval(mins => greatest(coalesce(p_duration, 60), 5)))
        and _lane_free(b.id, null, x.at, x.at + make_interval(mins => greatest(coalesce(p_duration, 60), 5)), null, _cleanup_for(p_service_ids))
      order by s;
 end;
@@ -4334,6 +4510,11 @@ begin
         v_reason := null;
         if exists (select 1 from closed_days c where c.business_id = b.id and c.day = d) then
           v_reason := 'cerrado';
+        elsif plan_has(business_effective_plan(b.plan, b.trial_ends_at, b.paid_until), 'empleados')
+              and exists (select 1 from staff where business_id = b.id and active)
+              and _staff_away(b.id, s.staff_id, (d + s.local_time) at time zone b.timezone,
+                              (d + s.local_time) at time zone b.timezone + interval '5 minutes') then
+          v_reason := 'ausente';
         else
           begin
             v_id := _manual_appointment(b, s.service_ids, d, to_char(s.local_time, 'HH24:MI'), s.customer_name,
@@ -6029,6 +6210,12 @@ grant execute on function public.services_guard() to authenticated;
 grant execute on function public.appointments_block_end() to authenticated;
 grant execute on function public._businesses_overrun_changed() to authenticated;
 grant execute on function public.owner_free_slots(date, int, uuid[]) to authenticated;
+grant execute on function public.owner_absences(uuid) to authenticated;
+grant execute on function public.owner_add_absence(uuid, date, date, text, text, text) to authenticated;
+grant execute on function public.owner_remove_absence(uuid) to authenticated;
+grant execute on function public.staff_portal_absences(text) to anon, authenticated;
+grant execute on function public.staff_portal_add_absence(text, date, date, text, text, text) to anon, authenticated;
+grant execute on function public.staff_portal_remove_absence(text, uuid) to anon, authenticated;
 grant execute on function public._staff_archive() to authenticated;
 grant execute on function public._staff_commission_log() to authenticated;
 grant execute on function public.owner_loyalty() to authenticated;
@@ -6049,6 +6236,12 @@ revoke execute on function public._staff_slot_valid(uuid, uuid, date, time) from
 revoke execute on function public._staff_can_do(uuid, uuid[]) from anon, authenticated;
 revoke execute on function public._team_slot_valid(uuid, date, time, uuid[]) from anon, authenticated;
 revoke execute on function public.owner_free_slots(date, int, uuid[]) from anon;
+revoke execute on function public.owner_absences(uuid) from anon;
+revoke execute on function public.owner_add_absence(uuid, date, date, text, text, text) from anon;
+revoke execute on function public.owner_remove_absence(uuid) from anon;
+revoke execute on function public._staff_away(uuid, uuid, timestamptz, timestamptz) from anon, authenticated;
+revoke execute on function public._absences_json(businesses, uuid) from anon, authenticated;
+revoke execute on function public._add_absence(businesses, uuid, date, date, text, text, text, boolean) from anon, authenticated;
 revoke execute on function public._staff_archive() from anon;
 revoke execute on function public._staff_commission_log() from anon;
 revoke execute on function public._slot_blocked(uuid, date, time, int) from anon, authenticated;

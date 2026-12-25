@@ -2591,6 +2591,57 @@ do $$ begin
   perform owner_create_appointment(array[g('barba')], g_lunes(), '10:00', 'Rita', '55551001');
   assert (select array_agg(slot) from owner_free_slots(g_lunes(), 30)) = '{11:00}', 'ya tiene la de las 10';
 end $$;
+-- Ausencias. Martes sin citas: Hilda usa el horario del negocio (10 y 11), Gema no trabaja los martes
+do $$ declare d date := g_lunes() + 1; c uuid[] := array[g('corte')]; r jsonb; v uuid; begin
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 30, g('hilda'), null, c) where available) = '{10:00,11:00}';
+  perform create_booking('salon-grande', c, d, '11:00', 'Olga', '55551003', null, null, g('hilda'));
+  -- Unas horas: "sale a las 11". La cita que ya tenía sigue ahí y se enseña
+  r := owner_add_absence(g('hilda'), d, d, '11:00', null, 'Médico');
+  assert jsonb_array_length(r) = 1 and r->0->'appointments'->0->>'customer_name' = 'Olga' and r->0->>'end_time' is null, r::text;
+  assert (select count(*) from appointments where customer_name = 'Olga' and status <> 'cancelada') = 1;
+  update appointments set status = 'cancelada' where customer_name = 'Olga';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 30, g('hilda'), null, c) where available) = '{10:00}', 'solo antes de irse';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 30, null, null, c) where available) = '{10:00}', 'con cualquiera tampoco';
+  assert (select array_agg(slot) from get_available_slots('salon-grande', d, 90, g('hilda'), null, c) where available) is null, 'una cita larga no cabe antes';
+  assert (select count(*) from get_available_slots('salon-grande', d, 30, null, null, array[g('barba')]) where available) = 2, 'el dueño sigue';
+  perform expect_error(format('select create_booking(%L, array[%L::uuid], %L, %L, %L, %L, null, null, %L)', 'salon-grande', g('corte'), d, '11:00', 'Eva', '55551000', g('hilda')), 'TURNO_OCUPADO');
+  -- A mano sí se puede (lo decide el dueño)
+  perform owner_create_appointment(c, d, '11:00', 'Eva', '55551000', null, g('hilda'));
+  r := owner_remove_absence((r->0->>'id')::uuid);
+  assert r = '[]'::jsonb;
+  -- Días enteros
+  perform owner_add_absence(g('hilda'), d, d + 7);
+  assert (select count(*) from get_available_days('salon-grande', d, d + 7, 30, g('hilda'), c)) = 0, 'de vacaciones';
+  assert (select count(*) from get_available_days('salon-grande', d + 8, d + 8, 30, g('hilda'), c)) = 1, 'ya volvió';
+  -- El dueño
+  perform owner_add_absence(null, d, d);
+  assert (select count(*) from get_available_slots('salon-grande', d, 30, null, null, array[g('barba')]) where available) = 0, 'el dueño no está';
+  assert (select count(*) from owner_free_slots(d, 30)) = 0;
+  assert jsonb_array_length(owner_absences()) = 1 and jsonb_array_length(owner_absences(g('hilda'))) = 1;
+  -- Una cita fija se salta los días que no está
+  r := owner_create_series(7, c, d - 7, '10:00', 'Fija', '55551004', null, g('hilda'));
+  assert (select count(*) from jsonb_array_elements(r->'skipped') x where x->>'reason' = 'ausente') = 2, r::text;
+  update appointments set status = 'cancelada' where customer_name = 'Fija';
+  perform owner_stop_series((select id from appointment_series where customer_name = 'Fija'), now());
+  perform expect_error(format('select owner_add_absence(null, %L, %L)', d, d - 1), 'AUSENCIA_INVALIDA');
+  perform expect_error(format('select owner_add_absence(null, %L, %L, %L, %L)', d, d, '12:00', '11:00'), 'AUSENCIA_INVALIDA');
+  perform expect_error(format('select owner_add_absence(%L, %L, %L)', gen_random_uuid(), d, d), 'PROFESIONAL_INVALIDO');
+  perform expect_error(format('insert into staff_absences (business_id, first_day, last_day) values (%L, %L, %L)', g('biz'), d, d), 'row-level security');
+end $$;
+-- La propia persona con su enlace: solo quita las suyas
+reset role;
+update staff set edit_token = repeat('h', 40) where id = g('hilda');
+set role anon;
+do $$ declare d date := g_lunes() + 30; r jsonb; begin
+  r := staff_portal_absences(repeat('h', 40));
+  assert jsonb_array_length(r) = 1 and r->0->>'by_staff' = 'false';
+  perform expect_error(format('select staff_portal_remove_absence(%L, %L)', repeat('h', 40), r->0->>'id'), 'AUSENCIA_NO_EXISTE');
+  r := staff_portal_add_absence(repeat('h', 40), d, d, '15:00', '17:00', 'Dentista');
+  assert jsonb_array_length(r) = 2 and r->1->>'start_time' = '15:00';
+  assert jsonb_array_length(staff_portal_remove_absence(repeat('h', 40), (r->1->>'id')::uuid)) = 1;
+  perform expect_error(format('select staff_portal_add_absence(%L, %L, %L)', repeat('x', 40), d, d), 'ENLACE_CADUCADO');
+  perform expect_error('select owner_absences()', 'permission denied');
+end $$;
 -- Comisión: la primera vale también para atrás; al cambiarla, lo ya hecho conserva la suya
 reset role;
 insert into appointments (business_id, token, starts_at, ends_at, customer_name, customer_phone, total, status, staff_id)

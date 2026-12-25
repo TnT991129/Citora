@@ -8,6 +8,8 @@ import { priceKey, withPrices, type PersonPrices } from '../../lib/staffPrices'
 import { ServicePicker } from '../public/ServicePicker'
 import { applyOptions, missingOption, optionsFor, type OptionChoice } from '../../lib/serviceOptions'
 import { usePanel } from './context'
+import { useAbsences } from './useAbsences'
+import { awayAt, awayHours } from '../../lib/absences'
 import { t as tx, tn } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
@@ -63,6 +65,10 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
   const minutes = chosen.reduce((a, s) => a + s.duration_min, 0) || 60
   const rate = cupRate(business)
 
+  // Apuntarla igual es cosa del dueño, pero que sepa que esa persona no estará
+  const absences = useAbsences(date)
+  const away = time && staffId ? awayAt(absences, withOwner ? null : staffId, date, time, minutes) : undefined
+
   const save = async () => {
     if (name.trim().length < 2) return setError(tx('Escribe el nombre del cliente.'))
     const noOption = missingOption(active, selected, choice)
@@ -103,7 +109,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
             {result.skipped.map((s) => (
               <li key={s.day} className="flex justify-between gap-3 px-3 py-2 text-sm">
                 <span className="font-semibold">{dayTitle(s.day)}</span>
-                <span className="text-slate-500">{s.reason === 'cerrado' ? tx('Cerrado') : s.reason === 'ocupado' ? tx('Ocupado') : tx('No se pudo')}</span>
+                <span className="text-slate-500">{s.reason === 'cerrado' ? tx('Cerrado') : s.reason === 'ausente' ? tx('No está ese día') : s.reason === 'ocupado' ? tx('Ocupado') : tx('No se pudo')}</span>
               </li>
             ))}
           </ul>
@@ -121,6 +127,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
       footer={
         <div className="space-y-2">
           {error && <Alert>{error}</Alert>}
+          {away && <Alert kind="warning">{tx('{name} no está a esa hora ({hours}). Puedes guardarla igualmente.', { name: people.find((s) => s.id === staffId)?.name || '', hours: awayHours(away) })}</Alert>}
           <p className="truncate text-center text-sm text-slate-500">
             {date ? dayTitle(date) : tx('Sin día')} · {time ? time12(time) : tx('sin hora')} · {duration(minutes)}
           </p>
@@ -198,7 +205,7 @@ export function NewAppointment({ defaultDate, defaultTime = '', defaultStaff, on
   )
 }
 
-interface SeriesResult { created: number; skipped: { day: string; reason: 'cerrado' | 'ocupado' | 'error' }[] }
+interface SeriesResult { created: number; skipped: { day: string; reason: 'cerrado' | 'ausente' | 'ocupado' | 'error' }[] }
 
 function Section({ n, title, aside, children }: { n: number; title: string; aside?: string; children: ReactNode }) {
   return (

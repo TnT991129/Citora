@@ -465,3 +465,12 @@ cómo se ven. No hace falta tocar la base de datos para la estructura.
   de publicar la web.
 - Añadido después, dentro de la misma 1.8.0: la tarjeta puede ser para todos o solo para los clientes
   que elija el dueño (`loyalty_selected`, tabla `loyalty_members`).
+- Añadido el 25 de diciembre, dentro de la misma 1.8.0: correcciones de Equipo para salones grandes
+  (cabecera de la agenda, quitar a alguien sin perder su historial, horario propio fuera del del
+  negocio, citas del propio dueño, comisión con fecha y más de 1000 citas).
+
+## 11. Ausencias por persona (hechas, sin publicar)
+
+- Días enteros o unas horas, para cada profesional y para el dueño (tabla `staff_absences`). Las pone el
+  dueño en Equipo o la propia persona con su enlace (se avisa al dueño). Las citas ya hechas no se tocan.
+- **Orden al publicar:** primero `supabase/schema.sql`, después la web.
