@@ -3,6 +3,7 @@
 Uso: clave.py <carpeta>. Escribe allí store, key y alias. Admite «nombre: valor», «nombre = valor», el valor en la
 línea siguiente, todo en una sola línea y JSON. Los registros de GitHub son públicos: nunca imprime el contenido.
 """
+import base64
 import os
 import re
 import sys
@@ -33,6 +34,29 @@ print('ANDROID_KEY_INFO:', ', '.join(f"{k} {'sí' if v else 'NO'}" for k, v in f
       f"| líneas {len([l for l in text.splitlines() if l.strip()])}",
       f"| dice «password» {len(re.findall('password', text, re.I))} veces, «alias» {len(re.findall('alias', text, re.I))}",
       f"| ¿es una ruta o nombre de archivo? {'sí' if re.fullmatch(r'\s*\S*signing-key-info(\.txt)?\s*', text) else 'no'}")
+
+
+def kind(raw):
+    """Qué es un secreto, sin decir lo que contiene"""
+    raw = raw.strip()
+    if not raw:
+        return 'vacío'
+    try:
+        data = base64.b64decode(re.sub(r'\s', '', raw), validate=True)
+        if data[:4] == b'\xfe\xed\xfe\xed' or (data[:1] == b'\x30' and len(data) > 500):
+            return 'una clave en base64'
+        if len(data) > 500:
+            return 'un archivo en base64, pero no una clave'
+    except ValueError:
+        pass
+    return 'texto suelto, sin espacios' if not re.search(r'\s', raw) else 'texto'
+
+
+print('ANDROID_KEYSTORE es', kind(os.environ.get('ANDROID_KEYSTORE', '')), '| ANDROID_KEY_INFO es', kind(text))
+if not any(found.values()) and kind(text) == 'texto suelto, sin espacios':
+    # Pegaron solo la contraseña
+    found['store'] = text.strip()
+    print(f"::add-mask::{found['store']}")
 # PWABuilder y keytool suelen usar la misma contraseña para las dos cosas
 found['store'] = found['store'] or found['key']
 found['key'] = found['key'] or found['store']
