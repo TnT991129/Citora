@@ -7,8 +7,8 @@
 //   siguen abriendo en la raíz, sin cambiar la dirección, pero con la versión de su negocio. Así las
 //   apps ya instaladas (atadas a esa dirección) no ven la barra del navegador ni se abren en Safari.
 // - La portada, crear, entrar… de la raíz son la internacional, salvo para quien está en Cuba (hora
-//   del móvil): a esa persona se la lleva a lo mismo en /cu/. Con ?int se queda en la internacional
-//   y el móvil lo recuerda (para ver la internacional desde Cuba).
+//   del móvil o país de la conexión: ver country.ts): a esa persona se la lleva a lo mismo en /cu/.
+//   Con ?int se queda en la internacional en esa pestaña (para verla desde Cuba).
 // Sin import.meta ni nada de la app: se prueba sola (start.test.ts).
 
 /** Primeras partes de la dirección que son páginas de Citora, no el enlace de un negocio */

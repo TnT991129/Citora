@@ -216,7 +216,7 @@ export function Privacy() {
         </Ul>
 
         <H>Visits and app usage</H>
-        <p>We count visits anonymously to know how many people use Citora and improve it: which pages are viewed, from what kind of device and where the visit comes from (for example, Instagram). We don't use cookies for this or store your IP address or your name: your browser only keeps a random number. These statistics are deleted after 13 months. Your browser also stores your session and preferences (language, light or dark mode) so you don't have to repeat them.</p>
+        <p>We count visits anonymously to know how many people use Citora and improve it: which pages are viewed, from what kind of device and where the visit comes from (for example, Instagram). We don't use cookies for this or store your IP address or your name: your browser only keeps a random number. These statistics are deleted after 13 months. Your browser also stores your session and preferences (language, light or dark mode) so you don't have to repeat them. When you open the home page we check which country you are connecting from, only to show you the right version (Cuba or international); we don't store it on our servers.</p>
 
         <H>Services that help us</H>
         <p>To work, Citora uses these providers, which only process the data needed for their task:</p>
@@ -275,7 +275,7 @@ export function Privacy() {
       </Ul>
 
       <H>Visitas y uso de la app</H>
-      <p>Contamos las visitas de forma anónima para saber cuánta gente usa Citora y mejorarla: qué páginas se ven, desde qué tipo de dispositivo y de dónde viene la visita (por ejemplo, Instagram). Para esto no usamos cookies ni guardamos tu IP ni tu nombre: tu navegador solo guarda un número al azar. Estas estadísticas se borran a los 13 meses. Tu navegador también guarda tu sesión y tus preferencias (idioma, modo claro u oscuro) para que no tengas que repetirlas.</p>
+      <p>Contamos las visitas de forma anónima para saber cuánta gente usa Citora y mejorarla: qué páginas se ven, desde qué tipo de dispositivo y de dónde viene la visita (por ejemplo, Instagram). Para esto no usamos cookies ni guardamos tu IP ni tu nombre: tu navegador solo guarda un número al azar. Estas estadísticas se borran a los 13 meses. Tu navegador también guarda tu sesión y tus preferencias (idioma, modo claro u oscuro) para que no tengas que repetirlas. Al abrir la portada miramos desde qué país te conectas, solo para enseñarte tu versión (Cuba o internacional); no lo guardamos en nuestros servidores.</p>
 
       <H>Servicios que nos ayudan</H>
       <p>Para funcionar, Citora usa estos proveedores, que solo tratan los datos necesarios para su tarea:</p>

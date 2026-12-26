@@ -9,7 +9,8 @@ import { money } from '../lib/format'
 import { approx, visitorCurrency } from '../lib/fx'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS, trialDaysOf } from '../lib/plans'
 import { supabase } from '../lib/supabase'
-import { IS_INT } from '../lib/market'
+import { rememberCuba } from '../lib/country'
+import { IS_INT, marketBase } from '../lib/market'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
 import { waLink } from '../lib/whatsapp'
 import { isAndroid, isStandalone } from '../lib/pwa'
@@ -480,6 +481,13 @@ function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; t
       <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
         <Title id="precio-titulo" center>{tx('Un precio claro, sin sorpresas')}</Title>
         <Sub center>{tx('Pruébalo todo {trial} días gratis, equipo incluido. Sin tarjeta y sin permanencia.', { trial })}</Sub>
+        {/* Por si no se detectó (con VPN, por ejemplo): ver lib/country.ts */}
+        {IS_INT && LANG === 'es' && (
+          <p className="mt-4 text-center text-[#a8a29e]">
+            ¿Tu negocio está en Cuba?{' '}
+            <a href={`${marketBase('cu')}#precio`} onClick={() => rememberCuba(180)} className="lpx-link inline-flex min-h-11 items-center font-semibold">Ver precios en CUP</a>
+          </p>
+        )}
         <div className={`mx-auto mt-16 grid items-stretch gap-14 lg:gap-10 ${IS_INT ? 'lg:grid-cols-3' : 'max-w-4xl md:grid-cols-2'}`}>
           {plans.map((p, i) => (
             <div key={p.key} data-fade style={delay(i)} className={`lpx-rule flex flex-col pt-8 ${p.highlight ? 'lpx-rule-strong' : ''}`}>
