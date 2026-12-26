@@ -1740,6 +1740,7 @@ export const EN: Record<string, string> = {
   "Llevas las cuentas en una libreta.": "You keep your accounts in a notebook.",
   "Ves lo que cobras y lo que gastas cada mes.": "You see what you earn and spend each month.",
   "La lista de espera y las cuentas vienen con Pro y Equipo.": "The waitlist and accounts come with Pro and Team.",
+  "Lo dicen quienes ya la usan": "From the people already using it",
   "Avisarme también por Telegram": "Let me know on Telegram too",
   "Te avisa solo cuando haya hueco. Se abre Telegram y tocas «Iniciar».": "It messages you automatically when a spot opens up. Telegram opens and you tap “Start”.",
   "También te avisaremos por Telegram.": "We'll also let you know on Telegram.",

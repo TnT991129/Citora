@@ -10,7 +10,8 @@ import { approx, visitorCurrency } from '../lib/fx'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, PLANS, trialDaysOf } from '../lib/plans'
 import { supabase } from '../lib/supabase'
 import { rememberCuba } from '../lib/country'
-import { IS_INT, marketBase } from '../lib/market'
+import { IS_INT, MARKET, marketBase } from '../lib/market'
+import { TESTIMONIALS } from './landing/proof'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from '../lib/legal'
 import { waLink } from '../lib/whatsapp'
 import { isAndroid, isStandalone } from '../lib/pwa'
@@ -92,6 +93,7 @@ export default function Landing() {
         <HowItWorks />
         <Features />
         <Changes />
+        <Testimonials />
         <Calculator price={price} trial={trial} />
         <Pricing price={price} basicPrice={basicPrice} teamPrice={teamPrice} trial={trial} fx={prices.fx} />
         <Faq />
@@ -408,6 +410,33 @@ function Changes() {
           ))}
         </ul>
         {IS_INT && <p className="mt-6 text-sm text-[#a8a29e]">{tx('La lista de espera y las cuentas vienen con Pro y Equipo.')}</p>}
+      </div>
+    </section>
+  )
+}
+
+/* ---- Lo que dicen los dueños (landing/proof.ts): solo frases reales y con permiso. Sin ninguna, no sale ---- */
+function Testimonials() {
+  const [first, ...rest] = TESTIMONIALS.filter((q) => !q.market || q.market === MARKET)
+  if (!first) return null
+  return (
+    <section className="px-4 py-28 sm:py-36" aria-labelledby="opiniones-titulo">
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+        <Title id="opiniones-titulo">{tx('Lo dicen quienes ya la usan')}</Title>
+        <figure data-fade className="mt-14 max-w-4xl">
+          <blockquote className="text-2xl font-semibold leading-snug tracking-tight text-[#f7f2ec] sm:text-3xl">«{first.quote}»</blockquote>
+          <figcaption className="mt-5 font-semibold text-[#ff7a2a]">{first.who}</figcaption>
+        </figure>
+        {rest.length > 0 && (
+          <div className="mt-14 grid gap-10 border-t border-white/10 pt-10 sm:grid-cols-2">
+            {rest.map((q, i) => (
+              <figure key={q.quote} data-fade style={delay(i % 3)}>
+                <blockquote className="text-xl leading-snug text-[#f7f2ec]">«{q.quote}»</blockquote>
+                <figcaption className="mt-3 text-sm font-semibold text-[#ff7a2a]">{q.who}</figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

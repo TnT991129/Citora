@@ -5,10 +5,8 @@
 export interface Testimonial {
   /** Lo que dijo, tal cual (en su idioma) */
   quote: string
-  /** Nombre como quiere salir (ej. "Yaneisy") */
-  name: string
-  /** Su negocio y dónde está (ej. "Nails by Yane · Miami") */
-  business: string
+  /** Quién lo dice, como quiere salir (ej. "Yaneisy, Nails by Yane · Miami"). Si prefiere no dar su nombre, el tipo de negocio (ej. "Negocio de uñas") */
+  who: string
   /** cu = sale en la versión de Cuba, int = en la internacional; sin poner, en las dos */
   market?: 'cu' | 'int'
 }
