@@ -23,6 +23,11 @@ export interface Showcase {
   market?: 'cu' | 'int'
 }
 
-export const TESTIMONIALS: Testimonial[] = []
+// Las tres dieron permiso para salir sin su nombre ni el de su negocio (diciembre de 2026)
+export const TESTIMONIALS: Testimonial[] = [
+  { quote: 'Yo estoy más que feliz con la app. Llevo más de un mes usándola y la verdad que puedo descansar con tranquilidad: las clientas se encargan de agendar sus turnos y cambian los horarios a su comodidad. Además, la interfaz es muy intuitiva y fácil de usar, tanto para mí como para ellas.', who: 'Negocio de uñas', market: 'cu' },
+  { quote: 'Su plataforma, divina. Justo lo que pedíamos.', who: 'Negocio que usa Citora', market: 'cu' },
+  { quote: 'Todo me encanta, muy útil.', who: 'Spa', market: 'cu' },
+]
 
 export const SHOWCASE: Showcase[] = []
