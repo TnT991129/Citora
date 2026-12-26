@@ -310,7 +310,7 @@ const CHAOS = [
   [tx('Holaaa?? 🙏'), tx('10:05 p.m.')],
   [tx('Bueno, mejor busco en otro lado'), tx('11:20 p.m.')],
 ]
-export function ChatChaos() {
+export function ChatChaos({ dark = false }: { dark?: boolean }) {
   return (
     <div className="space-y-2">
       {CHAOS.map(([t, h], i) => (
@@ -322,7 +322,7 @@ export function ChatChaos() {
       <div className="lp-bubble flex w-fit items-center gap-1 rounded-2xl rounded-tl-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200" style={{ ['--i' as string]: CHAOS.length }} role="img" aria-label={tx('Escribiendo…')}>
         <span className="lp-typing flex gap-1" aria-hidden><span /><span /><span /></span>
       </div>
-      <p className="lp-bubble flex items-center gap-2 pt-1 text-xs font-semibold text-rose-700" style={{ ['--i' as string]: CHAOS.length + 1 }}>
+      <p className={`lp-bubble flex items-center gap-2 pt-1 text-xs font-semibold ${dark ? 'text-rose-200' : 'text-rose-700'}`} style={{ ['--i' as string]: CHAOS.length + 1 }}>
         <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] text-white">27</span>
         {tx('mensajes sin contestar')}
       </p>

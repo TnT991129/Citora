@@ -677,3 +677,55 @@
   backdrop-filter: blur(12px);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
 }
+
+/* ---- Lo que se toca (landing/Play.tsx) ---- */
+.lpx-chair::before { content: ''; position: absolute; inset: 12% 4% 4%; border-radius: 9999px; background: radial-gradient(closest-side, rgb(255 107 26 / 0.28), transparent); pointer-events: none; }
+.lpx-chair > * { position: relative; }
+.lpx-chair > ul { position: absolute; }
+.lpx-seat { position: absolute; opacity: 0; transform: translate3d(0, 16px, 0) scale(0.85); transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.lpx-seat[data-on] { opacity: 1; transform: none; }
+.lpx-seat[data-i='0'] { left: 0; top: 10%; }
+.lpx-seat[data-i='1'] { right: 0; top: 34%; }
+.lpx-seat[data-i='2'] { left: 0; top: 62%; }
+
+.lpx-chip { color: #f7f2ec; background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); transition: background 0.25s ease, color 0.25s ease; }
+.lpx-chip:hover { background: rgb(255 255 255 / 0.12); }
+.lpx-chip[aria-pressed='true'] { background: #f7f2ec; color: #140a04; }
+
+.lpx-flip { position: relative; perspective: 1400px; }
+.lpx-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform 0.9s cubic-bezier(0.65, 0, 0.2, 1); }
+.lpx-side-back { position: absolute; inset: 0; transform: rotateY(-180deg); }
+.lpx-flip[data-owner] .lpx-side { transform: rotateY(180deg); }
+.lpx-flip[data-owner] .lpx-side-back { transform: none; }
+.lpx-pick { background: #fff; color: #14100e; box-shadow: inset 0 0 0 1px #d9dbe3; transition: box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease; }
+.lpx-pick:enabled:hover { box-shadow: inset 0 0 0 1.5px var(--biz); }
+.lpx-pick[aria-pressed='true'] { background: var(--biz); color: #fff; box-shadow: none; }
+.lpx-pick[aria-pressed='true'] span { color: #fff; }
+.lpx-push { animation: lpx-push 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+@keyframes lpx-push { from { opacity: 0; transform: translate3d(0, -60px, 0); } to { opacity: 1; transform: none; } }
+
+.lpx-piece { position: relative; color: inherit; background: rgb(255 255 255 / 0.035); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); transition: background 0.3s ease, box-shadow 0.3s ease; }
+.lpx-piece:hover, .lpx-piece[aria-expanded='true'] { background: rgb(255 107 26 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 138 61 / 0.5); }
+.lpx-piece-art { display: block; width: 100%; max-width: 136px; aspect-ratio: 1; margin: 0 auto 8px; }
+.lpx-piece-img { display: block; width: 100%; height: 100%; background-size: 100% 100%; background-repeat: no-repeat; }
+.lpx-piece-strip { background-size: 1400% 100%; background-position: 100% 0; }
+.lpx-piece-text { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.35s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.35s; }
+.lpx-piece-text > span { overflow: hidden; }
+.lpx-piece[aria-expanded='true'] .lpx-piece-text { grid-template-rows: 1fr; visibility: visible; }
+.lpx-piece[aria-expanded='true'] .lpx-piece-text > span { padding-top: 6px; }
+
+.lpx-split-top { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.lpx-split-line { position: absolute; top: 0; bottom: 0; left: var(--at); width: 3px; margin-left: -1.5px; background: #ff6b1a; pointer-events: none; }
+.lpx-split-line > span { position: absolute; top: 50%; left: 50%; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 9999px; background: #ff6b1a; color: #140a04; box-shadow: 0 8px 24px -6px rgb(0 0 0 / 0.5); }
+.lpx .lpx-split-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.lpx-split:has(:focus-visible) { outline: 2px solid #ff8a3d; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lpx-piece[data-seen] .lpx-piece-strip { animation: lpx-strip 0.95s steps(13, end) calc(var(--i) * 110ms) 2 alternate both; }
+  .lpx-piece[aria-expanded='true'] .lpx-piece-strip, .lpx-piece:hover .lpx-piece-strip { animation: lpx-strip2 0.95s steps(13, end) 2 alternate both; }
+}
+@keyframes lpx-strip { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes lpx-strip2 { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lpx-side { transition: none; }
+}

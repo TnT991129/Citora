@@ -17,6 +17,7 @@ import { waLink } from '../lib/whatsapp'
 import { isAndroid, isStandalone } from '../lib/pwa'
 import type { Prices } from '../lib/types'
 import { Phone, ScreenAgenda } from './landing/Demos'
+import { BeforeAfter, Chair, Pieces, TryIt } from './landing/Play'
 import faqData from './landing/faq.json'
 import topicsData from './landing/topics.json'
 import './landing/landing.css'
@@ -30,23 +31,6 @@ const NAV = [
   { id: 'calculadora', label: tx('Calculadora') },
   { id: 'precio', label: tx('Precio') },
   { id: 'preguntas', label: tx('Preguntas') },
-]
-
-const STEPS = [
-  { title: tx('Crea tu app en 5 minutos'), text: tx('Eliges tu tipo de negocio y te la damos lista, con servicios, precios y horarios de ejemplo. Tú pones tu nombre, tu logo y tus colores.') },
-  { title: tx('Compártela donde ya están tus clientes'), text: tx('Tu enlace va en tu estado de WhatsApp, en tu Instagram o en un mensaje. Reservan en segundos, sin descargar nada ni crear cuentas.') },
-  { title: tx('Recibe citas mientras trabajas'), text: tx('Las reservas entran solas, tu móvil te avisa de cada una y el recordatorio para el cliente ya está escrito: solo lo envías.') },
-]
-
-const FEATURES = [
-  [tx('Abierta las 24 horas'), tx('Tus clientes reservan de noche, en fin de semana o mientras atiendes. Tu agenda nunca cierra.')],
-  [tx('Menos citas perdidas'), IS_INT ? tx('El día antes mandas el recordatorio por WhatsApp con un toque. Con Pro, además, sale solo por correo.') : tx('El día antes mandas el recordatorio por WhatsApp con un toque, ya escrito. Menos huecos vacíos.')],
-  [tx('Aviso de cada reserva'), tx('Tu móvil suena con cada cita nueva. La confirmas con un toque y sigues trabajando.')],
-  [tx('Tu web, tu marca'), tx('Tu logo, tus colores y tu propio enlace. Tus clientes reservan contigo, no en la web de otro.')],
-  [tx('Opiniones que venden'), tx('Las reseñas y las fotos de tus trabajos convencen a los clientes nuevos antes de llegar.')],
-  [tx('Clientes que vuelven'), tx('Cupones, bonos y lista de espera para llenar los huecos y que repitan más a menudo.')],
-  [tx('Tus números claros'), tx('Ingresos, gastos y tus servicios estrella siempre al día. Sin libretas ni hojas de cálculo.')],
-  [tx('Tu equipo, en orden'), tx('Cada profesional con su agenda, sus servicios y su enlace. El cliente elige con quién.')],
 ]
 
 // Las preguntas viven en landing/faq.json: de ahí salen también el HTML para buscadores y el JSON-LD (scripts/seo.mjs)
@@ -90,7 +74,7 @@ export default function Landing() {
       <main id="contenido" tabIndex={-1} className="relative z-10 outline-none">
         <Hero trial={trial} from={IS_INT ? basicPrice : price} />
         <Statement />
-        <HowItWorks />
+        <HowItWorks trial={trial} />
         <Features />
         <Changes />
         <Testimonials />
@@ -335,36 +319,27 @@ function Hero({ trial, from }: { trial: number; from: number }) {
   )
 }
 
-/* ---- El problema, en una frase ---- */
+/* ---- El problema, en una frase, y la silla que se llena al girarla ---- */
 function Statement() {
   return (
-    <section className="px-4 py-28 sm:py-40" aria-label={tx('Lo que hace Citora por ti')}>
-      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-5xl">
+    <section className="px-4 py-14 sm:py-28" aria-label={tx('Lo que hace Citora por ti')}>
+      <div className="lpx-frost mx-auto grid max-w-6xl items-center gap-8 rounded-[24px] px-6 py-10 sm:px-12 sm:py-14 lg:grid-cols-[1.15fr_0.85fr]">
         <p data-fade className="lp-h text-4xl leading-[1.08] text-[#f7f2ec] sm:text-6xl">
           {tx('Tú cierras a las 8. Tu agenda no.').replace('las 8', 'las\u00a08')}{' '}
-          <span className="mt-3 block text-[#ff7a2a]">{tx('Mientras descansas, tus clientes eligen hora y reservan solos.')}</span>
+          <span className="mt-3 block text-[#ff7a2a]">{tx('Mientras descansas, tu silla se llena sola.')}</span>
         </p>
-        <p data-fade style={delay(1)} className="mt-10 max-w-2xl text-lg leading-relaxed text-[#a8a29e]">{tx('Cada mensaje que no contestas a tiempo es una cita que se lleva otro. Con Citora ven tus horas libres, eligen servicio y reservan desde un enlace, en segundos. Mañana abres con la agenda llena.')}</p>
-        <p data-fade style={delay(2)} className="mt-4 max-w-2xl text-lg leading-relaxed text-[#a8a29e]">{tx('Para barberías, peluquerías, uñas, cejas y pestañas, spa y masajes, maquillaje, tatuajes y consultas.')}</p>
+        <Chair />
       </div>
     </section>
   )
 }
 
-function HowItWorks() {
+function HowItWorks({ trial }: { trial: number }) {
   return (
-    <section id="como-funciona" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="como-titulo">
-      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
-        <Title id="como-titulo">{tx('Lista hoy. Llena esta semana.')}</Title>
-        <Sub>{tx('Sin instalar nada, sin saber de tecnología y sin cambiar tu forma de trabajar.')}</Sub>
-        <ol className="mt-16 grid gap-12 md:grid-cols-3 md:gap-10">
-          {STEPS.map((s, i) => (
-            <li key={s.title} data-fade style={delay(i)} className="lpx-rule pt-8">
-              <h3 className="text-xl font-semibold tracking-tight text-[#f7f2ec]">{s.title}</h3>
-              <p className="mt-3 leading-relaxed text-[#a8a29e]">{s.text}</p>
-            </li>
-          ))}
-        </ol>
+    <section id="como-funciona" className="scroll-mt-24 px-4 py-14 sm:py-28" aria-labelledby="como-titulo">
+      <div className="lpx-frost mx-auto max-w-6xl rounded-[24px] px-5 py-10 sm:px-12 sm:py-16">
+        <Title id="como-titulo">{tx('Pruébala aquí mismo')}</Title>
+        <TryIt trial={trial} />
       </div>
     </section>
   )
@@ -372,18 +347,11 @@ function HowItWorks() {
 
 function Features() {
   return (
-    <section id="funciones" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="funciones-titulo">
-      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+    <section id="funciones" className="scroll-mt-24 px-4 py-14 sm:py-28" aria-labelledby="funciones-titulo">
+      <div className="lpx-frost mx-auto max-w-6xl rounded-[24px] px-4 py-10 sm:px-12 sm:py-16">
         <Title id="funciones-titulo">{tx('Todo lo que necesitas para vender más citas')}</Title>
-        <Sub>{tx('Tu agenda, tus clientes, tus cobros y tu web, en una sola app que cabe en tu bolsillo.')}</Sub>
-        <dl className="mt-16 grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map(([title, text], i) => (
-            <div key={title} data-fade style={delay(i % 4)} className="lpx-rule pt-7">
-              <dt className="font-semibold text-[#f7f2ec]">{title}</dt>
-              <dd className="mt-2 leading-relaxed text-[#a8a29e]">{text}</dd>
-            </div>
-          ))}
-        </dl>
+        <Sub>{tx('Toca cada pieza para ver qué hace.')}</Sub>
+        <Pieces />
       </div>
     </section>
   )
@@ -391,25 +359,12 @@ function Features() {
 
 /* ---- Antes y ahora: lo dice Citora de sí misma. Las opiniones de dueños van aparte (landing/proof.ts) ---- */
 function Changes() {
-  const rows = [
-    [tx('Contestas «¿a qué hora tienes?» todo el día.'), tx('Tus clientes ven tus horas libres y reservan solos.')],
-    [tx('Hay quien se olvida de su cita.'), tx('El día antes les llega un recordatorio por Telegram, si lo activan.')],
-    [tx('Alguien cancela y el hueco se queda vacío.'), tx('La lista de espera avisa por Telegram a quien lo pidió para ese día.')],
-    [tx('Llevas las cuentas en una libreta.'), tx('Ves lo que cobras y lo que gastas cada mes.')],
-  ]
   return (
-    <section className="px-4 py-28 sm:py-36" aria-labelledby="cambia-titulo">
-      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+    <section className="px-4 py-14 sm:py-28" aria-labelledby="cambia-titulo">
+      <div className="lpx-frost mx-auto max-w-6xl rounded-[24px] px-4 py-10 sm:px-12 sm:py-16">
         <Title id="cambia-titulo">{tx('Lo que cambia con Citora')}</Title>
-        <ul className="mt-14 border-b border-white/10">
-          {rows.map(([before, now], i) => (
-            <li key={before} data-fade style={delay(i % 3)} className="grid gap-3 border-t border-white/10 py-7 md:grid-cols-[0.8fr_1.2fr] md:gap-12 md:py-9">
-              <p className="leading-relaxed text-[#a8a29e]"><span className="mb-1 block text-sm font-semibold">{tx('Antes')}</span>{before}</p>
-              <p className="text-xl font-semibold leading-snug tracking-tight text-[#f7f2ec] sm:text-2xl"><span className="mb-1 block text-sm tracking-normal text-[#ff7a2a]">{tx('Con Citora')}</span>{now}</p>
-            </li>
-          ))}
-        </ul>
-        {IS_INT && <p className="mt-6 text-sm text-[#a8a29e]">{tx('La lista de espera y las cuentas vienen con Pro y Equipo.')}</p>}
+        <Sub>{tx('Arrastra la línea.')}</Sub>
+        <BeforeAfter />
       </div>
     </section>
   )
@@ -420,7 +375,7 @@ function Testimonials() {
   const [first, ...rest] = TESTIMONIALS.filter((q) => !q.market || q.market === MARKET)
   if (!first) return null
   return (
-    <section className="px-4 py-28 sm:py-36" aria-labelledby="opiniones-titulo">
+    <section className="px-4 py-14 sm:py-28" aria-labelledby="opiniones-titulo">
       <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
         <Title id="opiniones-titulo">{tx('Lo dicen quienes ya la usan')}</Title>
         <figure data-fade className="mt-14 max-w-4xl">
@@ -449,11 +404,10 @@ function Calculator({ price, trial }: { price: number; trial: number }) {
   const paysWith = Math.max(1, Math.ceil(price / Math.max(1, avg)))
 
   return (
-    <section id="calculadora" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="calc-titulo">
+    <section id="calculadora" className="scroll-mt-24 px-4 py-14 sm:py-28" aria-labelledby="calc-titulo">
       <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
         <Title id="calc-titulo">{tx('¿Cuánto te cuestan los mensajes que no contestas?')}</Title>
-        <Sub>{tx('Clientes que escribieron y no contestaste a tiempo, que no encontraron hueco o que reservaron en otro sitio.')}</Sub>
-        <div className="lpx-rule mt-16 grid items-end gap-14 pt-12 lg:grid-cols-2">
+        <div className="lpx-rule mt-10 grid items-end sm:mt-16 gap-14 pt-12 lg:grid-cols-2">
           <div data-fade className="space-y-12">
             <label className="block">
               <span className="flex items-baseline justify-between gap-3 font-semibold text-[#f7f2ec]">
@@ -506,7 +460,7 @@ function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; t
     : [tx('Cupones y bonos'), tx('Galería de trabajos'), tx('Lista de espera'), tx('Servicios extra'), tx('Copia de tus datos en Excel'), tx('App instalable en el móvil')]
 
   return (
-    <section id="precio" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="precio-titulo">
+    <section id="precio" className="scroll-mt-24 px-4 py-14 sm:py-28" aria-labelledby="precio-titulo">
       <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
         <Title id="precio-titulo" center>{tx('Un precio claro, sin sorpresas')}</Title>
         <Sub center>{tx('Pruébalo todo {trial} días gratis, equipo incluido. Sin tarjeta y sin permanencia.', { trial })}</Sub>
@@ -553,9 +507,9 @@ function Pricing({ price, teamPrice, basicPrice, trial, fx }: { price: number; t
 }
 
 function Faq() {
-  const [open, setOpen] = useState<number | null>(0)
+  const [open, setOpen] = useState<number | null>(null)
   return (
-    <section id="preguntas" className="scroll-mt-24 px-4 py-28 sm:py-36" aria-labelledby="preguntas-titulo">
+    <section id="preguntas" className="scroll-mt-24 px-4 py-14 sm:py-28" aria-labelledby="preguntas-titulo">
       <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto grid max-w-6xl gap-14 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <Title id="preguntas-titulo">{tx('Lo que todos preguntan antes de empezar')}</Title>
