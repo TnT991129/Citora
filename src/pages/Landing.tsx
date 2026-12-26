@@ -90,6 +90,7 @@ export default function Landing() {
         <Statement />
         <HowItWorks />
         <Features />
+        <Changes />
         <Calculator price={price} trial={trial} />
         <Pricing price={price} basicPrice={basicPrice} teamPrice={teamPrice} trial={trial} fx={prices.fx} />
         <Faq />
@@ -380,6 +381,32 @@ function Features() {
             </div>
           ))}
         </dl>
+      </div>
+    </section>
+  )
+}
+
+/* ---- Antes y ahora: lo dice Citora de sí misma. Las opiniones de dueños van aparte (landing/proof.ts) ---- */
+function Changes() {
+  const rows = [
+    [tx('Contestas «¿a qué hora tienes?» todo el día.'), tx('Tus clientes ven tus horas libres y reservan solos.')],
+    [tx('Hay quien se olvida de su cita.'), tx('El día antes les llega un recordatorio por Telegram, si lo activan.')],
+    [tx('Alguien cancela y el hueco se queda vacío.'), tx('La lista de espera avisa por Telegram a quien lo pidió para ese día.')],
+    [tx('Llevas las cuentas en una libreta.'), tx('Ves lo que cobras y lo que gastas cada mes.')],
+  ]
+  return (
+    <section className="px-4 py-28 sm:py-36" aria-labelledby="cambia-titulo">
+      <div className="lpx-frost rounded-[24px] px-6 py-12 sm:px-12 sm:py-16 mx-auto max-w-6xl">
+        <Title id="cambia-titulo">{tx('Lo que cambia con Citora')}</Title>
+        <ul className="mt-14 border-b border-white/10">
+          {rows.map(([before, now], i) => (
+            <li key={before} data-fade style={delay(i % 3)} className="grid gap-3 border-t border-white/10 py-7 md:grid-cols-[0.8fr_1.2fr] md:gap-12 md:py-9">
+              <p className="leading-relaxed text-[#a8a29e]"><span className="mb-1 block text-sm font-semibold">{tx('Antes')}</span>{before}</p>
+              <p className="text-xl font-semibold leading-snug tracking-tight text-[#f7f2ec] sm:text-2xl"><span className="mb-1 block text-sm tracking-normal text-[#ff7a2a]">{tx('Con Citora')}</span>{now}</p>
+            </li>
+          ))}
+        </ul>
+        {IS_INT && <p className="mt-6 text-sm text-[#a8a29e]">{tx('La lista de espera y las cuentas vienen con Pro y Equipo.')}</p>}
       </div>
     </section>
   )
