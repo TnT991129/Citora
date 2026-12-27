@@ -68,6 +68,15 @@ export function isCubanPhone(raw: string): boolean {
   return /^53[2-7]\d{7}$/.test(p) || /^[2-7]\d{7}$/.test(p)
 }
 
+/**
+ * Versión de un negocio nuevo: la decide su WhatsApp, no la hora del móvil (en Cuba muchos llevan otra
+ * zona puesta). Con el 53 delante, Cuba. Con 8 cifras sin código no se sabe (en Centroamérica también
+ * tienen 8): se queda la versión que se está viendo, y Crear pide el código del país.
+ */
+export function marketForPhone(raw: string, seen: Market = MARKET): Market {
+  return isCubanPhone(raw) && raw.replace(/\D/g, '').length === 10 ? 'cu' : seen
+}
+
 /** Zona horaria del navegador (ej. "Europe/Madrid"), o null si no se sabe */
 export function browserTimezone(): string | null {
   try {

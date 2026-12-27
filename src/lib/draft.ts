@@ -1,4 +1,4 @@
-import { browserTimezone, MARKET } from './market'
+import { browserTimezone, marketForPhone } from './market'
 import { currencyFields, generateSlots, type CurrencyMode } from './format'
 import { load, remove, save } from './storage'
 import { supabase } from './supabase'
@@ -65,6 +65,16 @@ export function loadDraft(): Draft | null {
   return load<Draft | null>(KEY, null)
 }
 
+/**
+ * Borrador empezado en la internacional que sigue en Cuba por su número: en CUP con los precios de
+ * ejemplo, salvo que ya hubiera puesto precios suyos en USD.
+ */
+export function draftToCuba(d: Draft): Draft {
+  const cur = d.currency || 'CUP'
+  if (cur === 'CUP' || cur === 'AMBAS' || (cur === 'USD' && d.services.some((s) => s.price > 0))) return d
+  return { ...d, currency: 'CUP', usd_rate: null, services: changeCurrency(d.services, d.type, cur, 'CUP') }
+}
+
 export function saveDraft(d: Draft): void {
   save(KEY, d)
 }
@@ -87,6 +97,7 @@ export async function createBusinessFromDraft(d: Draft): Promise<{ id: string; s
     slots,
   }))
   const money = currencyFields(d.currency || 'CUP')
+  const market = marketForPhone(d.whatsapp)
   const { data, error } = await supabase.rpc('create_business', {
     p_name: d.name.trim(),
     p_slug: d.slug,
@@ -99,9 +110,9 @@ export async function createBusinessFromDraft(d: Draft): Promise<{ id: string; s
     p_currency: money.currency,
     p_usd_prices: money.usd_prices,
     p_usd_rate: money.usd_prices ? d.usd_rate ?? null : null,
-    // Versión donde se crea (Cuba o internacional) y, fuera de Cuba, la hora del móvil
-    p_market: MARKET,
-    p_timezone: MARKET === 'int' ? browserTimezone() : null,
+    // Versión (Cuba si su WhatsApp es de Cuba: ver marketForPhone) y, fuera de Cuba, la hora del móvil
+    p_market: market,
+    p_timezone: market === 'int' ? browserTimezone() : null,
     // Invitado por otro negocio: con su primer pago, un mes gratis para los dos
     p_ref: d.ref || null,
   })
