@@ -62,3 +62,21 @@ export function Chip({ children, tone = 'amber' }: { children: ReactNode; tone?:
   }[tone]
   return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>{children}</span>
 }
+
+/** Accesos a las partes de una pantalla larga: se ve de un vistazo todo lo que hay y se llega con un toque */
+export function JumpTo({ items, label }: { items: { id: string; label: string }[]; label: string }) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-2">
+      {items.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          onClick={() => document.getElementById(i.id)?.scrollIntoView({ block: 'start' })}
+          className="min-h-11 rounded-full bg-white px-3.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 transition hover:bg-slate-50 lg:min-h-9"
+        >
+          {i.label}
+        </button>
+      ))}
+    </nav>
+  )
+}

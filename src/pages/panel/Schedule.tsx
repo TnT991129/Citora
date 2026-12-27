@@ -8,6 +8,7 @@ import { normalizeSlot, time12, todayKey, WEEKDAYS, dayTitle } from '../../lib/f
 import { supabase } from '../../lib/supabase'
 import type { ClosedDay, ClosedSlot, ScheduleDay } from '../../lib/types'
 import { usePanel } from './context'
+import { JumpTo } from './rows'
 import { useModule } from './Locked'
 import { t } from '../../lib/i18n'
 
@@ -32,13 +33,12 @@ export default function Schedule() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
-  // «+ Nuevo → Cerrar un día u hora» abre aquí, en Días cerrados
+  // «+ Nuevo → Cerrar un día u hora» abre aquí, en Días cerrados (#cerrar)
   const loaded = days !== null
   useEffect(() => {
-    if (loaded && window.location.hash === '#cerrar') document.getElementById('cerrar')?.scrollIntoView({ block: 'start' })
+    const id = window.location.hash.slice(1)
+    if (loaded && id) document.getElementById(id)?.scrollIntoView({ block: 'start' })
   }, [loaded])
-  // "Opciones avanzadas" plegado al entrar, salvo si ya atiende a varios a la vez o viene de "Clientes por turno"
-  const [advancedOpen] = useState(() => (business.slot_capacity || 1) > 1 || Boolean(business.allow_overrun) || window.location.hash === '#clientes-por-turno')
 
   useEffect(() => {
     ;(async () => {
@@ -116,8 +116,18 @@ export default function Schedule() {
     <div className="space-y-5 pb-24">
       <h1 className="text-2xl font-extrabold">{t('Horario')}</h1>
 
+      <JumpTo
+        label={t('Partes de esta pantalla')}
+        items={[
+          { id: 'dias', label: t('Días y horas') },
+          { id: 'se-pasa', label: t('Si una cita se pasa de su hora') },
+          { id: 'clientes-por-turno', label: t('Clientes por turno') },
+          { id: 'cerrar', label: t('Días cerrados') },
+          { id: 'bloquear', label: t('Bloquear horas') },
+        ]}
+      />
 
-      <p className="text-sm text-slate-500">{t('Para cada día, las horas a las que puede empezar una cita.')}</p>
+      <p id="dias" className="scroll-mt-24 text-sm text-slate-500">{t('Para cada día, las horas a las que puede empezar una cita.')}</p>
 
       <div className="space-y-3">
         {days.map((d) => (
@@ -140,8 +150,68 @@ export default function Schedule() {
         ))}
       </div>
 
+      <section id="se-pasa" className="card scroll-mt-24 space-y-3">
+        <div>
+          <h2 className="text-lg font-bold">{t('Si una cita se pasa de su hora')}</h2>
+          <p className="text-sm text-slate-500">
+            {t('Ejemplo: tienes turnos a las 8:00 y a las 10:00, y reservan a las 8:00 servicios de 2 h 30 min. ¿Qué pasa con el turno de las 10:00?')}
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('Si una cita se pasa de su hora')}>
+          {([
+            [false, t('Se ocupa también'), t('Nadie más puede reservar a las 10:00. La cita ocupa los dos turnos.')],
+            [true, t('Queda libre'), t('Otra persona puede reservar a las 10:00. Cada cita ocupa solo su turno.')],
+          ] as const).map(([value, title, text]) => (
+            <button
+              key={String(value)}
+              type="button"
+              role="radio"
+              aria-checked={overrun === value}
+              onClick={() => { if (overrun !== value) { setDirty(true); setOverrun(value) } }}
+              className={`rounded-xl p-3 text-left transition ${overrun === value ? 'bg-brand/10 ring-2 ring-brand' : 'bg-white ring-1 ring-slate-200 hover:ring-slate-300'}`}
+            >
+              <span className="block font-semibold">{title}</span>
+              <span className="mt-0.5 block text-sm text-slate-500">{text}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-slate-500">{t('Si los servicios suman 2 horas justas, la cita termina a las 10:00 y ese turno queda libre. Si eliges «Se ocupa también», las citas que ya tenías se quedan como están.')}</p>
+        {dirty && <p className="text-sm font-semibold text-brand">{t('Recuerda pulsar «Guardar cambios» abajo.')}</p>}
+      </section>
+
+      <section id="clientes-por-turno" className="card scroll-mt-24 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">{t('Clientes por turno')}</h2>
+            <p className="text-sm text-slate-500">
+              {t('Cuántos clientes pueden reservar a la misma hora. Por ejemplo, si tienes 2 manicuras trabajando a la vez, pon 2.')}
+            </p>
+          </div>
+          {!canMany && <span className="chip shrink-0 bg-brand/10 font-semibold text-brand">{t('Plan Equipo')}</span>}
+        </div>
+        {canMany && hasTeam ? (
+          // Con equipo, cada persona atiende a una clienta a la vez (como en _free_lane)
+          <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+            {t('Tienes equipo: cada persona (tú también) atiende a 1 cliente a la vez. Para recibir a más clientes a la misma hora, añade a quien trabaje contigo en Equipo.')}
+          </div>
+        ) : canMany ? (
+          <CapacityStepper value={capacity} onChange={(n) => { setDirty(true); setCapacity(n) }} />
+        ) : (
+          <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+            <p>
+              {t('Con tu plan atiendes a')}{' '}<b>{t('1 cliente a la vez')}</b>{t('. Para recibir a varios a la misma hora, pásate a')}{' '}<b>{t('Equipo')}</b>{t(': además, cada persona tiene su agenda y tus clientes eligen con quién reservar.')}
+            </p>
+            {(business.slot_capacity || 1) > 1 && (
+              <p className="mt-1 text-slate-500">{t('Tenías')}{' '}{business.slot_capacity} {t('a la vez: vuelve a funcionar al pasar a Equipo.')}</p>
+            )}
+            <Link to={link('plan')} className="mt-2 inline-block font-semibold text-brand">{t('Pasarme a Equipo →')}</Link>
+          </div>
+        )}
+        {dirty && <p className="text-sm font-semibold text-brand">{t('Recuerda pulsar «Guardar cambios» abajo.')}</p>}
+      </section>
+
       <p className="text-sm text-slate-500">
-        {t('La antelación mínima para reservar y los plazos para cancelar o cambiar están en')}{' '}<Link to={link('politicas')} className="font-semibold text-brand">{t('Políticas')}</Link>.
+        {t('La antelación mínima para reservar y los plazos para cancelar o cambiar están en')}{' '}<Link to={link('politicas')} className="font-semibold text-brand">{t('Reglas de reserva')}</Link>.
       </p>
 
       <section id="cerrar" className="card scroll-mt-24 space-y-3">
@@ -163,7 +233,7 @@ export default function Schedule() {
         </ul>
       </section>
 
-      <section className="card space-y-3">
+      <section id="bloquear" className="card scroll-mt-24 space-y-3">
         <h2 className="font-bold">{t('Bloquear horas')}</h2>
         <p className="text-sm text-slate-500">
           {t('Para un rato dentro de un día abierto (ej. el almuerzo, o si sales antes). El resto del día sigue abierto.')}
@@ -187,53 +257,6 @@ export default function Schedule() {
         </ul>
       </section>
 
-      <details className="group" open={advancedOpen}>
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-slate-500">
-          <svg viewBox="0 0 24 24" className="h-4 w-4 transition group-open:rotate-90" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
-          {t('Opciones avanzadas')}
-        </summary>
-        <section id="clientes-por-turno" className="card mt-3 scroll-mt-20 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold">{t('Clientes por turno')}</h2>
-              <p className="text-sm text-slate-500">
-                {t('Cuántos clientes pueden reservar a la misma hora. Por ejemplo, si tienes 2 manicuras trabajando a la vez, pon 2.')}
-              </p>
-            </div>
-            {!canMany && <span className="chip shrink-0 bg-brand/10 font-semibold text-brand">{t('Plan Equipo')}</span>}
-          </div>
-          {canMany && hasTeam ? (
-            // Con equipo, cada persona atiende a una clienta a la vez (como en _free_lane)
-            <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-              {t('Tienes equipo: cada persona (tú también) atiende a 1 cliente a la vez. Para recibir a más clientes a la misma hora, añade a quien trabaje contigo en Equipo.')}
-            </div>
-          ) : canMany ? (
-            <CapacityStepper value={capacity} onChange={(n) => { setDirty(true); setCapacity(n) }} />
-          ) : (
-            <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-              <p>
-                {t('Con tu plan atiendes a')}{' '}<b>{t('1 cliente a la vez')}</b>{t('. Para recibir a varios a la misma hora, pásate a')}{' '}<b>{t('Equipo')}</b>{t(': además, cada persona tiene su agenda y tus clientes eligen con quién reservar.')}
-              </p>
-              {(business.slot_capacity || 1) > 1 && (
-                <p className="mt-1 text-slate-500">{t('Tenías')}{' '}{business.slot_capacity} {t('a la vez: vuelve a funcionar al pasar a Equipo.')}</p>
-              )}
-              <Link to={link('plan')} className="mt-2 inline-block font-semibold text-brand">{t('Pasarme a Equipo →')}</Link>
-            </div>
-          )}
-          {dirty && <p className="text-sm font-semibold text-brand">{t('Recuerda pulsar «Guardar cambios» abajo.')}</p>}
-        </section>
-        <section className="card mt-3 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold">{t('Turnos que se pasan de tiempo')}</h2>
-              <p className="text-sm text-slate-500">
-                {t('Si lo activas, cada cita ocupa solo su turno aunque sus servicios duren más. Ejemplo: con turnos a las 10:00 y a las 12:00, si una clienta reserva a las 10:00 servicios de 2 h 30 min, otra clienta puede reservar a las 12:00 igualmente.')}
-              </p>
-            </div>
-            <Toggle checked={overrun} onChange={(v) => { setDirty(true); setOverrun(v) }} label={t('Turnos que se pasan de tiempo')} />
-          </div>
-        </section>
-      </details>
 
       {error && <Alert>{error}</Alert>}
 

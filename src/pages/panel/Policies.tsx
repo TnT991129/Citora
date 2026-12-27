@@ -69,7 +69,7 @@ export default function Policies() {
   return (
     <div className="space-y-5 pb-10">
       <div>
-        <h1 className="text-2xl font-extrabold">{t('Políticas')}</h1>
+        <h1 className="text-2xl font-extrabold">{t('Reglas de reserva')}</h1>
         <p className="text-sm text-slate-500">{t('Reglas de reserva y lo que leen tus clientas antes de reservar.')}</p>
       </div>
 

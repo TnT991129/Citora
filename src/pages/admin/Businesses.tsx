@@ -1,7 +1,7 @@
 // Pestaña "Negocios" (antes "Dueños"): todos los dueños con su negocio, su estado, sus primeros
 // pasos y sus reservas (solo los de la versión elegida: Cuba o Internacional). Al tocar uno se abre
 // su ficha con las acciones.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Button, CopyButton, LinkButton, PageLoader, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
 import { fullDateFromIso, money } from '../../lib/format'
@@ -327,6 +327,28 @@ function BusinessDrawer({ row, owners, prices, onClose, onChanged, side = false 
           {error && <Alert>{error}</Alert>}
         </div>
 
+        <MoreGroup title="Cambiar">
+          {biz && (
+            <MoreAction icon="globe" onClick={() => setConfirming(r.market === 'int' ? 'to_cu' : 'to_int')}>
+              {r.market === 'int' ? 'Pasar a la versión de Cuba' : 'Pasar a la versión internacional'}
+            </MoreAction>
+          )}
+          {biz && <MoreAction icon="clock" onClick={() => setZoning(true)}>Cambiar zona horaria</MoreAction>}
+          <MoreAction icon="lock" onClick={() => setPassword(true)}>Darle una contraseña provisional</MoreAction>
+        </MoreGroup>
+        {biz && (
+          <MoreGroup title="Regalos e invitaciones">
+            {r.comped
+              ? <MoreAction icon="gift" onClick={() => setConfirming('revoke')}>Quitar la cortesía</MoreAction>
+              : <MoreAction icon="gift" onClick={() => setConfirming('grant')}>Regalar para siempre (cortesía)</MoreAction>}
+            {!r.referral_rewarded && (
+              <MoreAction icon="users" onClick={() => setPickingRef(true)}>
+                {r.referred_by ? 'Cambiar quién lo invitó' : 'Apuntar quién lo invitó'}
+              </MoreAction>
+            )}
+          </MoreGroup>
+        )}
+
         {a && (
           <section className="mt-6">
             <h3 className="text-[13px] font-bold uppercase tracking-[0.12em] text-slate-500">Primeros pasos</h3>
@@ -358,29 +380,12 @@ function BusinessDrawer({ row, owners, prices, onClose, onChanged, side = false 
           )}
         </section>
 
-        <details className="group mt-6">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-slate-500 [&::-webkit-details-marker]:hidden">
-            <Icon name="chevron" className="h-4 w-4 transition group-open:rotate-90" /> Más opciones
-          </summary>
-          <div className="mt-2 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
-            {biz && !r.comped && <MoreAction icon="gift" onClick={() => setConfirming('grant')}>Regalar para siempre (cortesía)</MoreAction>}
-            {biz && r.comped && <MoreAction icon="gift" onClick={() => setConfirming('revoke')}>Quitar la cortesía</MoreAction>}
-            {biz && !r.referral_rewarded && (
-              <MoreAction icon="gift" onClick={() => setPickingRef(true)}>
-                {r.referred_by ? 'Cambiar quién lo invitó' : 'Apuntar quién lo invitó'}
-              </MoreAction>
-            )}
-            {biz && <MoreAction icon="globe" onClick={() => setZoning(true)}>Cambiar zona horaria</MoreAction>}
-            <MoreAction icon="lock" onClick={() => setPassword(true)}>Darle una contraseña provisional</MoreAction>
-            {biz && (
-              <MoreAction icon="globe" onClick={() => setConfirming(r.market === 'int' ? 'to_cu' : 'to_int')}>
-                {r.market === 'int' ? 'Pasar a la versión de Cuba' : 'Pasar a la versión internacional'}
-              </MoreAction>
-            )}
+        {(biz || state === 'sin_negocio') && (
+          <MoreGroup title="Con cuidado">
             {biz && state !== 'vencido' && <MoreAction icon="lock" danger onClick={() => setConfirming('deactivate')}>Inhabilitar</MoreAction>}
             {(state === 'vencido' || state === 'sin_negocio') && <MoreAction icon="x" danger onClick={() => setDeleting(true)}>Eliminar para siempre</MoreAction>}
-          </div>
-        </details>
+          </MoreGroup>
+        )}
       </Drawer>
 
       {confirming && (
@@ -499,6 +504,16 @@ function MiniStat({ value, label }: { value: string; label: string }) {
       <p className="whitespace-nowrap text-[15px] font-extrabold">{value}</p>
       <p className="mt-0.5 text-xs leading-tight text-slate-500">{label}</p>
     </div>
+  )
+}
+
+/** Grupo de acciones de la ficha, siempre a la vista */
+function MoreGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-6">
+      <h3 className="text-[13px] font-bold uppercase tracking-[0.12em] text-slate-500">{title}</h3>
+      <div className="mt-2.5 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">{children}</div>
+    </section>
   )
 }
 
