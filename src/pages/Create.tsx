@@ -16,6 +16,7 @@ import { supabase } from '../lib/supabase'
 import { BUSINESS_TYPES, businessType } from '../lib/templates'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, trialDaysOf } from '../lib/plans'
 import type { Prices } from '../lib/types'
+import { rememberCuba } from '../lib/country'
 import { IS_INT, isCubanPhone, marketBase } from '../lib/market'
 import { panelPath, publicUrl, siteUrl } from '../lib/url'
 import { t as tx } from '../lib/i18n'
@@ -379,6 +380,15 @@ export default function Create() {
               {/* Recarga: la otra versión arranca con lo suyo. El borrador se guarda en el móvil y sigue allí. */}
               <a href={`${marketBase('int')}crear`} className="mt-1 inline-block font-semibold text-amber-900 underline">
                 {tx('¿Tu negocio está fuera de Cuba? Créalo en la versión internacional →')}
+              </a>
+            </div>
+          )}
+          {/* No se detectó que está en Cuba (con VPN, por ejemplo). Solo se avisa: puede tener número cubano y el negocio fuera */}
+          {IS_INT && isCubanPhone(draft.whatsapp) && (
+            <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+              <p><b>{tx('Ese número parece de Cuba.')}</b> {tx('Esta versión de Citora es para negocios fuera de Cuba.')}</p>
+              <a href={`${marketBase('cu')}crear`} onClick={() => rememberCuba(180)} className="mt-1 inline-block font-semibold text-amber-900 underline">
+                {tx('¿Tu negocio está en Cuba? Créalo en la versión de Cuba →')}
               </a>
             </div>
           )}
