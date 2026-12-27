@@ -70,7 +70,7 @@ export function tourSteps(mobile: boolean, demoName: string): TourStep[] {
           {
             route: 'mas' as const, target: 'nav-pagina', tap: true, emoji: '🔗', title: tx('Tu página de reservas'),
             text: <>{tx('Aquí está todo lo que ven tus clientes: tu enlace, tus servicios, tu horario…')}</>,
-            doit: <>{tx('Toca')}{' '}<b>{tx('Mi página')}</b></>,
+            doit: <>{tx('Toca')}{' '}<b>{tx('Enlace y compartir')}</b></>,
           },
         ]
       : [

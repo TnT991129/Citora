@@ -57,7 +57,7 @@ export const SECTIONS: NavSection[] = [
     items: [
       { id: 'negocio', sub: 'negocio', label: t('Enlace y compartir'), icon: 'link', keywords: t('mi negocio enlace compartir') },
       { id: 'servicios', sub: 'servicios', label: t('Servicios y precios'), icon: 'scissors' },
-      { id: 'horario', sub: 'horario', label: t('Horario'), icon: 'clock', keywords: t('días cerrados bloquear horas vacaciones') },
+      { id: 'horario', sub: 'horario', label: t('Horario'), icon: 'clock', keywords: t('días cerrados bloquear horas vacaciones clientes por turno a la vez cita se pasa de hora ocupa turno siguiente') },
       { id: 'apariencia', sub: 'apariencia', label: t('Apariencia'), icon: 'palette', keywords: t('colores logo portada') },
       { id: 'galeria', sub: 'galeria', label: t('Galería'), icon: 'image', keywords: t('fotos') },
       { id: 'opiniones', sub: 'opiniones', label: t('Opiniones'), icon: 'star', keywords: t('reseñas') },

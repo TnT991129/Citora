@@ -12,7 +12,7 @@ import { shareLink, waLink } from '../../lib/whatsapp'
 import { usePanel } from './context'
 import { Icon } from './Panel'
 import { Chip, Row, RowList, SectionTitle } from './rows'
-import { firstSub, SECTIONS } from './nav'
+import { SECTIONS } from './nav'
 import { t as tx } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 
@@ -36,8 +36,8 @@ export function usePushOnThisDevice(): boolean | null {
   return on
 }
 
-/** «Más» (móvil): el buscador y el resto de secciones en cuadrícula; debajo, lo de la cuenta que más
- *  se busca (los avisos) y la ayuda. Las herramientas ya no se activan: todas están en su sección. */
+/** «Más» (móvil): el buscador y todas las opciones a la vista, agrupadas por sección (Agenda y Clientes
+ *  ya están en la barra de abajo); al final, la cuenta y la ayuda. Las herramientas ya no se activan: todas están en su sección. */
 export default function More() {
   const { business, status, link, showNews } = usePanel()
   const push = usePushOnThisDevice()
@@ -57,14 +57,20 @@ export default function More() {
         <span className="truncate">{tx('Buscar o ir a…')}</span>
       </button>
 
-      <div className="pn-grid">
-        {SECTIONS.filter((s) => !['agenda', 'clientes', 'dinero'].includes(s.id)).map((s) => (
-          <Link key={s.id} to={link(firstSub(s))} className="pn-tile" data-tour={`nav-${s.id}`}>
-            <span className="pn-ti"><Icon name={s.icon} className="h-5 w-5" /></span>
-            {s.label}
-          </Link>
-        ))}
-      </div>
+      {['pagina', 'equipo', 'atraer', 'dinero'].map((id) => SECTIONS.find((s) => s.id === id)!).map((s) => (
+        <section key={s.id}>
+          <SectionTitle>{s.id === 'equipo' ? tx('Equipo y reservas') : s.label}</SectionTitle>
+          <div className="pn-grid">
+            {s.items.filter((i) => i.sub !== undefined && !i.locked).map((i, n) => (
+              // El tutorial señala la primera de cada sección (nav-pagina: el enlace para compartir)
+              <Link key={i.id} to={link(i.sub)} className="pn-tile" data-tour={n === 0 ? `nav-${s.id}` : undefined}>
+                <span className="pn-ti"><Icon name={i.icon} className="h-5 w-5" /></span>
+                {i.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <div>
         <SectionTitle>{tx('Tu cuenta')}</SectionTitle>
@@ -79,6 +85,8 @@ export default function More() {
           />
           <Row icon="card" title={tx('Mensualidad')} sub={planSub} to={link('plan')} />
           <Row icon="gift" title={tx('Invita y gana meses')} sub={tx('1 mes gratis por cada negocio que invites')} to={link('invita')} />
+          <Row icon="download" title={tx('Respaldo')} sub={tx('Descarga tus datos en Excel')} to={link('respaldo')} />
+          <Row icon="help" title={tx('Ayuda')} sub={tx('Tutorial y hablar con una persona')} to={link('ayuda')} />
         </RowList>
       </div>
 

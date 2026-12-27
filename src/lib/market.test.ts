@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { currencyFields, currencyMode } from './format'
-import { isCubanPhone } from './market'
+import { isCubanPhone, marketForPhone } from './market'
 
 describe('versión de Citora (Cuba o internacional)', () => {
   it('reconoce los WhatsApp de Cuba, con o sin el 53', () => {
@@ -13,6 +13,13 @@ describe('versión de Citora (Cuba o internacional)', () => {
     expect(isCubanPhone('+1 305 555 1234')).toBe(false)
     expect(isCubanPhone('5355')).toBe(false)
     expect(isCubanPhone('')).toBe(false)
+  })
+  it('la versión de un negocio nuevo la decide su número', () => {
+    expect(marketForPhone('+53 5 555 1234', 'int')).toBe('cu')
+    expect(marketForPhone('+1 305 555 1234', 'int')).toBe('int')
+    // 8 cifras sin código: puede ser de Centroamérica
+    expect(marketForPhone('7204 1234', 'int')).toBe('int')
+    expect(marketForPhone('5555 1234', 'cu')).toBe('cu')
   })
 })
 

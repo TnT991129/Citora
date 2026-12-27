@@ -8,7 +8,7 @@ import { useSession } from '../lib/auth'
 import { inkRgb, setBrandColor } from '../lib/brand'
 import { ColorPicker } from '../components/ColorPicker'
 import { track } from '../lib/analytics'
-import { changeCurrency, createBusinessFromDraft, draftSlots, loadDraft, newDraft, saveDraft, type Draft } from '../lib/draft'
+import { changeCurrency, createBusinessFromDraft, draftSlots, draftToCuba, loadDraft, newDraft, saveDraft, type Draft } from '../lib/draft'
 import { DEFAULT_TOOLS, saveOnboarding, type SkipKey } from '../lib/onboarding'
 import { errorMessage } from '../lib/errors'
 import { cleanPhone, currencyFields, currencyOptions, duration, money, price, slugify, WEEKDAYS_SHORT } from '../lib/format'
@@ -16,7 +16,8 @@ import { supabase } from '../lib/supabase'
 import { BUSINESS_TYPES, businessType } from '../lib/templates'
 import { DEFAULT_PRICE, DEFAULT_TEAM_PRICE, trialDaysOf } from '../lib/plans'
 import type { Prices } from '../lib/types'
-import { IS_INT, isCubanPhone, marketBase } from '../lib/market'
+import { rememberCuba } from '../lib/country'
+import { IS_INT, isCubanPhone, marketBase, marketForPhone } from '../lib/market'
 import { panelPath, publicUrl, siteUrl } from '../lib/url'
 import { t as tx } from '../lib/i18n'
 import { LangSwitch } from '../components/LangSwitch'
@@ -53,7 +54,10 @@ export default function Create() {
     if (!IS_INT && cur !== 'CUP' && cur !== 'USD' && cur !== 'AMBAS') return { ...d, currency: 'CUP', services: changeCurrency(d.services, d.type, cur, 'CUP') }
     return d
   })
-  const [step, setStep] = useState(0)
+  // ?paso=moneda: viene de la internacional porque su número es de Cuba; sigue donde estaba
+  const [step, setStep] = useState(() =>
+    !IS_INT && new URLSearchParams(window.location.search).get('paso') === 'moneda'
+      && draft.name.trim().length >= 2 && draft.slug.length >= 3 && isCubanPhone(draft.whatsapp) ? 2 : 0)
   // Hacia dónde se va (para que el paso nuevo entre por la derecha o por la izquierda)
   const prevStep = useRef(0)
   const dir = step >= prevStep.current ? 1 : -1
@@ -149,12 +153,16 @@ export default function Create() {
   const main = currencyFields(mode).currency
   const rate = mode === 'AMBAS' ? Number(draft.usd_rate) || 0 : 0
 
+  const goesToCuba = IS_INT && marketForPhone(draft.whatsapp) === 'cu'
+
   const stepValid = (): string | null => {
     if (step === 1) {
       if (draft.name.trim().length < 2) return tx('Escribe el nombre de tu negocio.')
       if (draft.slug.length < 3) return tx('Elige el enlace de tu app (mínimo 3 caracteres).')
       if (slugState === 'taken') return tx('Ese enlace ya está en uso. Prueba otro.')
       if (cleanPhone(draft.whatsapp).length < 8) return tx('Escribe tu número de WhatsApp con el código del país (ej. {v}).', { v: IS_INT ? '1 305 555 1234' : '53 5555 5555' })
+      // 8 cifras sin código: puede ser de Cuba o de Centroamérica, y sin él los enlaces de WhatsApp no abren
+      if (IS_INT && !goesToCuba && isCubanPhone(draft.whatsapp)) return tx('Escribe el número con el código del país delante. Si es de Cuba, empieza por 53.')
       // La versión de Cuba es para negocios con WhatsApp de Cuba (ver market.ts)
       if (!IS_INT && !isCubanPhone(draft.whatsapp)) return tx('Ese número no es de Cuba. Si tu negocio está fuera de Cuba, créalo en la versión internacional (enlace debajo del WhatsApp).')
     }
@@ -177,6 +185,13 @@ export default function Create() {
       return
     }
     setError(null)
+    if (step === 1 && goesToCuba) {
+      saveDraft(draftToCuba(draft))
+      rememberCuba(180)
+      // Recarga: la otra versión arranca con lo suyo
+      window.location.assign(`${marketBase('cu')}crear?paso=moneda`)
+      return
+    }
     // Si antes lo saltó y ahora lo rellena, ya no cuenta como saltado
     const sk = SKIP[step]
     const d = sk && draft.skipped?.includes(sk.key) ? { ...draft, skipped: draft.skipped.filter((k) => k !== sk.key) } : draft
@@ -381,6 +396,12 @@ export default function Create() {
                 {tx('¿Tu negocio está fuera de Cuba? Créalo en la versión internacional →')}
               </a>
             </div>
+          )}
+          {/* La versión la decide el número: al pulsar «Siguiente» sigue en /cu/ (ver next) */}
+          {goesToCuba && (
+            <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+              <b>{tx('Tu número es de Cuba.')}</b> {tx('Al pulsar «Siguiente» seguirás en la versión de Cuba, con precios en CUP.')}
+            </p>
           )}
           <Field label={tx('Dirección (opcional)')}>
             <input className="input" value={draft.address} maxLength={120} placeholder={tx('Calle, número, municipio')} onChange={(e) => update({ address: e.target.value })} />
