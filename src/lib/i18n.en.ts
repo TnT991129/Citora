@@ -819,6 +819,7 @@ export const EN: Record<string, string> = {
   "Tu plan vence en": "Your plan expires in",
   "Tu plan vence": "Your plan expires",
   "hoy": "today",
+  "Tu sesión caducó y no se pudo renovar. Revisa tu conexión y que la hora del móvil esté en automático, y vuelve a intentarlo.": "Your session expired and couldn't be renewed. Check your connection and that your phone's time is set to automatic, then try again.",
   "mañana": "tomorrow",
   "a las {time}": "at {time}",
   "Pago en revisión": "Payment under review",

@@ -43,6 +43,18 @@ export function clockSkewSeconds(base: BaseStorage | null = browserStorage()): n
 }
 
 /**
+ * El servidor acaba de decir que esta sesión caducó: ya pasó su hora, así que el desfase guardado no vale
+ * (cambiaron la hora del móvil después de medirlo). Se corrige para que aquí también conste caducada; el
+ * bueno se mide solo con la sesión nueva.
+ */
+export function noteExpired(token: string, base: BaseStorage | null = browserStorage(), now: () => number = Date.now): void {
+  const jwt = decodeJwt(token)
+  if (!base || typeof jwt?.exp !== 'number' || typeof jwt.iat !== 'number') return
+  const most = Math.floor(now() / 1000) - jwt.exp
+  if (clockSkewSeconds(base) > most) base.setItem(SKEW_KEY, JSON.stringify({ iat: jwt.iat, skew: most }))
+}
+
+/**
  * La hora de ahora (ms) según el servidor: el reloj del móvil menos su desfase. En Cuba mucha gente
  * adelantó el reloj a mano porque el móvil cambió la hora en noviembre y el país no.
  */
