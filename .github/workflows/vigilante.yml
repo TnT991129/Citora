@@ -1,0 +1,50 @@
+# El vigilante: cada media hora comprueba que Citora funciona y, si algo va mal, escribe por Telegram.
+# Solo mira y avisa: de la base de datos solo lee, y nunca arregla, borra ni publica nada.
+# Qué comprueba y cómo se activa: README, «El vigilante». El código está en scripts/vigilante.mjs.
+#
+# El repositorio es público: aquí solo se escriben cantidades. El detalle va únicamente por Telegram, y lo que
+# recuerda entre una revisión y otra (para no repetir avisos) se guarda cifrado.
+#
+# Secretos (Settings > Secrets and variables > Actions):
+#   VIGILANTE_BOT_TOKEN  la clave de un bot de Telegram aparte, solo para esto (te la da @BotFather)
+#   VIGILANTE_CHAT_ID    tu número de chat (te lo dice el propio bot, ver README)
+#   SUPABASE_DB_URL, VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY ya los usan los otros flujos
+name: Vigilante
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: vigilante
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: vigilante-estado.bin
+          key: vigilante-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: vigilante-
+      - name: Comprobar y avisar
+        run: node scripts/vigilante.mjs
+        env:
+          VIGILANTE_BOT_TOKEN: ${{ secrets.VIGILANTE_BOT_TOKEN }}
+          VIGILANTE_CHAT_ID: ${{ secrets.VIGILANTE_CHAT_ID }}
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/cache/save@v4
+        if: hashFiles('vigilante-estado.bin') != ''
+        with:
+          path: vigilante-estado.bin
+          key: vigilante-${{ github.run_id }}-${{ github.run_attempt }}

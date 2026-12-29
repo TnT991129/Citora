@@ -79,6 +79,31 @@ Usa la dirección y la clave de los avisos push, que tienen que estar configurad
 **Lista de espera que avisa sola:** primero vuelve a pegar `supabase/functions/telegram/index.ts` en la función y
 despliégala; después aplica `telegram-espera.sql` igual que en el paso 4. Se pausa con el mismo botón.
 
+## El vigilante (avisa si algo falla)
+
+Cada media hora comprueba Citora y te escribe por Telegram **solo si algo falla o se arregla**, más un resumen los
+lunes. Si un lunes no llega, el vigilante está parado: mira la pestaña Actions. Solo mira y avisa; nunca cambia nada.
+
+Comprueba: que la web abre, que el servidor responde, que se cargan los horarios para reservar, que las tareas
+automáticas se ejecutan, que los envíos no fallan, que nadie sin cuenta puede leer las tablas, que hay respaldo del día,
+que la última publicación salió bien y que las librerías no tienen fallos graves conocidos.
+
+**Activarlo:**
+
+1. En Telegram, escribe a `@BotFather`, manda `/newbot` y crea un bot **nuevo**, solo para esto (no el de los
+   recordatorios). Abre tu bot y pulsa **Iniciar**.
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret: `VIGILANTE_BOT_TOKEN`, con la clave que te
+   dio. No la pegues en ningún chat.
+3. Actions → **Vigilante** → Run workflow. El bot te escribe tu número de chat.
+4. Guarda ese número como otro secreto, `VIGILANTE_CHAT_ID`, y lanza el vigilante otra vez. Te confirmará que está en marcha.
+
+**Segundo vigilante, fuera de GitHub:** GitHub a veces se retrasa, y si se cae no puede avisar. En
+[UptimeRobot](https://uptimerobot.com) (plan gratis) crea dos monitores HTTP con aviso a tu correo:
+
+- `https://citora-app.com`
+- `https://TU-PROYECTO.supabase.co/rest/v1/rpc/get_public_prices?apikey=TU_ANON_KEY` (la clave pública, `VITE_SUPABASE_ANON_KEY`;
+  **nunca** la `service_role`)
+
 ## Trabajar en tu computadora
 
 ```bash

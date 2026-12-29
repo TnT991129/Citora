@@ -12,3 +12,4 @@ supabase/.temp
 *.keystore
 *.jks
 signing-key-info.txt
+vigilante-estado.bin
