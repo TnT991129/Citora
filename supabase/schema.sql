@@ -461,6 +461,9 @@ alter table public.businesses add column if not exists comped boolean not null d
 -- exactamente (ver admin_revoke_free) si se regaló por error.
 alter table public.businesses add column if not exists comped_prev_plan text;
 alter table public.businesses add column if not exists comped_prev_paid_until timestamptz;
+-- Cuándo lo inhabilitó el administrador por última vez (admin_deactivate_business): al corregir un pago,
+-- los meses pagados antes de ese momento no vuelven, pero los de después sí cuentan (ver _replay_payments).
+alter table public.businesses add column if not exists deactivated_at timestamptz;
 
 -- Políticas: reglas de reserva que personaliza el dueño, más un texto libre (columna "policies").
 -- reschedule_notice_hours: plazo para cambiar (puede ser distinto de cancelar). max_reschedules:
@@ -662,6 +665,9 @@ alter table public.payments add column if not exists currency text not null defa
   check (currency in ('CUP', 'USD'));
 -- Mes regalado (por invitar o por venir invitado): cuenta para la fecha pagada, no como pago en las cifras
 alter table public.payments add column if not exists bonus boolean not null default false;
+-- Si se pagó con la prueba gratis en marcha, hasta cuándo llegaba: el mes pagado empieza al acabar la
+-- prueba. Se guarda para que al corregir un pago salga la misma cuenta (ver _replay_payments).
+alter table public.payments add column if not exists trial_until timestamptz;
 alter table public.payment_claims add column if not exists currency text not null default 'CUP'
   check (currency in ('CUP', 'USD'));
 
@@ -1070,6 +1076,19 @@ returns text language sql stable set search_path = public as $$
     else 'vencido'
   end;
 $$;
+
+-- Hasta cuándo queda pagado al sumar meses desde un momento: siempre hasta el final de ese día en la zona
+-- del negocio. El panel enseña solo el día ("pagado hasta el 29"), así que el 29 tiene que funcionar entero.
+create or replace function public._paid_until(p_from timestamptz, p_months int, p_tz text)
+returns timestamptz language sql stable set search_path = public as $$
+  select (((p_from at time zone p_tz) + make_interval(months => p_months))::date + 1)::timestamp at time zone p_tz
+         - interval '1 second';
+$$;
+
+-- Los planes pagados antes de esta regla acababan a la hora en que se activaron: se alargan hasta el
+-- final de ese mismo día. Volver a ejecutarlo no suma nada.
+update public.businesses set paid_until = _paid_until(paid_until, 0, timezone)
+ where paid_until > now() and not comped and paid_until < _paid_until(paid_until, 0, timezone);
 
 -- Qué incluye cada plan (igual que hasModule en src/lib/plans.ts):
 --   Básico ('inicio'): reservas, agenda, WhatsApp, clientes y complementos
@@ -1680,6 +1699,7 @@ begin
     new.comped := old.comped;
     new.comped_prev_plan := old.comped_prev_plan;
     new.comped_prev_paid_until := old.comped_prev_paid_until;
+    new.deactivated_at := old.deactivated_at;
     new.market := old.market;
     new.referred_by := old.referred_by;
     new.referral_rewarded := old.referral_rewarded;
@@ -4276,6 +4296,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'plan', plan,
     'trial_ends_at', trial_ends_at,
     'paid_until', paid_until,
+    -- Mandó un comprobante y todavía no se ha revisado: el panel se lo dice en vez de pedirle que pague
+    'pending_claim', exists (select 1 from payment_claims c where c.business_id = businesses.id and c.status = 'pendiente'),
     'code', code)
   from businesses where owner_id = auth.uid();
 $$;
@@ -5332,15 +5354,18 @@ begin
   -- Básico solo existe en la versión internacional
   if p_plan = 'inicio' and b.market <> 'int' then raise exception 'PLAN_INVALIDO'; end if;
 
-  -- Si aún tiene meses pagados, se suman al final; si no, empiezan hoy
-  v_until := greatest(now(), coalesce(b.paid_until, now())) + make_interval(months => p_months);
+  -- Si aún tiene meses pagados o días de prueba, se suman al final; si no, empiezan hoy. Con cortesía
+  -- cuenta lo que tenía pagado antes de regalársela (su fecha de ahora es de dentro de 100 años).
+  v_until := _paid_until(
+    greatest(now(), case when b.comped then b.comped_prev_paid_until else b.paid_until end, b.trial_ends_at),
+    p_months, b.timezone);
   -- Un pago real ya no es cortesía, aunque antes se le haya regalado la app
   update businesses set plan = p_plan, paid_until = v_until, comped = false,
                         comped_prev_plan = null, comped_prev_paid_until = null
    where id = b.id;
-  insert into payments (business_id, plan, months, amount, note, paid_until, created_by, business_name, business_code, currency)
+  insert into payments (business_id, plan, months, amount, note, paid_until, created_by, business_name, business_code, currency, trial_until)
   values (b.id, p_plan, p_months, p_amount, nullif(btrim(coalesce(p_note, '')), ''), v_until, p_by, b.name, b.code,
-          case when b.market = 'int' then 'USD' else 'CUP' end);
+          case when b.market = 'int' then 'USD' else 'CUP' end, case when b.trial_ends_at > now() then b.trial_ends_at end);
   -- Vino invitado por otro negocio: con su primer pago, un mes gratis para los dos
   if b.referred_by is not null and not b.referral_rewarded then
     perform _reward_referral(b.id);
@@ -5367,16 +5392,16 @@ begin
   if not found or b.referred_by is null or b.referral_rewarded then return; end if;
   update businesses set referral_rewarded = true where id = b.id;
 
-  v_until := greatest(now(), coalesce(b.paid_until, now())) + interval '1 month';
+  v_until := _paid_until(greatest(now(), b.paid_until, b.trial_ends_at), 1, b.timezone);
   update businesses set paid_until = v_until where id = b.id;
-  insert into payments (business_id, plan, months, amount, note, paid_until, business_name, business_code, currency, bonus)
+  insert into payments (business_id, plan, months, amount, note, paid_until, business_name, business_code, currency, bonus, trial_until)
   values (b.id, coalesce(b.plan, 'basico'), 1, 0, 'Mes gratis por venir invitado', v_until, b.name, b.code,
-          case when b.market = 'int' then 'USD' else 'CUP' end, true);
+          case when b.market = 'int' then 'USD' else 'CUP' end, true, case when b.trial_ends_at > now() then b.trial_ends_at end);
 
   select * into r from businesses where id = b.referred_by for update;
   if not found or r.comped then return; end if;
   if business_status(r.plan, r.trial_ends_at, r.paid_until) = 'activo' then
-    v_until := r.paid_until + interval '1 month';
+    v_until := _paid_until(r.paid_until, 1, r.timezone);
     update businesses set paid_until = v_until where id = r.id;
     insert into payments (business_id, plan, months, amount, note, paid_until, business_name, business_code, currency, bonus)
     values (r.id, r.plan, 1, 0, 'Mes gratis por invitar a ' || b.name, v_until, r.name, r.code,
@@ -5585,8 +5610,9 @@ $$;
 -- Vuelve a calcular hasta cuándo tiene pagado un negocio después de cambiar o borrar uno de sus
 -- pagos: repasa sus pagos en orden, igual que admin_activate_plan (si aún tenía meses, los nuevos se
 -- suman al final; si no, empiezan el día del pago), y le pone el plan del último pago.
--- p_old_until: hasta cuándo tenía pagado antes del cambio. Si se le inhabilitó antes de esa fecha
--- (admin_deactivate_business), no se le devuelven los días al recalcular.
+-- Si se le inhabilitó (admin_deactivate_business), los días que le quedaban entonces no vuelven, pero los
+-- pagos de después cuentan enteros. p_old_until: hasta cuándo tenía pagado antes del cambio; solo se usa
+-- con los inhabilitados antes de que se guardara la fecha (deactivated_at).
 create or replace function public._replay_payments(p_business uuid, p_old_until timestamptz)
 returns void language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -5595,18 +5621,23 @@ declare
   v_until timestamptz;
   v_plan text;
   v_cur timestamptz;
+  v_last timestamptz;
 begin
   if p_business is null then return; end if;
   select * into b from businesses where id = p_business for update;
   if not found then return; end if;
-  for r in select id, plan, months, created_at from payments where business_id = p_business order by created_at, id loop
-    v_until := greatest(r.created_at, coalesce(v_until, r.created_at)) + make_interval(months => r.months);
+  for r in select id, plan, months, created_at, trial_until from payments where business_id = p_business order by created_at, id loop
+    if r.created_at > b.deactivated_at then v_until := least(v_until, b.deactivated_at); end if;
+    v_until := _paid_until(greatest(r.created_at, v_until, r.trial_until), r.months, b.timezone);
+    v_last := r.created_at;
     v_plan := r.plan;
     update payments set paid_until = v_until where id = r.id;
   end loop;
   -- Con la cortesía activa, lo que cambia es la fecha a la que vuelve si se le quita
   v_cur := case when b.comped then b.comped_prev_paid_until else b.paid_until end;
-  if v_until is not null and v_cur is not null and p_old_until is not null and v_cur < p_old_until then
+  if b.deactivated_at is not null then
+    if v_last <= b.deactivated_at then v_until := least(v_until, b.deactivated_at); end if;
+  elsif v_until is not null and v_cur is not null and p_old_until is not null and v_cur < p_old_until then
     v_until := least(v_until, v_cur);
   end if;
   if b.comped then
@@ -5741,7 +5772,8 @@ begin
   if not is_platform_admin() then raise exception 'NO_AUTORIZADO'; end if;
   update businesses
      set paid_until = case when paid_until is null then null else least(paid_until, now()) end,
-         trial_ends_at = least(trial_ends_at, now())
+         trial_ends_at = least(trial_ends_at, now()),
+         deactivated_at = case when comped then deactivated_at else now() end
    where id = p_business;
 end;
 $$;
@@ -6388,6 +6420,7 @@ revoke execute on function public._purge_expired_trials() from anon, authenticat
 revoke execute on function public._replay_payments(uuid, timestamptz) from anon, authenticated;
 revoke execute on function public._activate_plan(uuid, text, int, numeric, text, uuid) from anon, authenticated;
 revoke execute on function public._reward_referral(uuid) from anon, authenticated;
+revoke execute on function public._paid_until(timestamptz, int, text) from anon, authenticated;
 revoke execute on function public._cancel_unpaid_deposits() from anon, authenticated;
 revoke execute on function public.online_order_price(uuid, text, int) from anon, authenticated;
 revoke execute on function public.online_payment_complete(text, numeric, text, text) from anon, authenticated;

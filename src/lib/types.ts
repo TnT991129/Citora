@@ -359,6 +359,8 @@ export interface MyStatus {
   plan: PlanKey | null
   trial_ends_at: string
   paid_until: string | null
+  /** Mandó un comprobante que aún no se ha revisado (no viene si la base de datos es anterior) */
+  pending_claim?: boolean
   code: string
 }
 

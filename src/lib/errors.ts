@@ -92,6 +92,7 @@ export function errorMessage(err: unknown): string {
   if (/User already registered/i.test(raw)) return t('Ya existe una cuenta con ese correo. Entra con tu contraseña.')
   if (/Email not confirmed/i.test(raw)) return t('Confirma tu correo antes de entrar (revisa tu bandeja de entrada).')
   if (/Password should be at least/i.test(raw)) return t('La contraseña debe tener al menos 6 caracteres.')
+  if (/JWT expired|PGRST303/i.test(raw)) return t('Tu sesión caducó y no se pudo renovar. Revisa tu conexión y que la hora del móvil esté en automático, y vuelve a intentarlo.')
   if (/rate limit/i.test(raw)) return t('Demasiados intentos. Espera unos minutos y vuelve a probar.')
   if (/schema cache|column .* does not exist|Could not find the/i.test(raw)) {
     return 'La base de datos no está actualizada: hay que volver a ejecutar supabase/schema.sql en Supabase.'

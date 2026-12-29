@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Button, CopyButton, LinkButton, LoadError, PageLoader, StatusBadge, WhatsAppIcon, flash } from '../../components/ui'
 import { errorMessage } from '../../lib/errors'
-import { daysLeft, fullDateFromIso, money } from '../../lib/format'
+import { calendarDaysLeft, fullDateFromIso, money, timeOf } from '../../lib/format'
 import { shrinkImage, imageExt } from '../../lib/image'
 import { includedIn, MODULES, PAID_PLANS, planName, PLANS, type PaidPlan } from '../../lib/plans'
 import { supabase } from '../../lib/supabase'
@@ -51,7 +51,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   // Plan que paga: el que ya tiene; si no, Equipo si ya usa equipo y Solo si no
   const [plan, setPlan] = useState<PaidPlan>(() => (status.plan === 'ultra' || (!status.plan && team > 0) ? 'ultra' : status.plan === 'inicio' && PAID_PLANS.includes('inicio') ? 'inicio' : 'basico'))
   // Prueba: cuántos días le quedan y qué parte ya usó (para la barra)
-  const trialLeft = daysLeft(status.trial_ends_at)
+  const trialLeft = calendarDaysLeft(status.trial_ends_at, business.timezone)
   const trialTotal = Math.max(1, Math.round((new Date(status.trial_ends_at).getTime() - new Date(business.created_at).getTime()) / 86400000))
   const trialUsed = Math.min(100, Math.max(4, Math.round(((trialTotal - Math.max(trialLeft, 0)) / trialTotal) * 100)))
   const sinceDays = Math.max(1, Math.ceil((Date.now() - new Date(business.created_at).getTime()) / 86400000))
@@ -74,6 +74,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
 
   // La declaración pendiente más reciente: para que el dueño vea claro que ya nos llegó
   const sentClaim = claims.find((c) => c.status === 'pendiente') || null
+  const inReview = Boolean(sentClaim || status.pending_claim)
   // Si algo no carga (conexión lenta), se dice y se puede reintentar: sin «Tus declaraciones» el dueño
   // podría creer que su pago no llegó
   const [loadFailed, setLoadFailed] = useState<{ info?: boolean; lists?: boolean }>({})
@@ -92,10 +93,11 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
     loadClaims()
   }
 
+  // También cuando cambia el estado (Panel lo mira cada poco): un comprobante recién aprobado o rechazado
   useEffect(() => {
     loadAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [status.status, status.pending_claim])
 
   // Versión internacional: si un pago con PayPal se quedó a medias (PayPal cobró pero se cortó la
   // conexión antes de sumar los meses), al abrir esta página se apunta solo. No cobra nada nuevo.
@@ -182,6 +184,7 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
     setNote('')
     setAnother(false)
     loadClaims()
+    void reloadBusiness()
   }
 
   // Cortesía: no paga mensualidad; no se le enseñan planes, tarjeta ni pagos
@@ -217,8 +220,13 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-extrabold">{blocked ? t('Activa tu app') : t('Mensualidad')}</h1>
-        {blocked && (
+        <h1 className="text-2xl font-extrabold">{!blocked ? t('Mensualidad') : inReview ? t('Pago en revisión') : t('Activa tu app')}</h1>
+        {blocked && inReview && (
+          <p className="mt-1 text-slate-600">
+            {t('Ya nos llegó tu comprobante: no tienes que hacer nada más ni pagar otra vez. Tu app se activa sola en cuanto lo confirmemos, y mientras tanto no se borra nada.')}
+          </p>
+        )}
+        {blocked && !inReview && (
           <p className="mt-1 text-slate-600">
             {t('Tu prueba o tu mensualidad terminó. Paga la mensualidad para que tus clientes vuelvan a reservar.')}{' '}
             {purgeDay ? <b>{t('Si no pagas, tu app se borra para siempre el')}{' '}{purgeDay}.</b> : t('No se ha borrado nada.')}
@@ -231,10 +239,11 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
           <p className="text-lg font-bold">
             {status.status === 'prueba' && <>{t('Prueba gratis, con todo incluido (plan Equipo)')}</>}
             {status.status === 'activo' && <>{planName(status.plan)} {t('· pagado hasta el')}{' '}{fullDateFromIso(status.paid_until!, business.timezone)}</>}
-            {status.status === 'vencido' && <>{t('Inhabilitada')}</>}
+            {status.status === 'vencido' && (inReview ? <>{t('Pago en revisión')}</> : <>{t('Inhabilitada')}</>)}
           </p>
           {status.status === 'prueba'
             ? <span className="chip bg-brand/10 text-brand">{trialLeft <= 0 ? t('Último día') : t('Quedan {trialLeft} {v}', { trialLeft: trialLeft, v: trialLeft === 1 ? t('día') : t('días') })}</span>
+            : status.status === 'vencido' && inReview ? <span className="chip bg-amber-100 text-amber-700">{t('Pendiente')}</span>
             : <StatusBadge status={status.status} />}
         </div>
         {status.status === 'prueba' && (
@@ -243,11 +252,15 @@ export default function PlanPage({ blocked }: { blocked?: boolean }) {
               <div className="h-full rounded-full bg-brand transition-all duration-700" style={{ width: `${trialUsed}%` }} />
             </div>
             <p className="mt-2 text-sm text-slate-500">
-              {t('Termina el')}{' '}{fullDateFromIso(status.trial_ends_at, business.timezone)}{t('. Si no pagas, tu página deja de aceptar reservas, y a los 5 días tu app se borra.')}
+              {t('Termina el')}{' '}{fullDateFromIso(status.trial_ends_at, business.timezone)} {t('a las {time}', { time: timeOf(status.trial_ends_at, business.timezone, true).replace(/\.$/, '') })}{inReview ? '.' : t('. Si no pagas, tu página deja de aceptar reservas, y a los 5 días tu app se borra.')}
             </p>
           </>
         )}
       </section>
+
+      {status.status === 'prueba' && (
+        <p className="px-1 text-sm font-semibold text-emerald-700">{t('Si pagas ahora no pierdes los días de prueba: el mes que pagas empieza cuando termine.')}</p>
+      )}
 
       {progress && progress.bookings > 0 && !blocked && (
         <section>

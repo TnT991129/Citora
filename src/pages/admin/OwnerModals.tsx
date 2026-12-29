@@ -202,7 +202,7 @@ export function ActivateModal({ business, prices, onClose, onDone, plan: initial
         <Field label="Nota (opcional)">
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej. Transfermóvil 14:32" />
         </Field>
-        <p className="text-xs text-slate-500">Si todavía tiene meses pagados, los nuevos se suman al final.</p>
+        <p className="text-xs text-slate-500">Si todavía tiene meses pagados o días de prueba, los nuevos se suman al final. Vale hasta el final del último día.</p>
         {error && <Alert>{error}</Alert>}
       </div>
     </Modal>

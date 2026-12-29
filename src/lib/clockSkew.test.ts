@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockSafeStorage, clockSkewSeconds } from './clockSkew'
+import { clockSafeStorage, clockSkewSeconds, noteExpired } from './clockSkew'
 
 function memory() {
   const m = new Map<string, string>()
@@ -37,6 +37,21 @@ describe('reloj del móvil mal puesto', () => {
     now += 50 * 60 * 1000
     store.setItem('sb', session(SERVER))
     expect(clockSkewSeconds(base)).toBe(3600)
+  })
+
+  it('si se corrige la hora del móvil después de entrar, la sesión caducada consta como caducada', () => {
+    const base = memory()
+    let now = (SERVER + 3600) * 1000
+    const store = clockSafeStorage(base, () => now)
+    store.setItem('sb', session(SERVER))
+    // 70 minutos después, con el reloj ya bien: el móvil cree que le queda casi una hora
+    now = (SERVER + 4200) * 1000
+    expect(JSON.parse(store.getItem('sb')!).expires_at).toBeGreaterThan(now / 1000)
+    noteExpired(jwt(SERVER), base, () => now)
+    expect(JSON.parse(store.getItem('sb')!).expires_at).toBeLessThanOrEqual(now / 1000)
+    // La sesión nueva vuelve a medir: sin desfase
+    store.setItem('sb', session(SERVER + 4200))
+    expect(clockSkewSeconds(base)).toBe(0)
   })
 
   it('con el reloj bien no toca nada', () => {

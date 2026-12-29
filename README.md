@@ -97,7 +97,7 @@ Dos planes (los precios se cambian en `/admin` → Ajustes): **Citora Solo, 1.50
 1. El dueño va a **Más → Mensualidad**, elige su plan (Solo o Equipo) y cuántos meses, ve tu tarjeta y el importe.
 2. Pulsa **Enviar comprobante**: se abre WhatsApp con un mensaje ya escrito (meses, negocio, código, importe) y adjunta la captura.
 3. Compruebas que el dinero llegó a tu tarjeta.
-4. En `/admin` → **Cobros** apruebas el comprobante (o en **Negocios** buscas el negocio por su código y pulsas **Registrar pago**). Si aún le quedaban meses, se suman al final.
+4. En `/admin` → **Cobros** apruebas el comprobante (o en **Negocios** buscas el negocio por su código y pulsas **Registrar pago**). Si aún le quedaban meses o días de prueba, se suman al final. El plan vale hasta el final del último día, en la hora del negocio.
 
 ## Seguridad
 
