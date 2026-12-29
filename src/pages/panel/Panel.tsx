@@ -112,18 +112,19 @@ export default function Panel() {
   // El estado del plan se vuelve a mirar al volver a la app y cada cierto tiempo (más a menudo si está
   // bloqueada): en cuanto se aprueba su pago, el panel se abre solo. No recarga lo que esté escribiendo.
   const checkStatus = useCallback(async () => {
+    const { data, error: e } = await supabase.rpc('get_my_business_status')
+    if (e || !data) return
+    backOnline()
     if (!business) {
       if (error) void reloadBusiness()
       return
     }
-    const { data, error: e } = await supabase.rpc('get_my_business_status')
-    if (e || !data) return
-    backOnline()
     const next = data as MyStatus
     setStatus((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
     cachePut('negocio', { b: business, st: next })
   }, [business, error, reloadBusiness])
-  const waiting = !business || status?.status === 'vencido' || Boolean(status?.pending_claim)
+  const offline = useOffline() !== null
+  const waiting = offline || !business || status?.status === 'vencido' || Boolean(status?.pending_claim)
   useRefreshOnReturn(() => void checkStatus(), waiting ? 30_000 : 5 * 60_000, Boolean(session))
 
   const reloadServices = useCallback(async () => {
