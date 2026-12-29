@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { InstallButton } from '../../components/InstallButton'
 import { CopyButton } from '../../components/ui'
-import { daysLeft } from '../../lib/format'
+import { calendarDaysLeft } from '../../lib/format'
 import { isPushSubscribed, pushSupported } from '../../lib/push'
 import { supabase } from '../../lib/supabase'
 import { publicUrl, referralUrl } from '../../lib/url'
@@ -45,8 +45,9 @@ export default function More() {
   const planSub = business.comped
     ? tx('Cortesía · sin mensualidad')
     : status.status === 'prueba'
-    ? tx('Prueba gratis · {v}', { v: daysLeft(status.trial_ends_at) <= 0 ? tx('último día') : tx('quedan {daysLeft} días', { daysLeft: daysLeft(status.trial_ends_at) }) })
-    : status.paid_until ? tx('Pagado hasta dentro de {max} días', { max: Math.max(daysLeft(status.paid_until), 0) }) : tx('Hasta cuándo está pagado y cómo pagar')
+    ? tx('Prueba gratis · {v}', { v: calendarDaysLeft(status.trial_ends_at, business.timezone) <= 0 ? tx('último día') : tx('quedan {daysLeft} días', { daysLeft: calendarDaysLeft(status.trial_ends_at, business.timezone) }) })
+    : status.paid_until && calendarDaysLeft(status.paid_until, business.timezone) === 0 ? tx('Vence hoy')
+    : status.paid_until ? tx('Pagado hasta dentro de {max} días', { max: calendarDaysLeft(status.paid_until, business.timezone) }) : tx('Hasta cuándo está pagado y cómo pagar')
 
   return (
     <div className="space-y-6">

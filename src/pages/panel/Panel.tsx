@@ -12,7 +12,7 @@ import { goToMarket, IS_INT } from '../../lib/market'
 import { fetchProgress, mergeOnboarding, readOnboarding, saveOnboarding, type Onboarding, type Progress } from '../../lib/onboarding'
 import { load, save } from '../../lib/storage'
 import { APP_VERSION } from '../../lib/version'
-import { dateKey, daysLeft, fullDateFromIso, hoursLeft, timeOf, todayKey } from '../../lib/format'
+import { calendarDaysLeft, daysLeft, fullDateFromIso, hoursLeft, timeOf, todayKey } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Business, MyStatus, Service, Staff } from '../../lib/types'
 import { checkBusinessPage, panelPath } from '../../lib/url'
@@ -52,7 +52,8 @@ import { WaBusinessCatcher } from './WaBusiness'
 import { Announcement, shouldShowAnnouncement } from './Announcement'
 import { GuidedTour, isMobileScreen, tourSteps, DEMO_PENDING_NAME } from './tutorial'
 import { LANG, LOCALE, t } from '../../lib/i18n'
-import { cachePut, cacheUse, isNetworkError, useOffline } from '../../lib/offline'
+import { backOnline, cachePut, cacheUse, isNetworkError, useOffline } from '../../lib/offline'
+import { useRefreshOnReturn } from '../../lib/refresh'
 
 export default function Panel() {
   const session = useSession()
@@ -81,7 +82,9 @@ export default function Panel() {
     if (e1 || e2) {
       // Sin conexión: el negocio de la última vez, para poder ver la agenda (ver offline.ts)
       const cached = isNetworkError(e1 || e2) ? cacheUse<{ b: Business | null; st: MyStatus | null }>('negocio') : null
-      if (cached) {
+      // Una copia que dice «vencido» no se enseña: puede ser de antes de que se activara su pago. Se dice
+      // que no hay conexión y se vuelve a intentar.
+      if (cached && cached.st?.status !== 'vencido') {
         setBusiness(cached.b)
         setStatus(cached.st)
         return
@@ -96,6 +99,7 @@ export default function Panel() {
     if (b && IS_INT && (b as Business).lang !== LANG) {
       supabase.from('businesses').update({ lang: LANG }).eq('id', (b as Business).id).then(() => {}, () => {})
     }
+    setError(null)
     setBusiness(b as Business | null)
     setStatus(st as MyStatus | null)
     if (b) {
@@ -104,6 +108,23 @@ export default function Panel() {
       setAppManifest({ name: t('{name} · Panel', { name: biz.name }), shortName: biz.name, path: panelPath(biz.slug).slice(1), color: biz.color_primary, logo: biz.logo_url })
     }
   }, [])
+
+  // El estado del plan se vuelve a mirar al volver a la app y cada cierto tiempo (más a menudo si está
+  // bloqueada): en cuanto se aprueba su pago, el panel se abre solo. No recarga lo que esté escribiendo.
+  const checkStatus = useCallback(async () => {
+    if (!business) {
+      if (error) void reloadBusiness()
+      return
+    }
+    const { data, error: e } = await supabase.rpc('get_my_business_status')
+    if (e || !data) return
+    backOnline()
+    const next = data as MyStatus
+    setStatus((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
+    cachePut('negocio', { b: business, st: next })
+  }, [business, error, reloadBusiness])
+  const waiting = !business || status?.status === 'vencido' || Boolean(status?.pending_claim)
+  useRefreshOnReturn(() => void checkStatus(), waiting ? 30_000 : 5 * 60_000, Boolean(session))
 
   const reloadServices = useCallback(async () => {
     const { data, error } = await supabase.from('services').select('*').order('position').order('created_at')
@@ -310,7 +331,7 @@ export default function Panel() {
         banners={
           <>
             <OfflineBanner />
-            <StatusBanner status={status} planLink={link('plan')} />
+            <StatusBanner status={status} tz={business.timezone} planLink={link('plan')} />
             {!blocked && <SurveyBanner />}
           </>
         }
@@ -404,9 +425,9 @@ function TrialEnding({ status, tz, onPlan }: { status: MyStatus; tz: string; onP
   const { pathname } = useLocation()
   const today = todayKey(tz)
   const [seen, setSeen] = useState(() => load<string>(TRIAL_KEY, '') === today)
-  if (status.status !== 'prueba' || seen || pathname.endsWith('/plan')) return null
+  if (status.status !== 'prueba' || status.pending_claim || seen || pathname.endsWith('/plan')) return null
   // Días que faltan en el calendario del negocio: 0 = hoy, 1 = mañana
-  const days = Math.round((Date.parse(dateKey(status.trial_ends_at, tz)) - Date.parse(today)) / 86400000)
+  const days = calendarDaysLeft(status.trial_ends_at, tz)
   if (days > 2 || hoursLeft(status.trial_ends_at) <= 0) return null
   const close = () => {
     save(TRIAL_KEY, today)
@@ -444,7 +465,7 @@ function TrialEnding({ status, tz, onPlan }: { status: MyStatus; tz: string; onP
 
 const TRIAL_KEY = 'citora:aviso-fin-prueba'
 
-function StatusBanner({ status, planLink }: { status: MyStatus; planLink: string }) {
+function StatusBanner({ status, tz, planLink }: { status: MyStatus; tz: string; planLink: string }) {
   const box = (cls: string, icon: string, text: ReactNode, action?: ReactNode) => (
     <div className="mx-auto max-w-4xl px-4 pt-4 lg:px-8 lg:pt-6">
       <div className={`flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${cls}`}>
@@ -454,6 +475,16 @@ function StatusBanner({ status, planLink }: { status: MyStatus; planLink: string
       </div>
     </div>
   )
+  // Ya mandó su comprobante: ni «paga» ni «suscríbete», que está hecho y falta que lo revisemos
+  if (status.pending_claim) {
+    return box(
+      'border-sky-200 bg-sky-50 text-sky-900',
+      'clock',
+      status.status === 'vencido'
+        ? <><b>{t('Pago en revisión.')}</b>{' '}{t('Ya nos llegó tu comprobante. En cuanto lo confirmemos (menos de 24 horas), tu app se activa sola y tus clientes vuelven a reservar.')}</>
+        : <><b>{t('Pago en revisión.')}</b>{' '}{t('Ya nos llegó tu comprobante. Lo confirmamos en menos de 24 horas.')}</>,
+    )
+  }
   // Con días de sobra, la prueba solo se ve en la etiqueta de arriba ("Prueba · 11 días")
   if (status.status === 'prueba') {
     const h = hoursLeft(status.trial_ends_at)
@@ -466,11 +497,12 @@ function StatusBanner({ status, planLink }: { status: MyStatus; planLink: string
       <Link to={planLink} className="rounded-full bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-amber-600">{t('Suscribirme')}</Link>,
     )
   }
-  if (status.status === 'activo' && status.paid_until && daysLeft(status.paid_until) <= 5) {
+  if (status.status === 'activo' && status.paid_until && calendarDaysLeft(status.paid_until, tz) <= 5) {
+    const d = calendarDaysLeft(status.paid_until, tz)
     return box(
       'border-amber-200 bg-amber-50 text-amber-900',
       'clock',
-      <>{t('Tu plan vence en')}{' '}<b>{daysLeft(status.paid_until)} {t('días')}</b>{t('. Renueva para no perder reservas.')}</>,
+      <>{d <= 1 ? t('Tu plan vence') : t('Tu plan vence en')}{' '}<b>{d === 0 ? t('hoy') : d === 1 ? t('mañana') : t('{n} días', { n: d })}</b>{t('. Renueva para no perder reservas.')}</>,
       <Link to={planLink} className="rounded-full bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-amber-600">{t('Renovar')}</Link>,
     )
   }

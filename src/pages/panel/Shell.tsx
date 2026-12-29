@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LangSwitch } from '../../components/LangSwitch'
 import { BusinessAvatar } from '../../components/ui'
-import { dayTitle, daysLeft, todayKey } from '../../lib/format'
+import { dayTitle, calendarDaysLeft, todayKey } from '../../lib/format'
 import { t, tn } from '../../lib/i18n'
 import { IS_INT } from '../../lib/market'
 import { applyPanelBg, savedPanelBg, savedPanelLight } from '../../lib/panelTheme'
@@ -252,7 +252,7 @@ function DeskTop({ blocked, status, onSearch }: { blocked: boolean; status: MySt
             <span className="pn-kbd">{mac ? '⌘K' : 'Ctrl K'}</span>
           </button>
           <span className="flex-1" />
-          <PlanChip status={status} to={link('plan')} />
+          <PlanChip status={status} tz={business.timezone} to={link('plan')} />
           <a href={publicUrl(business.slug)} target="_blank" rel="noreferrer" className="pn-btn2">
             <Icon name="globe" className="h-4 w-4" /> {t('Mi página')}
           </a>
@@ -300,13 +300,13 @@ function NewMenu() {
 }
 
 /** "Prueba · 11 días" o "Vence en 3 días": lleva a Mensualidad */
-export function PlanChip({ status, to }: { status: MyStatus; to: string }) {
+export function PlanChip({ status, tz, to }: { status: MyStatus; tz: string; to: string }) {
   let text: string | null = null
   if (status.status === 'prueba') {
-    const d = daysLeft(status.trial_ends_at)
+    const d = calendarDaysLeft(status.trial_ends_at, tz)
     text = d <= 0 ? t('Prueba · último día') : tn(d, 'Prueba · {n} día', 'Prueba · {n} días')
-  } else if (status.status === 'activo' && status.paid_until && daysLeft(status.paid_until) <= 5) {
-    const d = daysLeft(status.paid_until)
+  } else if (status.status === 'activo' && status.paid_until && calendarDaysLeft(status.paid_until, tz) <= 5) {
+    const d = calendarDaysLeft(status.paid_until, tz)
     text = d <= 0 ? t('Vence hoy') : tn(d, 'Vence en {n} día', 'Vence en {n} días')
   }
   if (!text) return null
@@ -325,7 +325,7 @@ function MobileTop({ blocked, onSearch }: { blocked: boolean; onSearch: () => vo
         <p className="truncate font-bold leading-tight">{business.name}</p>
         <p className="truncate text-xs text-slate-500">{dayTitle(todayKey(business.timezone))}</p>
       </div>
-      {!blocked && <PlanChip status={status} to={link('plan')} />}
+      {!blocked && <PlanChip status={status} tz={business.timezone} to={link('plan')} />}
       <LangSwitch />
       {!blocked && (
         <button type="button" className="pn-ibtn" onClick={onSearch} aria-label={t('Buscar o ir a…')}>

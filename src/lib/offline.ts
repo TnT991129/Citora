@@ -50,6 +50,12 @@ export function cacheUse<T>(key: string): T | null {
   return c.value
 }
 
+/** Hay conexión otra vez (una consulta acaba de ir bien): si se veían copias guardadas, se recarga con lo
+    último. El aviso «online» del móvil no salta cuando la conexión solo iba mal. */
+export function backOnline(): void {
+  if (offlineSince !== null) window.location.reload()
+}
+
 /** Hora de los datos que se están viendo sin conexión, o null si hay conexión */
 export function useOffline(): number | null {
   const [, force] = useState(0)

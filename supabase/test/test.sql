@@ -277,6 +277,7 @@ set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 select admin_activate_plan((select id from businesses where slug='spa-mar'), 'basico', 1, 500, 'Pago de prueba');
 select (admin_stats()->'totals'->>'revenue')::numeric as revenue_antes \gset
 insert into ctx values ('revenue_antes', :'revenue_antes');
+insert into ctx select 'mar_pagado', paid_until::text from businesses where slug='spa-mar';
 do $$ begin assert (select comped from businesses where slug='spa-mar') = false; end $$;
 select admin_grant_free((select id from businesses where slug='spa-mar'));
 do $$ begin
@@ -303,7 +304,7 @@ select admin_revoke_free((select id from businesses where slug='spa-mar'));
 do $$ begin
   assert (select comped from businesses where slug='spa-mar') = false, 'ya no es cortesía';
   assert (select plan from businesses where slug='spa-mar') = 'basico', 'vuelve a su plan de antes';
-  assert (select paid_until from businesses where slug='spa-mar') between now() + interval '25 days' and now() + interval '35 days', 'vuelve a su fecha de pago de antes (1 mes)';
+  assert (select paid_until from businesses where slug='spa-mar') = (select v from ctx where k='mar_pagado')::timestamptz, 'vuelve exactamente a su fecha de pago de antes';
   assert (select comped_prev_plan is null and comped_prev_paid_until is null from businesses where slug='spa-mar');
 end $$;
 select expect_error($$select admin_revoke_free((select id from businesses where slug='spa-mar'))$$, 'NEGOCIO_NO_EXISTE');
@@ -323,7 +324,10 @@ set role authenticated;
 set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
 -- Un pago real posterior le quita la cortesía (ya no sería gratis)
 select admin_activate_plan((select id from businesses where slug='spa-mar'), 'ultra', 1, 3000, 'Pago real después de la cortesía (plan Equipo)');
-do $$ begin assert (select comped from businesses where slug='spa-mar') = false, 'pagar de verdad quita la cortesía'; end $$;
+do $$ begin
+  assert (select comped from businesses where slug='spa-mar') = false, 'pagar de verdad quita la cortesía';
+  assert (select paid_until from businesses where slug='spa-mar') < now() + interval '100 days', 'y suma 1 mes a lo que tenía pagado, no a los 100 años del regalo';
+end $$;
 select expect_error($$select admin_grant_free('00000000-0000-0000-0000-000000000000')$$, 'NEGOCIO_NO_EXISTE');
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select expect_error($$select admin_grant_free((select id from businesses where slug='spa-mar'))$$, 'NO_AUTORIZADO');
@@ -1524,7 +1528,7 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
-  assert (select paid_until from businesses where slug='unas-pepe') = (select v from ctx where k='hasta_pepe')::timestamptz + interval '1 month', 'un mes más';
+  assert (select paid_until from businesses where slug='unas-pepe') = _paid_until((select v from ctx where k='hasta_pepe')::timestamptz, 1, 'Etc/GMT+4'), 'un mes más';
   assert (select plan from businesses where slug='unas-pepe') = 'ultra', 'plan del pago corregido';
   assert (select paid_until from payments where id = (select v from ctx where k='pago_pepe')::uuid) = (select paid_until from businesses where slug='unas-pepe'), 'el pago cuadra';
 end $$;
@@ -1539,7 +1543,7 @@ select admin_delete_payment((select v from ctx where k='pago_pepe')::uuid);
 reset role;
 do $$ declare p payments; begin
   select * into p from payments where business_id = (select id from businesses where slug='unas-pepe');
-  assert p.paid_until = p.created_at + interval '1 month', 'recalculado: ' || p.paid_until;
+  assert p.paid_until = _paid_until((select trial_ends_at from businesses where slug='unas-pepe'), 1, 'Etc/GMT+4'), 'recalculado, desde el fin de su prueba: ' || p.paid_until;
   assert (select paid_until from businesses where slug='unas-pepe') = p.paid_until, 'el negocio pierde los 2 meses borrados';
   assert (select plan from businesses where slug='unas-pepe') = 'basico', 'plan del pago que queda';
 end $$;
@@ -1567,6 +1571,55 @@ do $$ begin
   assert (select paid_until from businesses where slug='spa-luz') <= now(), 'sigue inhabilitado';
   assert (select paid_until from businesses where slug='salon-ana') is null, 'prueba inhabilitada sin fecha de pago';
 end $$;
+
+-- ===== Hasta cuándo queda pagado =====
+do $$
+declare
+  tz text := 'Etc/GMT+4';
+  luz uuid := (select id from businesses where slug='spa-luz');
+  ana uuid := (select id from businesses where slug='salon-ana');
+  v timestamptz;
+begin
+  -- Hasta el final del día, en la hora del negocio, y sin perder días a fin de mes
+  assert _paid_until('2027-01-29 10:00-04', 1, tz) = '2027-02-28 23:59:59-04', 'final del día';
+  assert _paid_until('2027-01-31 23:59:59-04', 1, tz) = '2027-02-28 23:59:59-04', 'fin de mes';
+  assert _paid_until('2027-03-15 23:59:59-04', 1, tz) = '2027-04-15 23:59:59-04', 'encadenados: el mismo día';
+  assert _paid_until('2027-04-15 23:59:59-04', 0, tz) = '2027-04-15 23:59:59-04', 'redondear dos veces no suma';
+
+  -- Paga con 10 días de prueba por delante: no los pierde, y corregir la nota no cambia la cuenta
+  update businesses set trial_ends_at = now() + interval '10 days', deactivated_at = null where id = ana;
+  v := _activate_plan(ana, 'basico', 1, 1500, null, null);
+  assert v = _paid_until(now() + interval '10 days', 1, tz), 'prueba + 1 mes: ' || v;
+  update payments set note = 'x' where business_id = ana;
+  perform _replay_payments(ana, v);
+  assert (select paid_until from businesses where id = ana) = v, 'recalcular da lo mismo';
+
+  -- Inhabilitado y vuelto a pagar: corregir los meses del pago nuevo sí cuenta, sin devolver los de antes
+  update businesses set deactivated_at = now() - interval '2 days', paid_until = now() - interval '2 days' where id = luz;
+  update payments set created_at = now() - interval '20 days', trial_until = null where business_id = luz;
+  perform _activate_plan(luz, 'basico', 1, 1500, null, null);
+  update payments set months = 3 where business_id = luz and created_at = now();
+  perform _replay_payments(luz, now() + interval '1 year');
+  assert (select paid_until from businesses where id = luz) = _paid_until(now(), 3, tz), 'corregido de 1 a 3 meses';
+
+  -- Todo como estaba para lo que sigue
+  delete from payments where business_id = ana or (business_id = luz and created_at = now());
+  update businesses set plan = null, paid_until = null, trial_ends_at = now() where id = ana;
+  update businesses set paid_until = now() - interval '2 days' where id = luz;
+end $$;
+-- El dueño ve que su comprobante está en revisión
+insert into payment_claims (business_id, months, proof_path) select id, 1, id::text || '/c.jpg' from businesses where slug='spa-luz';
+set role authenticated;
+set request.jwt.claim.sub = '55555555-5555-5555-5555-555555555555';
+do $$ begin assert (get_my_business_status()->>'pending_claim')::boolean, 'comprobante en revisión'; end $$;
+reset role;
+delete from payment_claims where business_id = (select id from businesses where slug='spa-luz');
+set role authenticated;
+do $$ begin assert not (get_my_business_status()->>'pending_claim')::boolean, 'sin comprobante'; end $$;
+select expect_error($$select _paid_until(now(), 1, 'Etc/GMT+4')$$, 'permission denied');
+update businesses set deactivated_at = null where slug = 'spa-luz';
+reset role;
+do $$ begin assert (select deactivated_at from businesses where slug='spa-luz') is not null, 'deactivated_at protegido'; end $$;
 
 -- ===== Borrado automático de pruebas vencidas hace más de 5 días =====
 update businesses set trial_ends_at = now() - interval '6 days' where slug in ('unas-pepe', 'salon-ana', 'spa-luz');

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  addDays, currencyFields, currencyMode, cupRate, duration, generateSlots, longDate, money, price,
+  addDays, calendarDaysLeft, currencyFields, currencyMode, cupRate, duration, generateSlots, longDate, money, price,
   slugify, time12, weekdayOf, zonedToIso,
 } from './format'
 
@@ -75,5 +75,19 @@ describe('enlaces', () => {
   it('slug sin tildes ni símbolos', () => {
     expect(slugify('Barbería Leo!!')).toBe('barberia-leo')
     expect(slugify('  Uñas & Más  ')).toBe('unas-mas')
+  })
+})
+
+describe('días que faltan en el calendario del negocio', () => {
+  afterEach(() => vi.useRealTimers())
+  it('el último día es 0 («Vence hoy»), aunque falten horas', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-29T14:00:00Z')) // las 10:00 en Cuba
+    const tz = 'Etc/GMT+4'
+    expect(calendarDaysLeft('2026-12-29T16:00:00Z', tz)).toBe(0)
+    expect(calendarDaysLeft('2026-12-30T03:59:59Z', tz)).toBe(0) // 23:59:59 del 29 en Cuba
+    expect(calendarDaysLeft('2026-12-30T04:00:00Z', tz)).toBe(1)
+    expect(calendarDaysLeft('2027-01-12T14:00:00Z', tz)).toBe(14)
+    expect(calendarDaysLeft('2026-12-20T14:00:00Z', tz)).toBe(0)
   })
 })

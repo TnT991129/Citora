@@ -173,6 +173,12 @@ export function daysLeft(iso: string): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - serverNow()) / 86400000))
 }
 
+/** Días que faltan contados en el calendario del negocio: 0 = hoy, 1 = mañana (daysLeft cuenta de 24 en 24
+    horas: a 2 horas del final todavía dice 1) */
+export function calendarDaysLeft(iso: string, tz = DEFAULT_TZ): number {
+  return Math.max(0, Math.round((Date.parse(dateKey(iso, tz)) - Date.parse(todayKey(tz))) / 86400000))
+}
+
 export function hoursLeft(iso: string): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - serverNow()) / 3600000))
 }
